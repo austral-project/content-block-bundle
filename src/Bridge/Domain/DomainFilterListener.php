@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Bridge\Domain;
 
-use Austral\ContentBlockBundle\Entity\Interfaces\GuidelineInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\NavigationInterface;
 use Austral\Contracts\Domain\FilterByDomainInterface;
@@ -23,7 +22,7 @@ use Austral\EntityBundle\Event\EntityMappingEvent;
 /**
  * Austral DomainFilter Listener (bridge of domain-bundle).
  *
- * The libraries, navigations and guidelines are multi-domain, as in 3.x: one by domain, with the same keyname, and
+ * The libraries and navigations are multi-domain, as in 3.x: one by domain, with the same keyname, and
  * the ones without domain shared by all the domains. The entities of the bundle do not depend on domain-bundle:
  * this listener gives them the attribute DomainFilter before domain-bundle reads it (event
  * austral.event.entity.initialise.mapping, priority higher than the one of domain-bundle). An attribute written by
@@ -36,7 +35,7 @@ class DomainFilterListener
   /**
    * Interfaces of the entities filtered by domain.
    */
-  public const array FILTERED_INTERFACES = [LibraryInterface::class, NavigationInterface::class, GuidelineInterface::class];
+  public const array FILTERED_INTERFACES = [LibraryInterface::class, NavigationInterface::class];
 
   /**
    * mapping

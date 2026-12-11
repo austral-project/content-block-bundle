@@ -99,12 +99,6 @@ abstract class EditorComponent extends Entity implements EditorComponentInterfac
   /**
    * @var bool|null
    */
-  #[ORM\Column(name: 'is_guideline_view', type: 'boolean', nullable: true, options: ['default' => true])]
-  protected ?bool $isGuidelineView = true;
-
-  /**
-   * @var bool|null
-   */
   #[ORM\Column(name: 'is_enabled', type: 'boolean', nullable: true, options: ['default' => true])]
   protected ?bool $isEnabled = true;
 
@@ -291,24 +285,6 @@ abstract class EditorComponent extends Entity implements EditorComponentInterfac
   public function setIsContainer(bool $isContainer): static
   {
     $this->isContainer = $isContainer;
-
-    return $this;
-  }
-
-  /**
-   * {@inheritDoc}
-   */
-  public function getIsGuidelineView(): bool
-  {
-    return (bool) $this->isGuidelineView;
-  }
-
-  /**
-   * {@inheritDoc}
-   */
-  public function setIsGuidelineView(bool $isGuidelineView): static
-  {
-    $this->isGuidelineView = $isGuidelineView;
 
     return $this;
   }

@@ -151,7 +151,6 @@ final class AdminKernel extends Kernel
           'library_translate' => Entity\LibraryTranslate::class,
           'navigation' => Entity\Navigation::class,
           'navigation_translate' => Entity\NavigationTranslate::class,
-          'guideline' => Entity\Guideline::class,
         ],
         'cache' => ['enabled' => true],
       ]);

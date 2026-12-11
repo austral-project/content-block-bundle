@@ -44,7 +44,6 @@ final class ConfigurationTest extends TestCase
         'library_translate' => 'App\Entity\Austral\ContentBlockBundle\LibraryTranslate',
         'navigation' => 'App\Entity\Austral\ContentBlockBundle\Navigation',
         'navigation_translate' => 'App\Entity\Austral\ContentBlockBundle\NavigationTranslate',
-        'guideline' => 'App\Entity\Austral\ContentBlockBundle\Guideline',
       ],
       'channels' => ['web' => ['format' => 'html', 'label' => 'content_block.channels.web']],
       'template_root' => 'content-block/',
@@ -209,7 +208,7 @@ final class ConfigurationTest extends TestCase
     ]]);
 
     self::assertSame('App\Entity\Block', $config['entities']['component']);
-    self::assertSame('App\Entity\Austral\ContentBlockBundle\Guideline', $config['entities']['guideline']);
+    self::assertSame('App\Entity\Austral\ContentBlockBundle\Navigation', $config['entities']['navigation']);
     self::assertSame(1, $config['layout_max_depth']);
     self::assertTrue($config['cache']['enabled']);
     self::assertSame(['maps.example.com', 'WWW.Example.org'], $config['embed']['allowed_hosts'], 'The hosts of the project replace the default ones.');

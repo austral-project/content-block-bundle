@@ -34,7 +34,6 @@ export default class ContentBlockEditor extends abstractComponent {
   create() {
     this.places = ContentBlockEditor.json(this.element.getAttribute("data-content-block-places"), {});
     this.labels = ContentBlockEditor.json(this.element.getAttribute("data-content-block-labels"), {});
-    this.guideline = this.element.hasAttribute("data-content-block-guideline");
     this.live = this.element.querySelector("[data-content-block-live]");
     this.addPanel = this.element.querySelector("[data-content-block-panel='add']");
     this.target = null;
@@ -556,7 +555,7 @@ export default class ContentBlockEditor extends abstractComponent {
     });
     const title = this.addPanel.querySelector("[data-content-block-panel-title]");
     if (title) {
-      title.textContent = key === "root" && !this.guideline ? this.labels.add_container : this.labels.add_block;
+      title.textContent = key === "root" ? this.labels.add_container : this.labels.add_block;
     }
     const search = this.addPanel.querySelector("[data-content-block-search]");
     if (search) {
@@ -797,7 +796,7 @@ export default class ContentBlockEditor extends abstractComponent {
     button.className = "content-block-insert";
     button.setAttribute("data-content-block-add", "");
     button.setAttribute("data-index", String(index));
-    const label = zone.getAttribute("data-parent") === "" && !this.guideline ? this.labels.add_container : this.labels.add_block;
+    const label = zone.getAttribute("data-parent") === "" ? this.labels.add_container : this.labels.add_block;
     button.setAttribute("aria-label", label);
     button.title = label;
     button.textContent = "+";

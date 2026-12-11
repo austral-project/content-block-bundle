@@ -1,6 +1,6 @@
 services:
 
-  ##### Bridge of domain-bundle: the libraries, navigations and guidelines are filtered by domain (attribute
+  ##### Bridge of domain-bundle: the libraries and navigations are filtered by domain (attribute
   ##### DomainFilter given before domain-bundle reads it, priority higher than its listener)
   Austral\ContentBlockBundle\Bridge\Domain\DomainFilterListener:
     tags:

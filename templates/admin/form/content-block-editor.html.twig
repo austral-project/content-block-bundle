@@ -30,9 +30,8 @@
     {%- if state is null -%}
       <twig:Austral:Text class="content-block-editor-unavailable" value="{{ ('content_block.editor.unavailable'|trans({}, 'austral'))|e }}"/>
     {%- else -%}
-      {%- set guideline = state.guideline -%}
-      {%- set add_label = (guideline ? 'content_block.editor.add_block' : 'content_block.editor.add_container')|trans({}, 'austral') -%}
-      <div class="content-block-editor" id="{{ id }}" data-content-block-editor="{{ id }}"{% if guideline %} data-content-block-guideline=""{% endif %}
+      {%- set add_label = 'content_block.editor.add_container'|trans({}, 'austral') -%}
+      <div class="content-block-editor" id="{{ id }}" data-content-block-editor="{{ id }}"
         data-content-block-places="{{ state.placements|json_encode }}"
         data-content-block-labels="{{ {
           add_block: 'content_block.editor.add_block'|trans({}, 'austral'),

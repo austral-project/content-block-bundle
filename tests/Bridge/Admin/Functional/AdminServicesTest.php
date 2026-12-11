@@ -57,7 +57,7 @@ final class AdminServicesTest extends AdminTestCase
   {
     $modules = static::getContainer()->get(ModuleRegistry::class);
     self::assertInstanceOf(ModuleRegistry::class, $modules);
-    foreach (['pages', 'navigation', 'content-block', 'content-block/editor', 'content-block/library', 'content-block/guideline', 'content-block/cache', 'content-block-preview'] as $path)
+    foreach (['pages', 'navigation', 'content-block', 'content-block/editor', 'content-block/library', 'content-block/cache', 'content-block-preview'] as $path)
     {
       self::assertTrue($modules->has($path), $path);
     }
@@ -66,7 +66,7 @@ final class AdminServicesTest extends AdminTestCase
     self::assertContains(AustralContentBlockExtension::ADMIN_FORM_THEME, $themes);
 
     $this->login('root');
-    foreach (['/austral-admin/navigation', '/austral-admin/content-block/editor', '/austral-admin/content-block/library', '/austral-admin/content-block/guideline', '/austral-admin/content-block/editor/new', '/austral-admin/content-block/library/new'] as $url)
+    foreach (['/austral-admin/navigation', '/austral-admin/content-block/editor', '/austral-admin/content-block/library', '/austral-admin/content-block/editor/new', '/austral-admin/content-block/library/new'] as $url)
     {
       self::assertSame(200, $this->request('GET', $url)->getStatusCode(), $url);
     }

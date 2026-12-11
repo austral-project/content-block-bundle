@@ -25,7 +25,6 @@ use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\ComponentValue;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponent;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponentType;
-use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Guideline;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Library;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\LibraryTranslate;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Navigation;
@@ -570,13 +569,13 @@ final class EntityTest extends TestCase
   }
 
   /**
-   * testTheLibrariesNavigationsAndGuidelinesAreFilteredByDomain
+   * testTheLibrariesAndNavigationsAreFilteredByDomain
    *
    * @return void
    */
-  public function testTheLibrariesNavigationsAndGuidelinesAreFilteredByDomain(): void
+  public function testTheLibrariesAndNavigationsAreFilteredByDomain(): void
   {
-    foreach ([new Library(), new Navigation(), new Guideline()] as $entity)
+    foreach ([new Library(), new Navigation()] as $entity)
     {
       self::assertInstanceOf(FilterByDomainInterface::class, $entity);
       self::assertNull($entity->getDomainId(), $entity::class);
@@ -610,11 +609,8 @@ final class EntityTest extends TestCase
     $kit->doctrine->persist($libraryTranslate);
     $kit->doctrine->persist($navigation);
     $kit->doctrine->persist($navigationTranslate);
-    $guideline = new Guideline();
-    $guideline->setName('Buttons');
-    $kit->doctrine->persist($guideline);
     $text = $kit->editorComponent('text');
-    foreach ([$libraryTranslate, $navigationTranslate, $guideline] as $owner)
+    foreach ([$libraryTranslate, $navigationTranslate] as $owner)
     {
       self::assertInstanceOf(ComponentsInterface::class, $owner);
       $kit->component($owner, $text);
@@ -622,8 +618,8 @@ final class EntityTest extends TestCase
     $kit->save();
 
     self::assertSame(
-      [['LibraryTranslate', $libraryTranslate->getId()], ['NavigationTranslate', $navigationTranslate->getId()], ['Guideline', $guideline->getId()]],
-      array_map(static fn (array $row): array => array_values($row), $kit->connection->fetchAllAssociative('SELECT object_classname, object_id FROM austral_content_block_component ORDER BY object_classname = \'Guideline\', object_classname'))
+      [['LibraryTranslate', $libraryTranslate->getId()], ['NavigationTranslate', $navigationTranslate->getId()]],
+      array_map(static fn (array $row): array => array_values($row), $kit->connection->fetchAllAssociative('SELECT object_classname, object_id FROM austral_content_block_component ORDER BY object_classname'))
     );
     $library = $kit->doctrine->find(Library::class, $library->getId());
     self::assertInstanceOf(Library::class, $library);

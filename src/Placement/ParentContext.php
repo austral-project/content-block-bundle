@@ -15,7 +15,6 @@ namespace Austral\ContentBlockBundle\Placement;
 
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
-use Austral\ContentBlockBundle\Entity\Interfaces\GuidelineInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
 use Austral\Contracts\Translate\TranslateChildInterface;
 
@@ -38,7 +37,6 @@ final readonly class ParentContext
    * @param list<string>                  $ownerIds         ids of the owner and of its master
    * @param string                        $area
    * @param string                        $channel
-   * @param bool                          $anyRootBlock     the owner is a Guideline: the first level is not a container
    * @param EditorComponentInterface|null $parent           container or layout block, null for the first level
    * @param string|null                   $slot             slot of the layout block
    * @param string|null                   $containerKeyname keyname of the container above the place
@@ -50,7 +48,6 @@ final readonly class ParentContext
     public array $ownerIds,
     public string $area,
     public string $channel,
-    public bool $anyRootBlock = false,
     public ?EditorComponentInterface $parent = null,
     public ?string $slot = null,
     public ?string $containerKeyname = null,
@@ -89,7 +86,6 @@ final readonly class ParentContext
       ownerIds: array_values(array_unique($ids)),
       area: $area,
       channel: $owner->getContentBlockChannel(),
-      anyRootBlock: $owner instanceof GuidelineInterface,
       libraryIds: $libraryIds,
     );
   }
@@ -110,7 +106,6 @@ final readonly class ParentContext
       ownerIds: $this->ownerIds,
       area: $this->area,
       channel: $this->channel,
-      anyRootBlock: $this->anyRootBlock,
       parent: $parent,
       slot: $slot,
       containerKeyname: $parent->getIsContainer() ? $parent->getKeyname() : $this->containerKeyname,
@@ -134,7 +129,6 @@ final readonly class ParentContext
       ownerIds: $this->ownerIds,
       area: $this->area,
       channel: $this->channel,
-      anyRootBlock: $this->anyRootBlock,
       parent: $this->parent,
       slot: $this->slot,
       containerKeyname: $this->containerKeyname,

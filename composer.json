@@ -65,7 +65,7 @@
         "symfony/framework-bundle": "^7.4"
     },
     "suggest": {
-        "austral/domain-bundle": "Multi-domain libraries, navigations and guidelines (src/Bridge/Domain)",
+        "austral/domain-bundle": "Multi-domain libraries and navigations (src/Bridge/Domain)",
         "austral/graphic-items-bundle": "Field type \"graphicItem\": a picto rendered by <twig:Austral:GraphicItem> (src/Bridge/GraphicItems), and the selector of pictos in the admin forms of the blocks",
         "austral/seo-bundle": "Internal links of the blocks resolved (Austral\\Contracts\\Link\\LinkResolverInterface)"
     },

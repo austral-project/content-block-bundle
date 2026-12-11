@@ -33,7 +33,7 @@ use Psr\Log\LoggerInterface;
  * Builds the tree of the blocks (value objects, no entity) from the entities read by the ComponentLoader, without any
  * query: one algorithm, the container mandatory.
  *
- * - First level of an area: containers only (any block for a Guideline); a container elsewhere is ignored.
+ * - First level of an area: containers only; a container elsewhere is ignored.
  * - Container → blocks, layout blocks and libraries; layout block → its declared slots → blocks and libraries. The
  *   layout blocks deeper than austral_content_block.layout_max_depth are ignored.
  * - The disabled blocks (unless the preview of the admin asks for them) and the blocks of a disabled EditorComponent
@@ -75,17 +75,16 @@ class TreeBuilder
    * @param string           $ownerClass      short classname of the owner
    * @param string           $ownerId
    * @param string           $area
-   * @param bool             $anyRootBlock    true for a Guideline: the blocks of the first level are not containers
    * @param bool             $includeDisabled true to include the disabled blocks (preview of the admin)
    *
    * @return ContentBlockTree
    */
-  public function buildArea(LoadedComponents $loaded, string $ownerClass, string $ownerId, string $area, bool $anyRootBlock = false, bool $includeDisabled = false): ContentBlockTree
+  public function buildArea(LoadedComponents $loaded, string $ownerClass, string $ownerId, string $area, bool $includeDisabled = false): ContentBlockTree
   {
     $blocks = [];
     foreach ($loaded->roots($ownerClass, $ownerId, $area) as $component)
     {
-      $block = $this->block($component, $loaded, 0, true, $anyRootBlock, $includeDisabled);
+      $block = $this->block($component, $loaded, 0, true, $includeDisabled);
       if (null !== $block)
       {
         $blocks[] = $block;
@@ -157,12 +156,11 @@ class TreeBuilder
    * @param LoadedComponents   $loaded
    * @param int                $layoutDepth     number of layout blocks above the block
    * @param bool               $root            block of the first level of the area
-   * @param bool               $anyRootBlock
    * @param bool               $includeDisabled
    *
    * @return Block|null null when the block is not rendered
    */
-  private function block(ComponentInterface $component, LoadedComponents $loaded, int $layoutDepth, bool $root, bool $anyRootBlock, bool $includeDisabled): ?Block
+  private function block(ComponentInterface $component, LoadedComponents $loaded, int $layoutDepth, bool $root, bool $includeDisabled): ?Block
   {
     if (!$includeDisabled && !$component->getIsEnabled())
     {
@@ -174,29 +172,28 @@ class TreeBuilder
       return $root ? null : $this->placedLibrary($component, $library, $loaded);
     }
     $editorComponent = $component->getEditorComponent();
-    if (null === $editorComponent || (!$includeDisabled && !$editorComponent->getIsEnabled()) || !$this->isAtItsPlace($component, $editorComponent, $root, $anyRootBlock))
+    if (null === $editorComponent || (!$includeDisabled && !$editorComponent->getIsEnabled()) || !$this->isAtItsPlace($component, $editorComponent, $root))
     {
       return null;
     }
-    $children = $this->children($component, $editorComponent, $loaded, $layoutDepth, $root && $anyRootBlock, $includeDisabled);
+    $children = $this->children($component, $editorComponent, $loaded, $layoutDepth, $includeDisabled);
 
     return null !== $children ? $this->editorBlock($component, $editorComponent, $loaded, $children[0], $children[1]) : null;
   }
 
   /**
    * isAtItsPlace
-   * A container is at the first level of an area, and only there (any block at the first level of a Guideline).
+   * A container is at the first level of an area, and only there.
    *
    * @param ComponentInterface       $component
    * @param EditorComponentInterface $editorComponent
    * @param bool                     $root
-   * @param bool                     $anyRootBlock
    *
    * @return bool
    */
-  private function isAtItsPlace(ComponentInterface $component, EditorComponentInterface $editorComponent, bool $root, bool $anyRootBlock): bool
+  private function isAtItsPlace(ComponentInterface $component, EditorComponentInterface $editorComponent, bool $root): bool
   {
-    if ($root === $editorComponent->getIsContainer() || ($root && $anyRootBlock))
+    if ($root === $editorComponent->getIsContainer())
     {
       return true;
     }
@@ -207,18 +204,17 @@ class TreeBuilder
 
   /**
    * children
-   * The blocks of a container (or of a block of the first level of a Guideline) and the slots of a layout block.
+   * The blocks of a container and the slots of a layout block.
    *
    * @param ComponentInterface       $component
    * @param EditorComponentInterface $editorComponent
    * @param LoadedComponents         $loaded
    * @param int                      $layoutDepth
-   * @param bool                     $guidelineRoot
    * @param bool                     $includeDisabled
    *
    * @return array{0: list<Block>, 1: array<string, list<Block>>}|null null for a layout block too deep
    */
-  private function children(ComponentInterface $component, EditorComponentInterface $editorComponent, LoadedComponents $loaded, int $layoutDepth, bool $guidelineRoot, bool $includeDisabled): ?array
+  private function children(ComponentInterface $component, EditorComponentInterface $editorComponent, LoadedComponents $loaded, int $layoutDepth, bool $includeDisabled): ?array
   {
     if ($editorComponent->isLayout())
     {
@@ -227,11 +223,11 @@ class TreeBuilder
       return null !== $slots ? [[], $slots] : null;
     }
     $blocks = [];
-    if ($editorComponent->getIsContainer() || $guidelineRoot)
+    if ($editorComponent->getIsContainer())
     {
       foreach ($loaded->children($component->getId()) as $child)
       {
-        if (null === $child->getSlot() && null !== ($block = $this->block($child, $loaded, $layoutDepth, false, false, $includeDisabled)))
+        if (null === $child->getSlot() && null !== ($block = $this->block($child, $loaded, $layoutDepth, false, $includeDisabled)))
         {
           $blocks[] = $block;
         }
@@ -265,7 +261,7 @@ class TreeBuilder
     foreach ($loaded->children($component->getId()) as $child)
     {
       $slot = $child->getSlot();
-      if (null !== $slot && \array_key_exists($slot, $slots) && null !== ($block = $this->block($child, $loaded, $layoutDepth + 1, false, false, $includeDisabled)))
+      if (null !== $slot && \array_key_exists($slot, $slots) && null !== ($block = $this->block($child, $loaded, $layoutDepth + 1, false, $includeDisabled)))
       {
         $slots[$slot][] = $block;
       }

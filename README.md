@@ -21,7 +21,7 @@ Content blocks for the pages of an Austral site. An entity (a page, a service…
 - austral/admin-bundle, austral/design-bundle, austral/form-bundle, austral/list-bundle and austral/filter-bundle 4, symfony/form, symfony/security-core and symfony/validator (the administration, `src/Bridge/Admin/`, loaded when `AustralAdminBundle` is registered)
 - Node.js and Webpack Encore to build the administration (see admin-bundle)
 - Optional:
-  - austral/domain-bundle 4: libraries, navigations and guidelines by domain;
+  - austral/domain-bundle 4: libraries and navigations by domain;
   - austral/graphic-items-bundle 4: the field type `graphicItem`;
   - austral/seo-bundle 4: the internal links (an implementation of `Austral\Contracts\Link\LinkResolverInterface`).
 
@@ -40,7 +40,7 @@ return [
 ];
 ```
 
-Create the nine entities of the application from the skeletons of `src/Skeleton/Entity/` (namespace `App\Entity\Austral\ContentBlockBundle\`):
+Create the eight entities of the application from the skeletons of `src/Skeleton/Entity/` (namespace `App\Entity\Austral\ContentBlockBundle\`):
 
 | Entity | Table |
 |--------|-------|
@@ -52,7 +52,6 @@ Create the nine entities of the application from the skeletons of `src/Skeleton/
 | `LibraryTranslate` | `austral_content_block_library_translate` |
 | `Navigation` | `austral_content_block_navigation` |
 | `NavigationTranslate` | `austral_content_block_navigation_translate` |
-| `Guideline` | `austral_content_block_guideline` |
 
 Then update the database schema:
 
@@ -73,7 +72,7 @@ austral_content_block:
   entities:                       # classes of the application, by name
     component: App\Entity\Austral\ContentBlockBundle\Component
     # component_value, editor_component, editor_component_type, library, library_translate,
-    # navigation, navigation_translate, guideline
+    # navigation, navigation_translate
   channels:                       # render channels, by name; "web" is always there
     web: { format: html, label: content_block.channels.web }
     email: { format: html, label: Email }
@@ -405,7 +404,7 @@ $block->getStyles();                                // ['align' => ['base' => 'c
 `Placement\PlacementRules::canPlace()` tells whether a component or a library can be placed at a place (`ParentContext`), with a reason. It is used by the admin: the render does not apply the restrictions. A block is placed only when both sides accept it:
 
 1. the component is enabled and has a template for the channel of the owner;
-2. the first level of an area is a container (any block for a `Guideline`), a container is only at the first level, a block goes in a container or in a declared slot;
+2. the first level of an area is a container, a container is only at the first level, a block goes in a container or in a declared slot;
 3. a library is `accessibleInContent` and does not contain the place;
 4. the `accepts` of the container or of the slot: `{"categories": […], "components": […], "layout": bool, "libraries": bool}`; a slot refuses the layout blocks by default;
 5. at most `layout_max_depth` layout blocks in each other;
@@ -507,7 +506,7 @@ The two exceptions extend `ContentBlockInUseException` (`getName()`, `getCount()
 
 ### Libraries and navigations by domain
 
-With [austral/domain-bundle](https://github.com/austral-project/domain-bundle), the libraries, navigations and guidelines are filtered by domain (`src/Bridge/Domain/`, nothing to configure): one by domain with the same keyname, and the ones without domain are shared by all the domains. A `DomainFilter` attribute written on the class of the application is kept. The pair (keyname, domain) is unique for the libraries and for the navigations.
+With [austral/domain-bundle](https://github.com/austral-project/domain-bundle), the libraries and navigations are filtered by domain (`src/Bridge/Domain/`, nothing to configure): one by domain with the same keyname, and the ones without domain are shared by all the domains. A `DomainFilter` attribute written on the class of the application is kept. The pair (keyname, domain) is unique for the libraries and for the navigations.
 
 ## Administration
 
@@ -519,7 +518,6 @@ With [austral/admin-bundle](https://github.com/austral-project/admin-bundle), th
 | **Content Block** (container) | `content-block` | | |
 | Editor Component (sortable) | `content-block/editor` | `ROLE_CONTENT_BLOCK_EDITOR`… | the models of the blocks |
 | Library | `content-block/library` | `ROLE_CONTENT_BLOCK_LIBRARY`… | the reusable fragments, by domain and language, and the editor of their blocks |
-| Guideline (sortable) | `content-block/guideline` | `ROLE_CONTENT_BLOCK_GUIDELINE`… | the demonstration pages of the components |
 | Content Block cache (page module, not in the navigation) | `content-block/cache` | `ROLE_CONTENT_BLOCK_CACHE`… | the button "Clear the cache of the blocks" |
 | Content Block preview (page module, not in the navigation) | `content-block-preview` | `ROLE_CONTENT_BLOCK_PREVIEW`… | the preview of a block in the editor |
 
@@ -531,10 +529,10 @@ austral_admin:
     navigation: { enabled: false }
     content-block:
       children:
-        guideline: { enabled: false }
+        library: { enabled: false }
 ```
 
-The entity managers of the modules are public: `austral.entity_manager.content_block.editor_component`, `.library`, `.navigation`, `.guideline`.
+The entity managers of the modules are public: `austral.entity_manager.content_block.editor_component`, `.library`, `.navigation`.
 
 ### The editor of the blocks of an entity
 

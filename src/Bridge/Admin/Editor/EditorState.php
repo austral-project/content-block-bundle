@@ -153,15 +153,4 @@ final class EditorState
   {
     return (bool) ($this->styleAxes[$axis]['responsive'] ?? false);
   }
-
-  /**
-   * isGuideline
-   * The first level of a Guideline is not a container.
-   *
-   * @return bool
-   */
-  public function isGuideline(): bool
-  {
-    return $this->context->anyRootBlock;
-  }
 }

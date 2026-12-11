@@ -21,7 +21,6 @@ use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\ComponentValue;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponent;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponentType;
-use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Guideline;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Library;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\LibraryTranslate;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Navigation;
@@ -57,7 +56,6 @@ final class ContentBlockKit
     'library_translate' => LibraryTranslate::class,
     'navigation' => Navigation::class,
     'navigation_translate' => NavigationTranslate::class,
-    'guideline' => Guideline::class,
   ];
 
   /**

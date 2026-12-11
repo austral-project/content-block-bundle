@@ -21,7 +21,6 @@ use Austral\ContentBlockBundle\AustralContentBlockBundle;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockCacheAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockPreviewAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\EditorComponentAdmin;
-use Austral\ContentBlockBundle\Bridge\Admin\Admin\GuidelineAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\LibraryAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\NavigationAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorStateFactory;
@@ -253,7 +252,7 @@ final class ContainerTest extends TestCase
    */
   public function testTheAdminBridgeIsLoadedOnlyWithAdminBundle(): void
   {
-    $admins = [EditorComponentAdmin::class, LibraryAdmin::class, NavigationAdmin::class, GuidelineAdmin::class, ContentBlockCacheAdmin::class, ContentBlockPreviewAdmin::class];
+    $admins = [EditorComponentAdmin::class, LibraryAdmin::class, NavigationAdmin::class, ContentBlockCacheAdmin::class, ContentBlockPreviewAdmin::class];
     $without = self::loadExtension();
     foreach (array_keys($without->getDefinitions()) as $id)
     {
@@ -270,7 +269,7 @@ final class ContainerTest extends TestCase
     {
       self::assertTrue($with->getDefinition($formType)->hasTag('form.type'), $formType);
     }
-    foreach (['editor_component', 'library', 'navigation', 'guideline'] as $name)
+    foreach (['editor_component', 'library', 'navigation'] as $name)
     {
       self::assertTrue($with->getDefinition("austral.entity_manager.content_block.{$name}")->isPublic(), 'Fetched by its name by the admin.');
     }
@@ -682,7 +681,7 @@ final class ContainerTest extends TestCase
       $expected[$interface] = Configuration::DEFAULT_ENTITIES[$name];
     }
     self::assertSame([['orm' => ['resolve_target_entities' => $expected]]], $container->getExtensionConfig('doctrine'));
-    self::assertCount(9, $expected);
+    self::assertCount(8, $expected);
 
     $configured = new ContainerBuilder();
     $configured->registerExtension(new DoctrineExtensionStub());

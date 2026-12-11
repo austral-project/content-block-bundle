@@ -247,7 +247,6 @@ content_block:
       kind:                                     Type
       used_by:                                  Blocs
       is_container:                             Conteneur
-      is_guideline_view:                        Affiché dans la guideline
       render_cache:                             Mettre le rendu en cache
       data_provider:                            Fournisseur de données
       no_data_provider:                         Aucun fournisseur de données
@@ -330,9 +329,6 @@ content_block:
       template_path:                            'Template du conteneur de la bibliothèque (facultatif).'
   navigation:
     fieldset:                                   Liens de la navigation
-  guideline:
-    fields:
-      editor_component:                         Composant
   used_by:
     none:                                       'Non utilisé.'
     delete_refused:                             "Il ne peut pas être supprimé tant qu'il est utilisé."
@@ -362,9 +358,6 @@ pages:
     contentBlockLibrary:
       singular:                                 Bibliothèque
       plural:                                   Bibliothèques
-    contentBlockGuideline:
-      singular:                                 Guideline
-      plural:                                   Guidelines
     contentBlockCache:
       singular:                                 Cache des blocs
       plural:                                   Cache des blocs

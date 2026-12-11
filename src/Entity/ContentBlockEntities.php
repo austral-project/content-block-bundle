@@ -17,7 +17,6 @@ use Austral\ContentBlockBundle\Entity\Interfaces\ComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentValueInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
-use Austral\ContentBlockBundle\Entity\Interfaces\GuidelineInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\LibraryTranslateInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\NavigationInterface;
@@ -46,7 +45,6 @@ final class ContentBlockEntities
     'library_translate' => LibraryTranslateInterface::class,
     'navigation' => NavigationInterface::class,
     'navigation_translate' => NavigationTranslateInterface::class,
-    'guideline' => GuidelineInterface::class,
   ];
 
   /**
@@ -61,6 +59,5 @@ final class ContentBlockEntities
     'library_translate' => 'App\Entity\Austral\ContentBlockBundle\LibraryTranslate',
     'navigation' => 'App\Entity\Austral\ContentBlockBundle\Navigation',
     'navigation_translate' => 'App\Entity\Austral\ContentBlockBundle\NavigationTranslate',
-    'guideline' => 'App\Entity\Austral\ContentBlockBundle\Guideline',
   ];
 }

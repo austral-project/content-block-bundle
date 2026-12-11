@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace Austral\ContentBlockBundle\Loader;
 
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
-use Austral\ContentBlockBundle\Entity\Interfaces\GuidelineInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\LibraryTranslateInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\NavigationTranslateInterface;
@@ -187,7 +186,7 @@ class ComponentLoader
       $key = self::ownerKey($owner);
       foreach ($areas ?? $loaded->areas($owner->getClassname(), $owner->getId()) as $area)
       {
-        $trees[$key][$area] = $this->treeBuilder->buildArea($loaded, $owner->getClassname(), $owner->getId(), $area, $owner instanceof GuidelineInterface, $includeDisabled);
+        $trees[$key][$area] = $this->treeBuilder->buildArea($loaded, $owner->getClassname(), $owner->getId(), $area, $includeDisabled);
       }
       $trees[$key] ??= [];
     }

@@ -23,7 +23,7 @@ use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
  * accept it, in this order:
  *
  * 1. the EditorComponent is enabled and has a template for the channel of the owner (the template is the permission);
- * 2. structure: the first level of an area is a container (any block for a Guideline), a container is only at the
+ * 2. structure: the first level of an area is a container, a container is only at the
  *    first level, a block goes in a container or in a declared slot of a layout block;
  * 3. a Library is accessibleInContent and does not contain the place (loop);
  * 4. parent side, its "accepts" (the container's, or the slot's): {"categories": […], "components": […keynames],
@@ -192,7 +192,7 @@ class PlacementRules
     $isContainer = $candidate instanceof EditorComponentInterface && $candidate->getIsContainer();
     if ($context->isRoot())
     {
-      if ($isContainer || ($context->anyRootBlock && $candidate instanceof EditorComponentInterface))
+      if ($isContainer)
       {
         return null;
       }

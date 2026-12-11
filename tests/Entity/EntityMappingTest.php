@@ -18,7 +18,6 @@ use Austral\ContentBlockBundle\Entity\ComponentValue as BaseComponentValue;
 use Austral\ContentBlockBundle\Entity\ContentBlockEntities;
 use Austral\ContentBlockBundle\Entity\EditorComponent as BaseEditorComponent;
 use Austral\ContentBlockBundle\Entity\EditorComponentType as BaseEditorComponentType;
-use Austral\ContentBlockBundle\Entity\Guideline as BaseGuideline;
 use Austral\ContentBlockBundle\Entity\Library as BaseLibrary;
 use Austral\ContentBlockBundle\Entity\LibraryTranslate as BaseLibraryTranslate;
 use Austral\ContentBlockBundle\Entity\Navigation as BaseNavigation;
@@ -43,7 +42,6 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(BaseComponentValue::class)]
 #[CoversClass(BaseEditorComponent::class)]
 #[CoversClass(BaseEditorComponentType::class)]
-#[CoversClass(BaseGuideline::class)]
 #[CoversClass(BaseLibrary::class)]
 #[CoversClass(BaseLibraryTranslate::class)]
 #[CoversClass(BaseNavigation::class)]
@@ -62,7 +60,6 @@ final class EntityMappingTest extends TestCase
     'library_translate' => 'austral_content_block_library_translate',
     'navigation' => 'austral_content_block_navigation',
     'navigation_translate' => 'austral_content_block_navigation_translate',
-    'guideline' => 'austral_content_block_guideline',
   ];
 
   /**
@@ -120,13 +117,12 @@ final class EntityMappingTest extends TestCase
   {
     yield 'component' => ['component', ['object_classname', 'object_id', 'area', 'parent_id', 'slot', 'position', 'editor_component_id', 'library_id', 'variant', 'styles', 'anchor', 'css_class', 'is_enabled', 'created', 'updated']];
     yield 'component_value' => ['component_value', ['component_id', 'parent_id', 'row_index', 'position', 'editor_component_type_id', 'content', 'date', 'image', 'file', 'link_type', 'link_url', 'link_email', 'link_phone', 'link_picto', 'link_entity_key', 'data']];
-    yield 'editor_component' => ['editor_component', ['keyname', 'name', 'category', 'image', 'graphicitem', 'is_container', 'is_guideline_view', 'is_enabled', 'position', 'templates', 'variants', 'style_axes', 'slots', 'accepts', 'restrictions', 'data_provider', 'render_cache']];
+    yield 'editor_component' => ['editor_component', ['keyname', 'name', 'category', 'image', 'graphicitem', 'is_container', 'is_enabled', 'position', 'templates', 'variants', 'style_axes', 'slots', 'accepts', 'restrictions', 'data_provider', 'render_cache']];
     yield 'editor_component_type' => ['editor_component_type', ['editor_component_id', 'parent_id', 'keyname', 'name', 'type', 'options', 'variants', 'position', 'is_required']];
     yield 'library' => ['library', ['keyname', 'graphicitem', 'accessible_in_content', 'template_path', 'restrictions', 'css_class', 'render_cache', 'domain_id']];
     yield 'library_translate' => ['library_translate', ['master_id', 'name', 'is_enabled', 'image', 'language', 'is_referent', 'components_updated']];
     yield 'navigation' => ['navigation', ['keyname', 'template_path', 'css_class', 'domain_id']];
     yield 'navigation_translate' => ['navigation_translate', ['master_id', 'name', 'is_enabled', 'language', 'is_referent', 'components_updated']];
-    yield 'guideline' => ['guideline', ['editor_component_id', 'name', 'category', 'keyname', 'position', 'domain_id', 'components_updated']];
   }
 
   /**
@@ -212,7 +208,7 @@ final class EntityMappingTest extends TestCase
   public function testTheForeignKeys(): void
   {
     $foreignKeys = [];
-    foreach (['component', 'component_value', 'editor_component_type', 'guideline', 'library_translate', 'navigation_translate'] as $entity)
+    foreach (['component', 'component_value', 'editor_component_type', 'library_translate', 'navigation_translate'] as $entity)
     {
       foreach ($this->table($entity)->getForeignKeys() as $foreignKey)
       {

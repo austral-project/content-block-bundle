@@ -59,7 +59,7 @@ Then:
    ```
 
 2. Update the code of the application (see [Breaking changes](#breaking-changes)):
-   - replace the entities of `App\Entity\Austral\ContentBlockBundle\` by the skeletons of 4.0 (`src/Skeleton/Entity/`), add `Navigation` and `NavigationTranslate`, delete `ComponentValues`;
+   - replace the entities of `App\Entity\Austral\ContentBlockBundle\` by the skeletons of 4.0 (`src/Skeleton/Entity/`), add `Navigation` and `NavigationTranslate`, delete `ComponentValues` and `Guideline` (see [Guideline removed](#guideline-removed));
    - change the entities that carry blocks to the new `ComponentsInterface`;
    - configure the render channels (`austral_content_block.channels`) if the templates of 3.1 are not for the website;
    - add the attribute `ContentBlockTarget` to the entities chosen in the blocks or linked from them, and adapt the templates of the components (see [Rendering](#rendering-componentstemplate-replaced));
@@ -109,7 +109,7 @@ Then:
 
 | 3.1 | 4.0 |
 |-----|-----|
-| Blocks without container in an area | grouped in containers of the `EditorComponent` `default` (created when missing, name from the translation `content_block.default_container.name`, template `@AustralContentBlock/container/default.html.twig` for the channel); each run of consecutive blocks gets its own container. The blocks of a `Guideline` stay without container. |
+| Blocks without container in an area | grouped in containers of the `EditorComponent` `default` (created when missing, name from the translation `content_block.default_container.name`, template `@AustralContentBlock/container/default.html.twig` for the channel); each run of consecutive blocks gets its own container. |
 | `Component.object_container_name` | `area` (`master` when empty) |
 | `Component.container_id` (`"<id>"` or `"<id>_<column>"`) | `parent_id` and `slot`; an unknown container is counted and left empty |
 | `Component.theme_id`, `option_id`, `size_id`, `layout_id` | `styles` (`{"theme": "<keyname>", "option": …}`), or `variant` for the layout of a component with tabs (`layout_view_choice`) |
@@ -161,11 +161,12 @@ After step 5, the schema of 4.0:
 |-------|-------|---------|
 | `austral_content_block_component` | `area`, `parent_id`, `slot`, `variant`, `styles`, `anchor`, `css_class`, `is_enabled`; index `austral_content_block_component_owner` (`object_classname`, `object_id`, `area`) | `object_container_name`, `container_id`, `theme_id`, `option_id`, `layout_id`, `size_id` |
 | `austral_content_block_component_value` | `row_index`, `data` | `options` |
-| `austral_content_block_editor_component` | `templates`, `variants`, `style_axes`, `slots`, `accepts`, `data_provider`, `render_cache` | `template_path`, `themes`, `options`, `layouts`, `sizes`, `layout_view_choice`, `auto_hydrate` |
+| `austral_content_block_editor_component` | `templates`, `variants`, `style_axes`, `slots`, `accepts`, `data_provider`, `render_cache` | `template_path`, `themes`, `options`, `layouts`, `sizes`, `layout_view_choice`, `auto_hydrate`, `is_guideline_view` |
 | `austral_content_block_editor_component_type` | `name`, `options`, `variants`, `is_required` | `entitled`, `parameters`, `css_class`, `block_direction`, `can_has_link` |
 | `austral_content_block_library` | `render_cache`; unique `austral_content_block_library_keyname` (`keyname`, `domain_id`) | `is_navigation_menu`, `navigation_theme`, `container_id` |
 | `austral_content_block_navigation`, `austral_content_block_navigation_translate` | new tables | |
 | `austral_content_block_component_values` | | the whole table |
+| `austral_content_block_guideline` | | the whole table (see [Guideline removed](#guideline-removed)) |
 
 Foreign keys:
 
@@ -182,6 +183,23 @@ Foreign keys:
 The column `graphicItem` of `austral_content_block_editor_component` and `austral_content_block_library` keeps its name (camelCase).
 
 ## Breaking changes
+
+### Guideline removed
+
+The guideline (demonstration pages of the components) is not used in 4.0 and is removed: the entity `Guideline`, `GuidelineInterface`, `GuidelineRepository`, its skeleton, the key `entities.guideline`, the module `content-block/guideline` (its role `ROLE_CONTENT_BLOCK_GUIDELINE`… can be deleted), the entity manager `austral.entity_manager.content_block.guideline`, and `EditorComponent::getIsGuidelineView()` / `setIsGuidelineView()`.
+
+In the application:
+
+1. delete `src/Entity/Austral/ContentBlockBundle/Guideline.php` and the key `guideline` of `austral_content_block.entities`;
+2. delete the blocks of the guidelines **before** `doctrine:migrations:diff`: they are no longer read, and their values would stay in the database.
+
+   ```sql
+   DELETE FROM austral_content_block_component WHERE object_classname = 'Guideline';
+   ```
+
+3. the Doctrine migration drops the table `austral_content_block_guideline` and the column `is_guideline_view` of `austral_content_block_editor_component`.
+
+> **Warning:** the content of the guidelines is lost. Export it first if you need it.
 
 ### `ComponentsInterface` moved into the bundle
 
@@ -343,7 +361,7 @@ The upgrade converts the stored restrictions. In your code:
 grep -rl 'LibraryNavigation:' src/ templates/ config/ | xargs sed -i 's/LibraryNavigation:/Navigation:/g'
 ```
 
-The pair (`keyname`, `domain_id`) is unique for the libraries and for the navigations. Libraries, navigations and guidelines use `EntityDomainTrait` (column `domain_id`, unchanged); with domain-bundle, the bridge of the bundle adds the filter by domain (the `DomainFilter` annotation and the `FilterByDomainTrait` of http-bundle 3.1 are no longer used).
+The pair (`keyname`, `domain_id`) is unique for the libraries and for the navigations. Libraries and navigations use `EntityDomainTrait` (column `domain_id`, unchanged); with domain-bundle, the bridge of the bundle adds the filter by domain (the `DomainFilter` annotation and the `FilterByDomainTrait` of http-bundle 3.1 are no longer used).
 
 ### Deletion
 
@@ -387,8 +405,8 @@ Remove these keys from `config/packages/austral_content_block.yaml`: an unknown 
 | `austral.admin.class.editor_component.class`, `.library.class`, `.navigation.class`, `.guideline.class`, `austral.admin.modules.content_block_bundle.*`, `austral_admin.modules.content_block_bundle` | removed (the admin comes later) |
 
 ```bash
-grep -rlE 'austral\.entity\.(component|component_value|editor_component|editor_component_type|library|library_translate|guideline)\.class' src/ config/ \
-  | xargs sed -i -E 's/austral\.entity\.(component|component_value|editor_component|editor_component_type|library|library_translate|guideline)\.class/austral.entity.content_block.\1.class/g'
+grep -rlE 'austral\.entity\.(component|component_value|editor_component|editor_component_type|library|library_translate)\.class' src/ config/ \
+  | xargs sed -i -E 's/austral\.entity\.(component|component_value|editor_component|editor_component_type|library|library_translate)\.class/austral.entity.content_block.\1.class/g'
 ```
 
 ### Services
@@ -398,7 +416,8 @@ The services are defined explicitly (no autowiring, no autoconfiguration). Their
 | 3.1 | 4.0 |
 |-----|-----|
 | `austral.entity_manager.component`, `component_value`, `component_values`, `editor_component_type` | removed: use the repositories (`ComponentRepository`…) or the Doctrine entity manager |
-| `austral.entity_manager.editor_component`, `library`, `guideline` | `austral.entity_manager.content_block.editor_component`, `.library`, `.guideline` (public, the modules of the admin); new: `austral.entity_manager.content_block.navigation` |
+| `austral.entity_manager.editor_component`, `library` | `austral.entity_manager.content_block.editor_component`, `.library` (public, the modules of the admin); new: `austral.entity_manager.content_block.navigation` |
+| `austral.entity_manager.guideline` | removed (see [Guideline removed](#guideline-removed)) |
 | `austral.content_block.content_block_container` | removed: `austral.content_block.renderer`, `austral.content_block.loader` |
 | `austral.content_block.event_subscriber`, `austral.guideline.event_subscriber` | removed |
 | `austral.content_block.doctrine.listener` | `Austral\ContentBlockBundle\Listener\DoctrineListener` (private) |
@@ -565,7 +584,7 @@ use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockField;
 
 For a translated entity, the option `owner` chooses whose blocks are edited: `auto` (default: the object when it carries blocks, else its current translation), `object`, `translation` (see the README).
 
-The modules keep the paths of 3.1: `navigation`, `content-block/editor`, `content-block/library`, `content-block/guideline`. The module `navigation` edits the `Navigation` entity (it listed the libraries with `isNavigationMenu`). Two page modules are new: `content-block/cache` (button "Clear the cache of the blocks") and `content-block-preview` (preview of a block). Create the roles and give them to the groups:
+The modules keep the paths of 3.1: `navigation`, `content-block/editor`, `content-block/library` (`content-block/guideline` is removed). The module `navigation` edits the `Navigation` entity (it listed the libraries with `isNavigationMenu`). Two page modules are new: `content-block/cache` (button "Clear the cache of the blocks") and `content-block-preview` (preview of a block). Create the roles and give them to the groups:
 
 ```bash
 php bin/console austral:admin:roles --dry-run

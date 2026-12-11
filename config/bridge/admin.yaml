@@ -24,13 +24,6 @@ services:
       $doctrineEntityManager: '@doctrine.orm.entity_manager'
       $eventDispatcher:       '@event_dispatcher'
       $class:                 '%austral.entity.content_block.navigation.class%'
-  austral.entity_manager.content_block.guideline:
-    class:  Austral\EntityBundle\EntityManager\EntityManager
-    public: true
-    arguments:
-      $doctrineEntityManager: '@doctrine.orm.entity_manager'
-      $eventDispatcher:       '@event_dispatcher'
-      $class:                 '%austral.entity.content_block.guideline.class%'
 
   ##### Admin classes of the modules
   Austral\ContentBlockBundle\Bridge\Admin\Admin\EditorComponentAdmin:
@@ -59,12 +52,6 @@ services:
   Austral\ContentBlockBundle\Bridge\Admin\Admin\NavigationAdmin:
     arguments:
       $authorizationChecker: '@security.authorization_checker'
-    tags:
-      - { name: austral.admin }
-
-  Austral\ContentBlockBundle\Bridge\Admin\Admin\GuidelineAdmin:
-    arguments:
-      $entityManager: '@doctrine.orm.entity_manager'
     tags:
       - { name: austral.admin }
 

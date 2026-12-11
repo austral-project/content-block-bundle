@@ -247,7 +247,6 @@ content_block:
       kind:                                     Kind
       used_by:                                  Blocks
       is_container:                             Container
-      is_guideline_view:                        Shown in the guideline
       render_cache:                             Keep the render in cache
       data_provider:                            Data provider
       no_data_provider:                         No data provider
@@ -330,9 +329,6 @@ content_block:
       template_path:                            'Template of the wrapper of the library (optional).'
   navigation:
     fieldset:                                   Links of the navigation
-  guideline:
-    fields:
-      editor_component:                         Component
   used_by:
     none:                                       'Not used.'
     delete_refused:                             'It cannot be deleted while it is used.'
@@ -359,9 +355,6 @@ pages:
     contentBlockLibrary:
       singular:                                 Library
       plural:                                   Libraries
-    contentBlockGuideline:
-      singular:                                 Guideline
-      plural:                                   Guidelines
     contentBlockCache:
       singular:                                 Cache of the blocks
       plural:                                   Cache of the blocks

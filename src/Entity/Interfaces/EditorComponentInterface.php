@@ -150,22 +150,6 @@ interface EditorComponentInterface
   public function setIsContainer(bool $isContainer): static;
 
   /**
-   * getIsGuidelineView
-   *
-   * @return bool
-   */
-  public function getIsGuidelineView(): bool;
-
-  /**
-   * setIsGuidelineView
-   *
-   * @param bool $isGuidelineView
-   *
-   * @return $this
-   */
-  public function setIsGuidelineView(bool $isGuidelineView): static;
-
-  /**
    * getIsEnabled
    *
    * @return bool

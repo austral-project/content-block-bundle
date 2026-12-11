@@ -7,9 +7,9 @@
 #       navigation: { enabled: false }
 #       content-block:
 #         children:
-#           guideline: { enabled: false }
+#           library: { enabled: false }
 #
-# The routes and the names of the 3.1 are kept (navigation, content-block/editor, library, guideline). The roles follow
+# The routes and the names of the 3.1 are kept (navigation, content-block/editor, library). The roles follow
 # the paths of the modules (austral:admin:roles creates them). The page modules content-block-preview (preview of a
 # block in its editor) and content-block/cache (button "clear the cache of the blocks" of the list of the components)
 # are not in the navigation: give their role to the groups that edit content blocks / manage the components.
@@ -51,15 +51,6 @@ austral_admin:
           class:                  Austral\ContentBlockBundle\Bridge\Admin\Admin\LibraryAdmin
           entity_manager:         austral.entity_manager.content_block.library
           translate:              female_c
-        guideline:
-          name:                   Guideline
-          picto:                  austral-picto/eye
-          pictoTile:              austral-picto/eye
-          route:                  guideline
-          class:                  Austral\ContentBlockBundle\Bridge\Admin\Admin\GuidelineAdmin
-          entity_manager:         austral.entity_manager.content_block.guideline
-          translate:              female_c
-          sortable:               true
         # Page module of the button "clear the cache of the blocks" (POST + CSRF token of the admin). Its route can
         # change: the bridge finds its modules by their Admin class (AdminModules::byAdmin()).
         cache:

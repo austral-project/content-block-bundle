@@ -19,7 +19,6 @@ use Austral\ContentBlockBundle\Placement\PlacementRules;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Article;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\ArticleTranslate;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponent;
-use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Guideline;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Library;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\LibraryTranslate;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Page;
@@ -69,12 +68,6 @@ final class PlacementRulesTest extends TestCase
     self::assertTrue($this->decide(self::component('section', container: true), $root)->allowed);
     self::assertSame(PlacementDecision::REASON_CONTAINER_REQUIRED, $this->decide(self::component('text'), $root)->reason);
     self::assertSame(PlacementDecision::REASON_CONTAINER_REQUIRED, $this->decide(self::library(), $root)->reason);
-
-    // A guideline has no container
-    $guideline = ParentContext::forOwner(new Guideline());
-    self::assertTrue($guideline->anyRootBlock);
-    self::assertTrue($this->decide(self::component('text'), $guideline)->allowed);
-    self::assertSame(PlacementDecision::REASON_CONTAINER_REQUIRED, $this->decide(self::library(), $guideline)->reason);
   }
 
   /**

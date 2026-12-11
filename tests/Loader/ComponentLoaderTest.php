@@ -22,7 +22,6 @@ use Austral\ContentBlockBundle\Tests\Fixtures\EngineKit;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\ComponentValue;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponent;
-use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Guideline;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Library;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\LibraryTranslate;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Page;
@@ -201,7 +200,7 @@ final class ComponentLoaderTest extends TestCase
 
   /**
    * testTheStructureOfTheTree
-   * The first level of an area is a container (except in a guideline), a container is only at the first level,
+   * The first level of an area is a container, a container is only at the first level,
    * the blocks of a layout are in its slots.
    *
    * @return void
@@ -236,15 +235,6 @@ final class ComponentLoaderTest extends TestCase
     self::assertSame([], $layoutBlock->blocks);
     self::assertCount(2, $layoutBlock->getChildren());
     self::assertNotEmpty($this->engine->logger->messages('notice'));
-
-    // A guideline has blocks without container
-    $guideline = new Guideline();
-    $guideline->setName('Buttons');
-    $kit->doctrine->persist($guideline);
-    $block = $this->block($kit->editorComponent('button'), owner: $guideline);
-    $kit->save();
-    $tree = $this->engine->loader->loadArea($kit->doctrine->find(Guideline::class, $guideline->getId()) ?? throw new \LogicException());
-    self::assertSame([$block->getId()], array_map(static fn (Block $block): string => $block->id, $tree->blocks));
   }
 
   /**

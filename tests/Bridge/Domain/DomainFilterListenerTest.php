@@ -16,7 +16,6 @@ namespace Austral\ContentBlockBundle\Tests\Bridge\Domain;
 use Austral\ContentBlockBundle\Bridge\Domain\DomainFilterListener;
 use Austral\ContentBlockBundle\Tests\Fixtures\ContentBlockKit;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
-use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Guideline;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Library;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\LibraryTranslate;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Navigation;
@@ -30,23 +29,23 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The libraries, the navigations and the guidelines are filtered by domain when domain-bundle is installed.
+ * The libraries and the navigations are filtered by domain when domain-bundle is installed.
  */
 #[CoversClass(DomainFilterListener::class)]
 final class DomainFilterListenerTest extends TestCase
 {
   /**
-   * testTheLibrariesNavigationsAndGuidelinesGetTheFilterByDomain
+   * testTheLibrariesAndNavigationsGetTheFilterByDomain
    *
    * @return void
    */
-  public function testTheLibrariesNavigationsAndGuidelinesGetTheFilterByDomain(): void
+  public function testTheLibrariesAndNavigationsGetTheFilterByDomain(): void
   {
-    $event = $this->event([Library::class, Navigation::class, Guideline::class, LibraryTranslate::class, Component::class, Page::class]);
+    $event = $this->event([Library::class, Navigation::class, LibraryTranslate::class, Component::class, Page::class]);
 
     new DomainFilterListener()->mapping($event);
 
-    foreach ([Library::class, Navigation::class, Guideline::class] as $class)
+    foreach ([Library::class, Navigation::class] as $class)
     {
       $filter = $this->classAttributes($event, $class)[DomainFilter::class] ?? null;
       self::assertInstanceOf(DomainFilter::class, $filter, $class);
@@ -87,7 +86,6 @@ final class DomainFilterListenerTest extends TestCase
   {
     self::assertTrue(DomainFilterListener::isFiltered(Library::class));
     self::assertTrue(DomainFilterListener::isFiltered(Navigation::class));
-    self::assertTrue(DomainFilterListener::isFiltered(Guideline::class));
     self::assertFalse(DomainFilterListener::isFiltered(LibraryTranslate::class));
     self::assertFalse(DomainFilterListener::isFiltered(Page::class));
     self::assertFalse(DomainFilterListener::isFiltered('App\Unknown'));

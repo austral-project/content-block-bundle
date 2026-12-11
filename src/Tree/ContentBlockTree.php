@@ -16,7 +16,7 @@ namespace Austral\ContentBlockBundle\Tree;
 /**
  * Austral ContentBlock Tree.
  *
- * The blocks of an area of an owner: its containers (any block for a Guideline), each with its blocks. Immutable and
+ * The blocks of an area of an owner: its containers, each with its blocks. Immutable and
  * serialisable (no entity): the cache of lot 3 keeps it, the internal links as placeholders.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>

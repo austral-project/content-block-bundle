@@ -16,8 +16,8 @@ namespace Austral\ContentBlockBundle\Entity\Interfaces;
 /**
  * Austral Components Interface.
  *
- * Owner capability: an entity that carries content blocks (Page, Service, LibraryTranslate, NavigationTranslate,
- * Guideline…). Its blocks are attached by its short classname (objectClassname) and its id (objectId), grouped by
+ * Owner capability: an entity that carries content blocks (Page, Service, LibraryTranslate, NavigationTranslate…).
+ * Its blocks are attached by its short classname (objectClassname) and its id (objectId), grouped by
  * area ("master", "description"…). Use EntityComponentsTrait to implement it.
  *
  * Replaces Austral\EntityBundle\Entity\Interfaces\ComponentsInterface of the 3.x versions.
