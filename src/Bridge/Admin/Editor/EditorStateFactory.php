@@ -83,8 +83,9 @@ class EditorStateFactory implements ResetInterface
 
   /**
    * owner
-   * The owner of the blocks of an object (see the modes above), null when there is none (a master without
-   * translation in the language of the form).
+   * The owner of the blocks of an object (see the modes above), null when there is none. A master without translation
+   * in the language of the form gets it, as entity-translate does when a field is written: a new object (or a site with
+   * one language) has a translation in the default language, which carries the blocks and is saved with the master.
    *
    * @param object $object
    * @param string $mode
@@ -101,7 +102,7 @@ class EditorStateFactory implements ResetInterface
     {
       return null;
     }
-    $translation = $object->getTranslateCurrent();
+    $translation = $object->getTranslateCurrent() ?? $object->createNewTranslateByLanguage();
 
     return $translation instanceof ComponentsInterface ? $translation : null;
   }
