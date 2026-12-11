@@ -15,11 +15,13 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\Form;
 
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorBlock;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorState;
+use Austral\FormBundle\Field\ChoiceField;
+use Austral\FormBundle\Field\SymfonyField;
+use Austral\FormBundle\Field\TextField;
+use Austral\FormBundle\Mapper\FormMapper;
 use Symfony\Component\Form\AbstractType;
-use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
-use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormView;
@@ -31,7 +33,8 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
  * One block of an editor: its place (parent block, slot, position, written by the editor), its state (enabled), the
  * key of its EditorComponent or Library (for a new block), the block it is a copy of (duplication), its variant, its
  * settings (style axes, anchor, CSS class) and the forms of its values (ValueFormFactory). Every input is unmapped: the
- * editor is saved by EditorSaver.
+ * editor is saved by EditorSaver. The inputs are form-bundle fields of a FormMapper (FormMapperFields): they get the
+ * presentation of the Austral fields (form.vars.austral).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  *
@@ -70,63 +73,77 @@ final class ContentBlockBlockType extends AbstractType
     /** @var EditorState $state */
     $state = $options['state'];
     $component = $block->component;
-    self::addPlace($builder, $block);
-    self::addVariant($builder, $block);
+    $mapper = FormMapperFields::mapper('block');
+    self::addPlace($mapper, $block);
+    self::addVariant($mapper, $block);
     $text = static fn (string $name, ?string $value): array => [
       'label' => "content_block.editor.{$name}",
-      'help' => "content_block.editor.helpers.{$name}",
+      'helper' => "content_block.editor.helpers.{$name}",
       'required' => false,
       'mapped' => false,
-      'data' => $value,
+      'form_options' => ['data' => $value],
     ];
-    $builder
-      ->add(self::ANCHOR, TextType::class, $text('anchor', $component?->getAnchor()))
-      ->add(self::CSS_CLASS, TextType::class, $text('css_class', $component?->getCssClass()));
+    $mapper
+      ->add(TextField::create(self::ANCHOR, $text('anchor', $component?->getAnchor())))
+      ->add(TextField::create(self::CSS_CLASS, $text('css_class', $component?->getCssClass())));
     $editorComponent = null === $block->library ? $block->editorComponent : null;
     if ([] !== ($editorComponent?->getStyleAxes() ?? []))
     {
-      $builder->add(self::STYLES, ContentBlockStylesType::class, ['block' => $block, 'state' => $state]);
+      $mapper->add(SymfonyField::create(self::STYLES, ContentBlockStylesType::class, [
+        'label' => false,
+        'mapped' => false,
+        'form_options' => ['block' => $block, 'state' => $state],
+      ]));
     }
-    $values = $builder->create(self::VALUES, FormType::class, ['mapped' => false, 'label' => false, 'required' => false, 'error_bubbling' => false]);
+    $mapper->add(SymfonyField::create(self::VALUES, FormType::class, [
+      'label' => false,
+      'mapped' => false,
+      'form_options' => ['error_bubbling' => false],
+    ]));
+    FormMapperFields::add($builder, $mapper);
     if (null !== $editorComponent)
     {
-      $this->valueForms->addForms($values, array_values($editorComponent->getRootFields()), $block, $state);
+      $this->valueForms->addForms($builder->get(self::VALUES), array_values($editorComponent->getRootFields()), $block, $state);
     }
-    $builder->add($values);
   }
 
   /**
    * addPlace
    * The hidden inputs written by the editor: candidate, parent, slot, position, state, source of a copy.
    *
-   * @param FormBuilderInterface<mixed> $builder
-   * @param EditorBlock                 $block
+   * @param FormMapper  $mapper
+   * @param EditorBlock $block
    *
    * @return void
    */
-  private static function addPlace(FormBuilderInterface $builder, EditorBlock $block): void
+  private static function addPlace(FormMapper $mapper, EditorBlock $block): void
   {
     $component = $block->component;
-    $hidden = static fn (string $name, string $value): array => ['mapped' => false, 'data' => $value, 'attr' => ['data-content-block-input' => $name]];
-    $builder
-      ->add(self::TYPE, HiddenType::class, $hidden(self::TYPE, (string) $block->candidateKey()))
-      ->add(self::PARENT, HiddenType::class, $hidden(self::PARENT, (string) $component?->getParent()?->getId()))
-      ->add(self::SLOT, HiddenType::class, $hidden(self::SLOT, (string) $component?->getSlot()))
-      ->add(self::POSITION, HiddenType::class, $hidden(self::POSITION, (string) ($component?->getPosition() ?? 0)))
-      ->add(self::ENABLED, HiddenType::class, $hidden(self::ENABLED, null === $component || $component->getIsEnabled() ? '1' : '0'))
-      ->add(self::SOURCE, HiddenType::class, $hidden(self::SOURCE, ''));
+    $hidden = static fn (string $name, string $value): SymfonyField => SymfonyField::create($name, HiddenType::class, [
+      'label' => false,
+      'mapped' => false,
+      'attr' => ['data-content-block-input' => $name],
+      'form_options' => ['data' => $value],
+    ]);
+    $mapper
+      ->add($hidden(self::TYPE, (string) $block->candidateKey()))
+      ->add($hidden(self::PARENT, (string) $component?->getParent()?->getId()))
+      ->add($hidden(self::SLOT, (string) $component?->getSlot()))
+      ->add($hidden(self::POSITION, (string) ($component?->getPosition() ?? 0)))
+      ->add($hidden(self::ENABLED, null === $component || $component->getIsEnabled() ? '1' : '0'))
+      ->add($hidden(self::SOURCE, ''));
   }
 
   /**
    * addVariant
    * The variant of a block of an EditorComponent with variants (tabs of the editor).
    *
-   * @param FormBuilderInterface<mixed> $builder
-   * @param EditorBlock                 $block
+   * @param FormMapper  $mapper
+   * @param EditorBlock $block
    *
    * @return void
    */
-  private static function addVariant(FormBuilderInterface $builder, EditorBlock $block): void
+  private static function addVariant(FormMapper $mapper, EditorBlock $block): void
   {
     $editorComponent = null === $block->library ? $block->editorComponent : null;
     $variants = [];
@@ -139,17 +156,16 @@ final class ContentBlockBlockType extends AbstractType
       return;
     }
     $current = $block->component?->getVariant();
-    $builder->add(self::VARIANT, ChoiceType::class, [
+    $mapper->add(ChoiceField::create(self::VARIANT, $variants, [
       'label' => 'content_block.editor.variant',
-      'choices' => $variants,
-      'choice_translation_domain' => false,
-      'expanded' => true,
       'required' => false,
-      'placeholder' => false,
       'mapped' => false,
-      'data' => null !== $current && \in_array($current, $variants, true) ? $current : ($editorComponent->getDefaultVariant() ?? array_values($variants)[0]),
       'attr' => ['data-content-block-variants' => ''],
-    ]);
+      'form_options' => [
+        'choice_translation_domain' => false,
+        'data' => null !== $current && \in_array($current, $variants, true) ? $current : ($editorComponent->getDefaultVariant() ?? array_values($variants)[0]),
+      ],
+    ]));
   }
 
   /**

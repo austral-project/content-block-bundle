@@ -15,19 +15,35 @@ namespace Austral\ContentBlockBundle\Tests\Bridge\Admin\Form;
 
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockObjectsType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockStylesType;
+use Austral\ContentBlockBundle\Bridge\Admin\Form\FormMapperFields;
+use Austral\ContentBlockBundle\Bridge\Admin\Form\StyleAxesType;
+use Austral\FormBundle\Field\SwitchField;
+use Austral\FormBundle\Field\SymfonyField;
+use Austral\FormBundle\Field\TextField;
+use Austral\FormBundle\Form\Extension\PresentationTypeExtension;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
+use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
+use Symfony\Component\Form\FormEvent;
+use Symfony\Component\Form\FormEvents;
 use Symfony\Component\Form\FormFactoryInterface;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\Forms;
+use Symfony\Component\Form\FormView;
+use Symfony\Contracts\Translation\TranslatorInterface;
+use Symfony\Contracts\Translation\TranslatorTrait;
 
 /**
- * The form types of the editor that do not need the admin: the objects in their order, the styles by breakpoint.
+ * The form types of the editor that do not need the admin: the objects in their order, the styles by breakpoint, the
+ * style axes of an EditorComponent; their inputs are form-bundle fields (form.vars.austral).
  */
 #[CoversClass(ContentBlockObjectsType::class)]
 #[CoversClass(ContentBlockStylesType::class)]
+#[CoversClass(StyleAxesType::class)]
+#[CoversClass(FormMapperFields::class)]
 final class FormTypesTest extends TestCase
 {
   /**
@@ -42,7 +58,14 @@ final class FormTypesTest extends TestCase
    */
   protected function setUp(): void
   {
-    $this->factory = Forms::createFormFactoryBuilder()->addType(new ContentBlockObjectsType())->getFormFactory();
+    $translator = new class implements TranslatorInterface {
+      use TranslatorTrait;
+    };
+    $this->factory = Forms::createFormFactoryBuilder()
+      ->addType(new ContentBlockObjectsType())
+      ->addType(new StyleAxesType(['align' => ['values' => ['left', 'right']], 'color' => ['values' => ['red']]], $translator))
+      ->addTypeExtension(new PresentationTypeExtension())
+      ->getFormFactory();
   }
 
   /**
@@ -109,5 +132,77 @@ final class FormTypesTest extends TestCase
     self::assertSame('small', $styles['space'], 'Only the base value: a string.');
     self::assertArrayNotHasKey('color', $styles, 'Emptied.');
     self::assertSame('kept', $styles['other'], 'An axis that is not in the form.');
+  }
+
+  /**
+   * testTheFieldsOfAMapperAreAddedWithTheirPresentation
+   * To a form being built and to a form (in a listener: the inputs added in the browser), the names of the fields
+   * kept; a field that is not visible is not added.
+   *
+   * @return void
+   */
+  public function testTheFieldsOfAMapperAreAddedWithTheirPresentation(): void
+  {
+    $create = function (): FormInterface {
+      $builder = $this->factory->createBuilder(FormType::class);
+      FormMapperFields::add($builder, FormMapperFields::mapper('test')
+        ->add(SymfonyField::create('_position', HiddenType::class, ['label' => false, 'mapped' => false, 'attr' => ['data-input' => ''], 'form_options' => ['data' => '3']]))
+        ->add(TextField::create('anchor', ['label' => 'Anchor', 'mapped' => false, 'helper' => 'help']))
+        ->add(TextField::create('hidden', ['mapped' => false, 'visible' => false])));
+      $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event): void {
+        FormMapperFields::addField($event->getForm(), SwitchField::create('n1', ['label' => false, 'mapped' => false]));
+      });
+
+      return $builder->getForm();
+    };
+    $form = $create();
+
+    self::assertSame(['_position', 'anchor'], array_keys($form->all()));
+    $view = $form->createView();
+    self::assertSame('3', $view['_position']->vars['value']);
+    self::assertSame('', $view['_position']->vars['attr']['data-input']);
+    self::assertSame('symfonyField', $view['_position']->vars['austral']['field_class']);
+    self::assertSame('help', $view['anchor']->vars['austral']['helper']);
+
+    $form = $create();
+    $form->submit(['_position' => '1', 'anchor' => 'top', 'n1' => '1']);
+    self::assertTrue($form->has('n1'));
+    self::assertTrue($form->get('n1')->getData());
+    self::assertSame('switchField', $form->createView()['n1']->vars['austral']['field_class']);
+  }
+
+  /**
+   * testTheStyleAxesAreFormBundleFields
+   * Each axis and each of its inputs has the presentation of an Austral field; the stored JSON is read and written.
+   *
+   * @return void
+   */
+  public function testTheStyleAxesAreFormBundleFields(): void
+  {
+    $type = new StyleAxesType(['align' => ['values' => ['left', 'right']], 'color' => ['values' => ['red']]], new class implements TranslatorInterface {
+      use TranslatorTrait;
+    });
+    $data = $type->fromStored(['align' => ['values' => ['left' => 'Left'], 'default' => 'left']]);
+    $form = $this->factory->create(StyleAxesType::class, $data);
+    $view = $form->createView();
+
+    self::assertSame(['align', 'color'], array_keys($view->children));
+    foreach ($view as $axis)
+    {
+      self::assertSame('symfonyField', $axis->vars['austral']['field_class'], $axis->vars['name']);
+      self::assertSame(['enabled', 'values', 'default'], array_keys($axis->children));
+      self::assertSame(['switchField', 'choiceField', 'choiceField'], array_map(static fn (FormView $input): ?string => $input->vars['austral']['field_class'] ?? null, array_values($axis->children)));
+    }
+    self::assertTrue($view['align']['enabled']->vars['checked']);
+    self::assertSame(['left'], $view['align']['values']->vars['value']);
+
+    $form = $this->factory->create(StyleAxesType::class, $data);
+    $form->submit(['align' => ['enabled' => '1', 'values' => ['left', 'right'], 'default' => 'right'], 'color' => ['values' => ['red']]]);
+    self::assertTrue($form->isValid());
+    self::assertSame(
+      ['align' => ['values' => ['left' => 'content_block.style_axes.align.values.left', 'right' => 'content_block.style_axes.align.values.right'], 'default' => 'right']],
+      $type->toStored($form->getData(), []),
+      'The axis "color" is not enabled.'
+    );
   }
 }

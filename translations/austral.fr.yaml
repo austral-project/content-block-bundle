@@ -7,6 +7,12 @@ content_block:
   breakpoints:
     base:                                       Toutes les largeurs
     lg:                                         Desktop
+  categories:
+    container:                                  Conteneurs
+    text:                                       Textes
+    media:                                      Médias
+    layout:                                     Mise en page
+    other:                                      Autres
   style_axes:
     theme:
       label:                                    Thème
@@ -240,7 +246,9 @@ content_block:
       dynamic:                                  Bloc dynamique
       variants:                                 Variantes
       styles:                                   Axes de style
-      placement:                                Ce qui peut aller où
+      slots:                                    Emplacements
+      accepts:                                  Contenu autorisé
+      restrictions:                             Où placer ce composant
       fields:                                   Champs
       used_by:                                  Utilisé par
     fields:
@@ -295,9 +303,9 @@ content_block:
     helpers:
       is_container:                             "Un conteneur se place au premier niveau d'une zone ; les blocs vont dans les conteneurs."
       render_cache: "Le HTML du bloc est gardé en cache (quand le cache des blocs est activé). Seulement pour un template qui ne dépend que des valeurs du bloc : pas de requête, pas de page courante, pas d'utilisateur, pas de formulaire ; jamais pour un bloc avec un fournisseur de données ou un champ dynamique."
-      keyname:                                  'Lettres, chiffres, « _ », « - ». Utilisé par les templates et les restrictions.'
-      category:                                 'Regroupe les composants dans le panneau « Ajouter un bloc ».'
-      graphic_item:                             "Clé d'un picto (« bibliothèque/nom »), affiché quand le composant n'a pas d'image."
+      keyname:                                  'Lettres, chiffres, « _ », « - ». Utilisé par les templates et les restrictions. Vide : créé à partir du nom quand le composant est enregistré.'
+      category:                                 'Regroupe les composants dans le panneau « Ajouter un bloc » (catégories de la configuration : austral_content_block.categories).'
+      graphic_item:                             "Picto affiché quand le composant n'a pas d'image."
       data_provider:                            "Service qui fournit les données d'un bloc dynamique à chaque rendu ; les champs du composant sont ses paramètres."
       template:                                 'Chemin du template Twig : « @Namespace/… » tel quel, sinon relatif au dossier des templates des blocs. Vide : non disponible sur ce canal.'
       template_json:                            'Disponible sur ce canal (format json : pas de template).'

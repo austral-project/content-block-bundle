@@ -25,6 +25,7 @@ use Austral\ContentBlockBundle\Field\FieldTypeInterface;
 use Austral\ContentBlockBundle\Field\FieldTypeRegistry;
 use Austral\ContentBlockBundle\Field\Type\GroupType;
 use Austral\ContentBlockBundle\Field\Type\ListType;
+use Austral\FormBundle\Field\SymfonyField;
 use Austral\FormBundle\Form\Type\AustralFormType;
 use Austral\FormBundle\Mapper\FormMapper;
 use Austral\FormBundle\Mapper\FormMapperFactory;
@@ -41,7 +42,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * The forms of the values of a block (or of a row of a list or a group): for each field of the EditorComponent that
  * stores a value, an Austral form (form-bundle) whose object is the ComponentValue of the field (loaded, or a new one),
  * built by the FieldFormBuilder of its type through the FormMapperFactory (the other bundles complete it:
- * entity-file-bundle configures and uploads the files of the value); a list or a group is a ContentBlockRowsType.
+ * entity-file-bundle configures and uploads the files of the value); a list or a group is a ContentBlockRowsType. Each
+ * form is added as a form-bundle field (FormMapperFields): it gets the presentation of the Austral fields.
  *
  * When the form is submitted, the field type normalises the value (FieldTypeInterface::normalize()): an invalid value
  * is an error of its form, translated. The name of the form of a field is its id: the fields keep their values when
@@ -100,15 +102,19 @@ class ValueFormFactory
       $value = $existing ?? self::newValue($state, $field);
       if (\in_array($type::getName(), [ListType::getName(), GroupType::getName()], true))
       {
-        $builder->add($field->getId(), ContentBlockRowsType::class, [
-          'field' => $field,
-          'block' => $block,
-          'state' => $state,
-          'list_value' => $value,
-        ]);
+        FormMapperFields::addField($builder, SymfonyField::create($field->getId(), ContentBlockRowsType::class, [
+          'label' => false,
+          'mapped' => false,
+          'form_options' => [
+            'field' => $field,
+            'block' => $block,
+            'state' => $state,
+            'list_value' => $value,
+          ],
+        ]));
         continue;
       }
-      $builder->add($this->create($builder, $field, $type, $value));
+      $this->create($builder, $field, $type, $value);
     }
   }
 
@@ -169,16 +175,16 @@ class ValueFormFactory
 
   /**
    * create
-   * The Austral form of one value, normalised by its type when it is submitted.
+   * Adds the Austral form of one value to $builder, normalised by its type when it is submitted.
    *
    * @param FormBuilderInterface<mixed>  $builder parent of the form
    * @param EditorComponentTypeInterface $field
    * @param FieldTypeInterface           $type
    * @param ComponentValueInterface      $value
    *
-   * @return FormBuilderInterface<mixed>
+   * @return void
    */
-  private function create(FormBuilderInterface $builder, EditorComponentTypeInterface $field, FieldTypeInterface $type, ComponentValueInterface $value): FormBuilderInterface
+  private function create(FormBuilderInterface $builder, EditorComponentTypeInterface $field, FieldTypeInterface $type, ComponentValueInterface $value): void
   {
     $options = $this->options($type, $field);
     $context = new FieldFormContext($field, $type, $options, $value);
@@ -187,13 +193,16 @@ class ValueFormFactory
       $mapper->setTranslationDomain('austral');
       $fieldBuilder->build($mapper, $context);
     });
-    $form = $builder->create($field->getId(), AustralFormType::class, [
-      'mapper' => $mapper,
-      'data' => $value,
-      'mapped' => false,
+    FormMapperFields::addField($builder, SymfonyField::create($field->getId(), AustralFormType::class, [
       'label' => false,
-      'error_bubbling' => false,
-    ]);
+      'mapped' => false,
+      'form_options' => [
+        'mapper' => $mapper,
+        'data' => $value,
+        'error_bubbling' => false,
+      ],
+    ]));
+    $form = $builder->get($field->getId());
     $translator = $this->translator;
     $form->addEventListener(FormEvents::POST_SUBMIT, static function (FormEvent $event) use ($type, $field, $options, $value, $translator): void {
       try
@@ -205,7 +214,5 @@ class ValueFormFactory
         $event->getForm()->addError(new FormError($exception->trans($translator), $exception->getMessageKey(), $exception->getParameters()));
       }
     });
-
-    return $form;
   }
 }

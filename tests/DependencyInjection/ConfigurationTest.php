@@ -49,6 +49,13 @@ final class ConfigurationTest extends TestCase
       'template_root' => 'content-block/',
       'template_namespaces' => ['AustralContentBlock'],
       'breakpoints' => ['lg' => ['label' => 'content_block.breakpoints.lg']],
+      'categories' => [
+        'container' => ['label' => 'content_block.categories.container'],
+        'text' => ['label' => 'content_block.categories.text'],
+        'media' => ['label' => 'content_block.categories.media'],
+        'layout' => ['label' => 'content_block.categories.layout'],
+        'other' => ['label' => 'content_block.categories.other'],
+      ],
       'style_axes' => Configuration::DEFAULT_STYLE_AXES,
       'layout_max_depth' => 2,
       'cache' => ['enabled' => false],
@@ -123,6 +130,33 @@ final class ConfigurationTest extends TestCase
     $config = self::process([['breakpoints' => ['md' => ['label' => 'Tablet']]], ['breakpoints' => ['xl' => []]]]);
 
     self::assertSame(['lg' => ['label' => 'content_block.breakpoints.lg'], 'md' => ['label' => 'Tablet'], 'xl' => ['label' => null]], $config['breakpoints']);
+  }
+
+  /**
+   * testTheCategoriesOfTheProjectAreMerged
+   * A project adds categories and changes the label of a default one; the defaults are kept.
+   *
+   * @return void
+   */
+  public function testTheCategoriesOfTheProjectAreMerged(): void
+  {
+    $config = self::process([Yaml::parse(<<<'YAML'
+      categories:
+        slider:
+          label: Sliders
+        text:
+          label: app.categories.texts
+      YAML), ['categories' => ['form' => []]]]);
+
+    self::assertSame([
+      'container' => ['label' => 'content_block.categories.container'],
+      'text' => ['label' => 'app.categories.texts'],
+      'media' => ['label' => 'content_block.categories.media'],
+      'layout' => ['label' => 'content_block.categories.layout'],
+      'other' => ['label' => 'content_block.categories.other'],
+      'slider' => ['label' => 'Sliders'],
+      'form' => ['label' => null],
+    ], $config['categories'], 'The defaults first, a label changed in place, the name as label by default.');
   }
 
   /**
@@ -228,6 +262,8 @@ final class ConfigurationTest extends TestCase
     yield 'empty template root' => [['template_root' => ''], 'The path "austral_content_block.template_root" cannot contain an empty value'];
     yield 'breakpoint "base"' => [['breakpoints' => ['base' => []]], 'and are not "base"'];
     yield 'breakpoint with a dot' => [['breakpoints' => ['l.g' => []]], 'The names of "austral_content_block.breakpoints"'];
+    yield 'category with a space' => [['categories' => ['my category' => []]], 'The names of "austral_content_block.categories"'];
+    yield 'category with uppercase' => [['categories' => ['Slider' => []]], 'The names of "austral_content_block.categories"'];
     yield 'axis name with uppercase' => [['style_axes' => ['Shadow' => ['values' => ['soft']]]], 'The names of "austral_content_block.style_axes"'];
     yield 'axis value with a space' => [['style_axes' => ['shadow' => ['values' => ['very soft']]]], 'The values of a style axis contain only lowercase letters'];
     yield 'axis value starting with a digit' => [['style_axes' => ['spacing' => ['values' => ['2']]]], 'The values of a style axis'];

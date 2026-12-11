@@ -33,6 +33,8 @@ use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
  *   template_namespaces: Twig namespaces allowed in the templates of the components (AustralContentBlock always)
  *   breakpoints:       responsive breakpoints, mobile first, by name used by the CSS classes (default lg "Desktop")
  *   style_axes:        catalogue of the style axes, by name: responsive or not, allowed values
+ *   categories:        categories of the EditorComponents, by name (container, text, media, layout, other by default)
+ *     slider: { label: Sliders }
  *   layout_max_depth:  maximum depth of the layout blocks (default 2)
  *   cache:
  *     enabled:         cache of the blocks (also needs austral_cache.enabled)
@@ -41,7 +43,7 @@ use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
  *   wysiwyg:
  *     sanitizer:       id of the HTML sanitizer of the wysiwyg texts at render (null: the rule "html" of entity-bundle)
  *
- * The default channels, breakpoints and style axes are always merged with the ones of the project: a project adds
+ * The default channels, breakpoints, categories and style axes are always merged with the ones of the project: a project adds
  * its own entries or changes a default one, and removes a default style axis with "enabled: false".
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
@@ -69,7 +71,7 @@ class Configuration implements ConfigurationInterface
   public const string BASE_BREAKPOINT = ComponentInterface::BASE_BREAKPOINT;
 
   /**
-   * Pattern of the names of the channels, breakpoints and style axes (used in CSS classes and JSON keys).
+   * Pattern of the names of the channels, breakpoints, categories and style axes (used in CSS classes and JSON keys).
    */
   public const string NAME_PATTERN = '/^[a-z][a-z0-9_-]*\z/';
 
@@ -85,6 +87,17 @@ class Configuration implements ConfigurationInterface
    */
   public const array DEFAULT_BREAKPOINTS = [
     'lg' => ['label' => 'content_block.breakpoints.lg'],
+  ];
+
+  /**
+   * Default categories of the EditorComponents (groups of the panel "add a block" of the editor).
+   */
+  public const array DEFAULT_CATEGORIES = [
+    'container' => ['label' => 'content_block.categories.container'],
+    'text' => ['label' => 'content_block.categories.text'],
+    'media' => ['label' => 'content_block.categories.media'],
+    'layout' => ['label' => 'content_block.categories.layout'],
+    'other' => ['label' => 'content_block.categories.other'],
   ];
 
   /**
@@ -144,6 +157,7 @@ class Configuration implements ConfigurationInterface
         ->append($this->templateRootNode())
         ->append($this->templateNamespacesNode())
         ->append($this->breakpointsNode())
+        ->append($this->categoriesNode())
         ->append($this->styleAxesNode())
         ->integerNode('layout_max_depth')
           ->info('Maximum depth of the layout blocks placed in each other')
@@ -313,6 +327,35 @@ class Configuration implements ConfigurationInterface
       ->end()
       ->validate()
         ->always(static fn (array $breakpoints): array => array_replace(self::DEFAULT_BREAKPOINTS, $breakpoints))
+      ->end()
+      ->arrayPrototype()
+        ->children()
+          ->scalarNode('label')->defaultNull()->info('Label of the admin (translation key or text), the name by default')->end()
+        ->end()
+      ->end();
+
+    return $node;
+  }
+
+  /**
+   * categoriesNode
+   *
+   * @return ArrayNodeDefinition
+   */
+  private function categoriesNode(): ArrayNodeDefinition
+  {
+    $node = new ArrayNodeDefinition('categories');
+    $node
+      ->info('Categories of the EditorComponents, by name: the choices of the category of a component in the admin, the groups of the panel "add a block"')
+      ->normalizeKeys(false)
+      ->useAttributeAsKey('name')
+      ->defaultValue(self::DEFAULT_CATEGORIES)
+      ->validate()
+        ->ifTrue(static fn (array $categories): bool => !self::isValidNames($categories))
+        ->thenInvalid('The names of "austral_content_block.categories" contain only lowercase letters, digits, "_" and "-": %s')
+      ->end()
+      ->validate()
+        ->always(static fn (array $categories): array => array_replace(self::DEFAULT_CATEGORIES, $categories))
       ->end()
       ->arrayPrototype()
         ->children()

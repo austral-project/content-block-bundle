@@ -17,6 +17,7 @@ use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorBlock;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorState;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentValueInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
+use Austral\FormBundle\Field\SymfonyField;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\FormBuilderInterface;
@@ -26,7 +27,7 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
  * Austral ContentBlock Row Type.
  *
  * One row of a list or a group: its position (written by the editor when the rows are sorted) and the forms of the
- * values of the children of the field.
+ * values of the children of the field. The input of the position is a form-bundle field (FormMapperFields).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  *
@@ -55,11 +56,12 @@ final class ContentBlockRowType extends AbstractType
   {
     /** @var EditorComponentTypeInterface $field */
     $field = $options['field'];
-    $builder->add(self::POSITION, HiddenType::class, [
+    FormMapperFields::add($builder, FormMapperFields::mapper('row')->add(SymfonyField::create(self::POSITION, HiddenType::class, [
+      'label' => false,
       'mapped' => false,
-      'data' => null !== $options['row'] ? (string) $options['row'] : '',
       'attr' => ['data-content-block-row-position' => ''],
-    ]);
+      'form_options' => ['data' => null !== $options['row'] ? (string) $options['row'] : ''],
+    ])));
     $children = array_values($field->getChildren()->toArray());
     usort($children, static fn (EditorComponentTypeInterface $a, EditorComponentTypeInterface $b): int => $a->getPosition() <=> $b->getPosition());
     $this->valueForms->addForms($builder, $children, $options['block'], $options['state'], $options['list_value'], $options['row']);

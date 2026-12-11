@@ -39,6 +39,9 @@ services:
       $urls:                 '@Austral\AdminBundle\Routing\AdminUrlGenerator'
       $channels:             '%austral_content_block.channels%'
       $cacheEnabled:         '%austral_content_block.cache.enabled%'
+      $categories:           '%austral_content_block.categories%'
+      # The selector of pictos, with graphic-items-bundle only (config/bridge/admin_graphic_items.yaml)
+      $graphicItemPicto:     '@?Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemPicto'
     tags:
       - { name: austral.admin }
 
@@ -89,6 +92,7 @@ services:
       $breakpoints:    '%austral_content_block.breakpoints%'
       $fileGenerator:  '@?austral.entity_file.link.generator'
       $logger:         '@?logger'
+      $categories:     '%austral_content_block.categories%'
     tags:
       - { name: kernel.reset, method: reset }
 

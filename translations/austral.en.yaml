@@ -7,6 +7,12 @@ content_block:
   breakpoints:
     base:                                       All widths
     lg:                                         Desktop
+  categories:
+    container:                                  Containers
+    text:                                       Texts
+    media:                                      Media
+    layout:                                     Layout
+    other:                                      Other
   style_axes:
     theme:
       label:                                    Theme
@@ -240,7 +246,9 @@ content_block:
       dynamic:                                  Dynamic block
       variants:                                 Variants
       styles:                                   Style axes
-      placement:                                What can go where
+      slots:                                    Slots
+      accepts:                                  Allowed content
+      restrictions:                             Where this component can be placed
       fields:                                   Fields
       used_by:                                  Used by
     fields:
@@ -295,9 +303,9 @@ content_block:
     helpers:
       is_container:                             'A container is placed at the first level of an area; the blocks go in the containers.'
       render_cache: 'The HTML of the block is kept in cache (when the cache of the blocks is enabled). Only for a template that depends on the values of the block only: no request, no current page, no user, no form; never for a block with a data provider or a dynamic field.'
-      keyname:                                  'Letters, digits, "_", "-". Used by the templates and the restrictions.'
-      category:                                 'Groups the components in the panel "add a block".'
-      graphic_item:                             'Keyname of a picto ("library/name"), shown when the component has no picture.'
+      keyname:                                  'Letters, digits, "_", "-". Used by the templates and the restrictions. Empty: made from the name when the component is saved.'
+      category:                                 'Groups the components in the panel "add a block" (categories of the configuration: austral_content_block.categories).'
+      graphic_item:                             'Picto shown when the component has no picture.'
       data_provider:                            'Service giving the data of a dynamic block at each render; the fields of the component are its parameters.'
       template:                                 'Path of the Twig template: "@Namespace/…" as it is, else relative to the folder of the templates of the blocks. Empty: not available on this channel.'
       template_json:                            'Available on this channel (format json: no template).'

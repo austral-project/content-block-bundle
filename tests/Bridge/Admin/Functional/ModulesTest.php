@@ -15,6 +15,7 @@ namespace Austral\ContentBlockBundle\Tests\Bridge\Admin\Functional;
 
 use Austral\AdminBundle\Module\ModuleRegistry;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockPreviewAdmin;
+use Austral\ContentBlockBundle\Bridge\Admin\Admin\EditorComponentAdmin;
 use Austral\ContentBlockBundle\Cache\ContentBlockCache;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\WebPage;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
@@ -240,9 +241,122 @@ final class ModulesTest extends AdminTestCase
     $text = $this->doctrine()->find(EditorComponent::class, $this->ids['text']);
     self::assertInstanceOf(EditorComponent::class, $text);
     self::assertSame('text', $text->getKeyname());
+    self::assertSame('default', $text->getCategory(), 'A category that is not configured is kept.');
     self::assertSame('text.html.twig', $text->getTemplate('web'));
     self::assertTrue($text->getRenderCache());
     self::assertSame(['wide'], array_keys($text->getVariants()));
     self::assertCount(1, $text->getFields());
+  }
+
+  /**
+   * testTheLayoutOfTheFormOfAnEditorComponent
+   * One state input; the category among the configured ones (and the current one); the slots for every component;
+   * the allowed content shown by "isContainer" (always for a block with slots); the restrictions for every component; the variants of a field
+   * when the component has variants; no picto without graphic-items-bundle.
+   *
+   * @return void
+   */
+  public function testTheLayoutOfTheFormOfAnEditorComponent(): void
+  {
+    $text = $this->doctrine()->find(EditorComponent::class, $this->ids['text']);
+    self::assertInstanceOf(EditorComponent::class, $text);
+    $text->setVariants(['wide' => ['label' => 'Wide', 'default' => true, 'hiddenFields' => []]]);
+    $layout = $this->editorComponent('columns');
+    $layout->setSlots(['left' => ['label' => 'Left']])->setCategory('layout');
+    $this->save();
+    $this->login('root');
+
+    $form = self::html($this->request('GET', "/austral-admin/content-block/editor/{$this->ids['text']}/edit"))->querySelector('form#austral-admin-form');
+    self::assertNotNull($form);
+    self::assertSame(2, $form->querySelectorAll('input[type="radio"][name$="[isEnabled]"]')->length, 'The choice only (no switch of the same name).');
+    self::assertSame(0, $form->querySelectorAll('input[type="checkbox"][name$="[isEnabled]"]')->length);
+    $options = [];
+    foreach ($form->querySelectorAll('select[name$="[category]"] option') as $option)
+    {
+      $options[] = (string) $option->getAttribute('value');
+    }
+    self::assertSame(['container', 'text', 'media', 'layout', 'other', 'default'], $options, 'The categories of the configuration, then the current one.');
+    $keyname = $form->querySelector('input[name$="[keyname]"]:not([name*="[fields]"])');
+    self::assertNotNull($keyname);
+    self::assertFalse($keyname->hasAttribute('required'), 'Optional: made from the name.');
+    $toggle = $form->querySelector('input[type="radio"][name$="[isContainer]"][data-toggle]');
+    self::assertNotNull($toggle);
+    self::assertSame(['name' => EditorComponentAdmin::ACCEPTS_TOGGLE, 'view' => '1', 'hide' => '0'], json_decode((string) $toggle->getAttribute('data-toggle'), true));
+    $values = [];
+    foreach ($form->querySelectorAll('input[type="radio"][name$="[isContainer]"]') as $radio)
+    {
+      $values[] = (string) $radio->getAttribute('value');
+    }
+    self::assertSame(['0', '1'], $values, 'The values compared by the toggle.');
+    $accepts = $form->querySelector('#form-fieldset-accepts');
+    self::assertNotNull($accepts);
+    self::assertSame(EditorComponentAdmin::ACCEPTS_TOGGLE, $accepts->getAttribute('data-toggle-element'), 'Shown when the component is a container.');
+    self::assertNotNull($accepts->querySelector('[name$="[acceptsLayout]"]'));
+    self::assertNull($accepts->querySelector('[name*="[restrictions]"]'));
+    self::assertNull($accepts->querySelector('[name*="[slots]"], template'), 'The slots are not in the allowed content.');
+    $slots = $form->querySelector('#form-fieldset-slots');
+    self::assertNotNull($slots);
+    self::assertFalse($slots->hasAttribute('data-toggle-element'), 'For every component: a block becomes a layout block by its slots.');
+    self::assertStringContainsString('__slots__', (string) $slots->ownerDocument?->saveHtml($slots), 'The prototype of a slot.');
+    $restrictions = $form->querySelector('#form-fieldset-restrictions');
+    self::assertNotNull($restrictions);
+    self::assertFalse($restrictions->hasAttribute('data-toggle-element'), 'For every component.');
+    self::assertNotNull($form->querySelector('[name$="[fieldVariants]"]'), 'The component has variants.');
+    self::assertNull($form->querySelector('[name$="[graphicItem]"]'), 'No picto without graphic-items-bundle.');
+
+    $form = self::html($this->request('GET', "/austral-admin/content-block/editor/{$layout->getId()}/edit"))->querySelector('form#austral-admin-form');
+    self::assertNotNull($form);
+    self::assertFalse((bool) $form->querySelector('#form-fieldset-accepts')?->hasAttribute('data-toggle-element'), 'A block with slots: always shown.');
+    self::assertNotNull($form->querySelector('#form-fieldset-slots [name*="[slots][0][keyname]"]'), 'Its slot.');
+    self::assertNull($form->querySelector('[name$="[fieldVariants]"]'), 'No variants.');
+    self::assertNull($form->querySelector('select[name$="[category]"] option[value="default"]'));
+  }
+
+  /**
+   * testTheKeynameIsMadeFromTheName
+   * A component saved without keyname gets the slug of its name, unique among the components; a keyname typed is
+   * kept; the category is required.
+   *
+   * @return void
+   */
+  public function testTheKeynameIsMadeFromTheName(): void
+  {
+    $this->editorComponent('text-2');
+    $this->save();
+    $this->login('root');
+    $create = function (string $name, string $keyname, string $category): \Symfony\Component\HttpFoundation\Response {
+      $url = '/austral-admin/content-block/editor/new';
+      $form = self::html($this->request('GET', $url))->querySelector('form#austral-admin-form');
+      self::assertNotNull($form);
+      $values = [];
+      foreach (self::formValues($form) as [$input, $value])
+      {
+        $values[] = [$input, match (1)
+        {
+          preg_match('/^[a-z_]+\[name\]\z/', $input) => $name,
+          preg_match('/^[a-z_]+\[keyname\]\z/', $input) => $keyname,
+          preg_match('/^[a-z_]+\[category\]\z/', $input) => $category,
+          default => $value,
+        }];
+      }
+      $values[] = ['_save', ''];
+
+      return $this->request('POST', $url, self::parameters($values));
+    };
+
+    self::assertSame(302, $create('Text', '', 'text')->getStatusCode());
+    self::assertSame(302, $create('Élément à la une', '', 'media')->getStatusCode());
+    self::assertSame(302, $create('Typed', 'my_keyname', 'other')->getStatusCode());
+    self::assertSame(422, $create('No category', '', '')->getStatusCode(), 'The category is required.');
+
+    $components = [];
+    foreach ($this->doctrine()->getRepository(EditorComponent::class)->findAll() as $component)
+    {
+      $components[(string) $component->getName()] = [$component->getKeyname(), $component->getCategory()];
+    }
+    self::assertSame(['text-3', 'text'], $components['Text'], '"text" and "text-2" exist.');
+    self::assertSame(['element-a-la-une', 'media'], $components['Élément à la une']);
+    self::assertSame(['my_keyname', 'other'], $components['Typed']);
+    self::assertArrayNotHasKey('No category', $components);
   }
 }

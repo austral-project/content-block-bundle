@@ -14,3 +14,6 @@ services:
       $targetChoices: '@Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices'
     tags:
       - { name: austral_content_block.field_form_builder, priority: -100 }
+
+  # Picto of an EditorComponent in its admin form (EditorComponentAdmin, optional argument $graphicItemPicto)
+  Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemPicto: ~

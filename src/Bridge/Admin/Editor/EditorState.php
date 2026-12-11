@@ -22,7 +22,7 @@ use Austral\ContentBlockBundle\Placement\ParentContext;
  *
  * The editor of one area of an owner, as loaded for its form (EditorStateFactory): the blocks of the area, the
  * candidates (EditorComponents and Libraries that can be added), the places where each candidate can go, the style
- * axes and the breakpoints. The data of the form of the editor (ContentBlockEditorType), read again when it is saved.
+ * axes, the breakpoints and the labels of the categories. The data of the form of the editor (ContentBlockEditorType), read again when it is saved.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -52,6 +52,8 @@ final class EditorState
    * @param array<string, string>                 $breakpoints    labels (translation keys) by name
    * @param class-string                          $componentClass class of the Components of the application
    * @param class-string<ComponentValueInterface> $valueClass     class of the ComponentValues of the application
+   * @param array<string, string>                 $categories     labels (translation keys or texts) of the categories
+   *                                                              of the EditorComponents, by name
    */
   public function __construct(
     public readonly ComponentsInterface $owner,
@@ -64,6 +66,7 @@ final class EditorState
     public readonly array $breakpoints,
     public readonly string $componentClass,
     public readonly string $valueClass,
+    public readonly array $categories = [],
   ) {
     foreach ($blocks as $block)
     {
@@ -140,6 +143,20 @@ final class EditorState
   public function isLoaded(ComponentValueInterface $value): bool
   {
     return \array_key_exists($value->getId(), $this->originalContents);
+  }
+
+  /**
+   * categoryLabel
+   * The label of a category of the EditorComponents (austral_content_block.categories), its name when it is not
+   * configured.
+   *
+   * @param string $category
+   *
+   * @return string
+   */
+  public function categoryLabel(string $category): string
+  {
+    return $this->categories[$category] ?? $category;
   }
 
   /**

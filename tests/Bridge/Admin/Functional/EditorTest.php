@@ -13,12 +13,15 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Tests\Bridge\Admin\Functional;
 
+use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockEditorType;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\WebPage;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\ComponentValue;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponent;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponentType;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use Symfony\Component\Form\FormFactoryInterface;
+use Symfony\Component\Form\FormView;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -410,6 +413,96 @@ final class EditorTest extends AdminTestCase
   }
 
   /**
+   * testTheInputsOfTheEditorAreFormBundleFields
+   * Every input of a block (place, variant, settings, styles, values, rows of a list), of its prototype too, has the
+   * presentation of an Austral field (form.vars.austral) and keeps its name; the settings are rows of the design
+   * system.
+   *
+   * @return void
+   */
+  public function testTheInputsOfTheEditorAreFormBundleFields(): void
+  {
+    $text = $this->doctrine()->find(EditorComponent::class, $this->ids['text']);
+    self::assertInstanceOf(EditorComponent::class, $text);
+    $text->setVariants(['wide' => ['label' => 'Wide', 'default' => true, 'hiddenFields' => []], 'small' => ['label' => 'Small', 'default' => false, 'hiddenFields' => []]]);
+    $text->setStyleAxes(['align' => ['values' => ['left' => 'Left', 'right' => 'Right'], 'default' => 'left']]);
+    $items = new EditorComponentType();
+    $items->setKeyname('items')->setName('Items')->setType('list')->setPosition(9);
+    $text->addField($items);
+    $label = new EditorComponentType();
+    $label->setKeyname('label')->setName('Label')->setType('text')->setPosition(1);
+    $items->addChild($label);
+    $text->addField($label);
+    $this->doctrine()->persist($items);
+    $this->doctrine()->persist($label);
+    $this->save();
+    $page = $this->doctrine()->find(WebPage::class, $this->ids['page']);
+    self::assertInstanceOf(WebPage::class, $page);
+    $factory = static::getContainer()->get('form.factory');
+    self::assertInstanceOf(FormFactoryInterface::class, $factory);
+
+    $view = $factory->createNamed('contentBlocks_master', ContentBlockEditorType::class, $page, ['area' => 'master', 'csrf_protection' => false])->createView();
+
+    $block = $view[ContentBlockEditorType::BLOCKS][$this->ids['block']];
+    $inputs = ['type', 'parent', 'slot', 'position', 'enabled', 'source', 'variant', 'anchor', 'cssClass', 'styles', 'values'];
+    self::assertSame($inputs, array_keys($block->children), 'The names of the inputs read by the editor.');
+    $checked = self::assertAustral($block);
+    self::assertContains('values.'.$items->getId(), $checked, 'The rows of a list (no row yet: see its prototype).');
+    self::assertContains('values.'.$this->ids['title'], $checked, 'The form of a value.');
+    self::assertContains('styles.align', $checked);
+    self::assertContains('styles.align__lg__on', $checked);
+    self::assertSame('choiceField', $block['variant']->vars['austral']['field_class']);
+    self::assertSame('switchField', $block['styles']['align__lg__on']->vars['austral']['field_class']);
+    self::assertSame('selectField', $block['styles']['align__lg']->vars['austral']['field_class']);
+    $prototypes = $view->vars['content_block_prototypes'];
+    self::assertArrayHasKey('ec:'.$this->ids['text'], $prototypes);
+    self::assertAustral($prototypes['ec:'.$this->ids['text']]);
+    $rowPrototype = $block['values'][$items->getId()]->vars['content_block_prototype'];
+    self::assertInstanceOf(FormView::class, $rowPrototype);
+    self::assertNotNull($rowPrototype->vars['austral']);
+    self::assertSame(['_position', $label->getId()], array_keys($rowPrototype->children));
+    self::assertContains($label->getId().'.content', self::assertAustral($rowPrototype));
+
+    $this->login('root');
+    $html = self::html($this->request('GET', $this->editUrl()));
+    $settings = $html->querySelector('[data-content-block-block="'.$this->ids['block'].'"] [data-content-block-settings]');
+    self::assertNotNull($settings);
+    self::assertNotNull($settings->querySelector('ul.fields-rows-container .field-row-anchor input[name="'.self::PREFIX.'['.$this->ids['block'].'][anchor]"]'));
+    self::assertNotNull($settings->querySelector('ul.content-block-styles [data-content-block-style-breakpoint="align__lg"]'), 'The row of a breakpoint, hidden by its toggle.');
+    self::assertNotNull($settings->querySelector('input[data-content-block-style-toggle="align__lg"][name="'.self::PREFIX.'['.$this->ids['block'].'][styles][align__lg__on]"]'));
+  }
+
+  /**
+   * testTheCategoriesOfThePanelHaveTheirLabel
+   * The panel "add a block" groups the candidates by category, with the label of the category of the configuration
+   * (the name of a category that is not configured).
+   *
+   * @return void
+   */
+  public function testTheCategoriesOfThePanelHaveTheirLabel(): void
+  {
+    $section = $this->doctrine()->find(EditorComponent::class, $this->ids['section']);
+    $text = $this->doctrine()->find(EditorComponent::class, $this->ids['text']);
+    self::assertInstanceOf(EditorComponent::class, $section);
+    self::assertInstanceOf(EditorComponent::class, $text);
+    $section->setCategory('container');
+    $text->setCategory('custom');
+    $this->doctrine()->flush();
+    $this->login('root');
+
+    $panel = self::html($this->request('GET', $this->editUrl()))->querySelector('[data-content-block-panel="add"]');
+
+    self::assertNotNull($panel);
+    $container = $panel->querySelector('[data-content-block-category="container"]');
+    self::assertNotNull($container);
+    self::assertStringContainsString('Containers', (string) $container->querySelector('h4, .title, [class*="title"]')?->textContent);
+    self::assertStringContainsString('containers', (string) $container->querySelector('[data-content-block-candidate]')?->getAttribute('data-search'));
+    $custom = $panel->querySelector('[data-content-block-category="custom"]');
+    self::assertNotNull($custom);
+    self::assertStringContainsString('custom', (string) $custom->textContent);
+  }
+
+  /**
    * testTheTokenAndTheRightsOfTheOwnerForm
    * The editor is saved with the CSRF token and the rights of the form of its owner.
    *
@@ -517,6 +610,33 @@ final class EditorTest extends AdminTestCase
     {
       $this->set($values, "[{$key}][values][{$this->ids[$field]}][content]", $content);
     }
+  }
+
+  /**
+   * assertAustral
+   * Every input of the form of a block has form.vars.austral, at any depth (the choices of a choice field are its
+   * own inputs); the paths of the inputs checked.
+   *
+   * @param FormView $view
+   * @param string   $path
+   *
+   * @return list<string>
+   */
+  private static function assertAustral(FormView $view, string $path = ''): array
+  {
+    $checked = [];
+    foreach ($view->children as $name => $child)
+    {
+      $childPath = ('' === $path ? '' : $path.'.').$name;
+      self::assertIsArray($child->vars['austral'] ?? null, "{$childPath} has no form.vars.austral.");
+      $checked[] = $childPath;
+      if (!\in_array('choice', $child->vars['block_prefixes'], true))
+      {
+        array_push($checked, ...self::assertAustral($child, $childPath));
+      }
+    }
+
+    return $checked;
   }
 
   /**

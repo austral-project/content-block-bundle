@@ -41,6 +41,7 @@ use Austral\ContentBlockBundle\Bridge\Domain\DomainProvider;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItem;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemFieldFormBuilder;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemLinkFieldFormBuilder;
+use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemPicto;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemType;
 use Austral\ContentBlockBundle\Cache\ContentBlockCache;
 use Austral\ContentBlockBundle\Cache\ContentBlockCacheListener;
@@ -284,8 +285,15 @@ final class ContainerTest extends TestCase
     self::assertTrue($with->getAutoconfiguredInstanceof()[FieldFormBuilderInterface::class]->hasTag(FieldFormBuilderInterface::TAG));
     self::assertFalse($with->hasDefinition(GraphicItemFieldFormBuilder::class));
     self::assertSame(LinkFieldFormBuilder::class, $with->getDefinition(LinkFieldFormBuilder::class)->getClass() ?? LinkFieldFormBuilder::class);
+    $admin = $with->getDefinition(EditorComponentAdmin::class);
+    self::assertSame('%austral_content_block.categories%', $admin->getArgument('$categories'));
+    self::assertSame('%austral_content_block.categories%', $with->getDefinition(EditorStateFactory::class)->getArgument('$categories'));
+    self::assertSame(GraphicItemPicto::class, (string) $admin->getArgument('$graphicItemPicto'), 'Optional: the picto of the components with graphic-items-bundle only.');
+    self::assertFalse($with->hasDefinition(GraphicItemPicto::class));
+    self::assertSame(array_keys(Configuration::DEFAULT_CATEGORIES), array_keys($with->getParameter('austral_content_block.categories')));
 
     $withPictos = self::loadExtension(withGraphicItems: true, withAdmin: true);
+    self::assertTrue($withPictos->hasDefinition(GraphicItemPicto::class));
     self::assertTrue($withPictos->hasDefinition(GraphicItemFieldFormBuilder::class));
     self::assertSame(GraphicItemLinkFieldFormBuilder::class, $withPictos->getDefinition(LinkFieldFormBuilder::class)->getClass(), 'The link builder with the pictos.');
   }

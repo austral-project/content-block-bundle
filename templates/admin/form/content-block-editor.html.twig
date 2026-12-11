@@ -14,7 +14,7 @@
  # - [data-content-block-block]: a block, its hidden inputs (type, parent, slot, position, enabled, source), its
  #   header (handle, summary, toolbar), its body (variants, values, zones) collapsed, its panel of settings;
  # - [data-content-block-panel="add"]: the panel "add a container / a block" (one by editor), the candidates by category
- #   with their picture or picto, a search;
+ #   (its label: austral_content_block.categories) with their picture or picto, a search;
  # - <template data-content-block-prototype="ec:<id>">: a new block of a candidate (name __block__).
  #
  # Accessibility: every action is a button with a label, the toolbar is reachable with the keyboard (and always
@@ -109,20 +109,27 @@
     <div class="content-block-row-fields">
       {%- for child in form -%}
         {%- if child.vars.name != '_position' -%}
-          {{- form_row(child) -}}
+          {#- A list or a group: its rows; a value: its Austral form (its fields are rows of the design system) -#}
+          {%- if child.vars.content_block_field is defined -%}
+            {{- form_row(child) -}}
+          {%- else -%}
+            {{- form_errors(child) -}}
+            {{- form_widget(child) -}}
+          {%- endif -%}
         {%- endif -%}
       {%- endfor -%}
     </div>
   </li>
 {%- endblock austral_content_block_row_widget -%}
 
-{#- The style axes of a block, in the panel of its settings: a value of a breakpoint is shown with its box -#}
+{#- The style axes of a block, in the panel of its settings: a value of a breakpoint is shown with its box. The inputs
+ # are form-bundle fields: rows (li) of the design system. -#}
 {%- block austral_content_block_styles_widget -%}
-  <div class="content-block-styles">
+  <ul class="content-block-styles fields-rows-container">
     {%- for child in form -%}
       {{- form_row(child) -}}
     {%- endfor -%}
-  </div>
+  </ul>
 {%- endblock austral_content_block_styles_widget -%}
 
 {#- The style axes of an EditorComponent (form of the component) -#}
@@ -131,9 +138,11 @@
     {%- for axis in form -%}
       <fieldset class="content-block-style-axis">
         <legend>{{ axis.vars.label|trans({}, 'austral') }}</legend>
-        {{- form_row(axis.enabled) -}}
-        {{- form_row(axis.values) -}}
-        {{- form_row(axis.default) -}}
+        <ul class="fields-rows-container">
+          {{- form_row(axis.enabled) -}}
+          {{- form_row(axis.values) -}}
+          {{- form_row(axis.default) -}}
+        </ul>
       </fieldset>
     {%- endfor -%}
   </div>
@@ -308,8 +317,10 @@
       {%- if view.styles is defined -%}
         {{- form_widget(view.styles) -}}
       {%- endif -%}
-      {{- form_row(view.anchor) -}}
-      {{- form_row(view.cssClass) -}}
+      <ul class="fields-rows-container">
+        {{- form_row(view.anchor) -}}
+        {{- form_row(view.cssClass) -}}
+      </ul>
     </section>
   </div>
 {%- endmacro %}
@@ -345,11 +356,12 @@
       <input type="search" data-content-block-search="" placeholder="{{ 'content_block.editor.search'|trans({}, 'austral') }}" autocomplete="off">
     </label>
     {%- for category, candidates in categories -%}
+      {%- set category_label = category == 'library' ? 'content_block.editor.libraries'|trans({}, 'austral') : state.categoryLabel(category)|trans({}, 'austral') -%}
       <div class="content-block-candidates-group" data-content-block-category="{{ category }}">
-        <twig:Austral:Title htmlTag="h4" size="xs" value="{{ (category == 'library' ? 'content_block.editor.libraries'|trans({}, 'austral') : category)|e }}"/>
+        <twig:Austral:Title htmlTag="h4" size="xs" value="{{ category_label|e }}"/>
         <ul class="content-block-candidates">
           {%- for candidate in candidates -%}
-            <li data-content-block-candidate="{{ candidate.key }}" data-search="{{ (candidate.name ~ ' ' ~ category)|lower }}">
+            <li data-content-block-candidate="{{ candidate.key }}" data-search="{{ (candidate.name ~ ' ' ~ category ~ ' ' ~ category_label)|lower }}">
               <button type="button" class="content-block-candidate" draggable="true" data-content-block-candidate-add="{{ candidate.key }}">
                 <span class="content-block-candidate-picture" aria-hidden="true">
                   {%- if candidate.picture -%}

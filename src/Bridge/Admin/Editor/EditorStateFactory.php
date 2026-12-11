@@ -70,6 +70,7 @@ class EditorStateFactory implements ResetInterface
    * @param array<string, array<string, mixed>> $breakpoints    austral_content_block.breakpoints
    * @param Generator<object>|null              $fileGenerator  URLs of the images of the EditorComponents
    * @param LoggerInterface|null                $logger
+   * @param array<string, array<string, mixed>> $categories     austral_content_block.categories
    */
   public function __construct(
     private readonly EntityManagerInterface $entityManager,
@@ -78,6 +79,7 @@ class EditorStateFactory implements ResetInterface
     private readonly array $breakpoints,
     private readonly ?Generator $fileGenerator = null,
     private readonly ?LoggerInterface $logger = null,
+    private readonly array $categories = [],
   ) {
   }
 
@@ -131,6 +133,7 @@ class EditorStateFactory implements ResetInterface
       breakpoints: $this->breakpointLabels(),
       componentClass: $this->entityManager->getClassMetadata(ComponentInterface::class)->getName(),
       valueClass: $this->entityManager->getClassMetadata(ComponentValueInterface::class)->getName(),
+      categories: self::labels($this->categories),
     );
   }
 
@@ -296,10 +299,23 @@ class EditorStateFactory implements ResetInterface
    */
   private function breakpointLabels(): array
   {
+    return self::labels($this->breakpoints);
+  }
+
+  /**
+   * labels
+   * The labels of the entries of a map of the configuration ({name: {label}}), the name when there is no label.
+   *
+   * @param array<string, array<string, mixed>> $entries
+   *
+   * @return array<string, string>
+   */
+  private static function labels(array $entries): array
+  {
     $labels = [];
-    foreach ($this->breakpoints as $name => $breakpoint)
+    foreach ($entries as $name => $entry)
     {
-      $label = $breakpoint['label'] ?? null;
+      $label = $entry['label'] ?? null;
       $labels[(string) $name] = \is_string($label) && '' !== $label ? $label : (string) $name;
     }
 

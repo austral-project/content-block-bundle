@@ -18,6 +18,7 @@ use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorState;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentValueInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
 use Austral\ContentBlockBundle\Field\Type\GroupType;
+use Austral\FormBundle\Field\SymfonyField;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormEvent;
@@ -87,10 +88,12 @@ final class ContentBlockRowsType extends AbstractType
     {
       $rows = [$rows[0] ?? 0];
     }
+    $mapper = FormMapperFields::mapper('rows');
     foreach ($rows as $row)
     {
-      $builder->add(self::ROW_PREFIX.$row, ContentBlockRowType::class, self::rowOptions($options, $row));
+      $mapper->add(self::rowField(self::ROW_PREFIX.$row, $options, $row));
     }
+    FormMapperFields::add($builder, $mapper);
     $builder->addEventListener(FormEvents::PRE_SUBMIT, static fn (FormEvent $event) => self::preSubmit($event, $options));
   }
 
@@ -129,7 +132,7 @@ final class ContentBlockRowsType extends AbstractType
         unset($data[$name]);
         continue;
       }
-      $form->add($name, ContentBlockRowType::class, self::rowOptions($options, null));
+      FormMapperFields::addField($form, self::rowField($name, $options, null));
     }
     $event->setData($data);
   }
@@ -148,7 +151,7 @@ final class ContentBlockRowsType extends AbstractType
     $view->vars['content_block_prototype'] = null;
     if (!self::isGroup($field))
     {
-      $prototype = $this->formFactory->createNamed(self::prototypeName($field), ContentBlockRowType::class, null, self::rowOptions($options, null) + ['csrf_protection' => false]);
+      $prototype = $this->formFactory->createNamed(self::prototypeName($field), ContentBlockRowType::class, null, FormMapperFields::options(self::rowField(self::prototypeName($field), $options, null)) + ['csrf_protection' => false]);
       $view->vars['content_block_prototype'] = $prototype->setParent($form)->createView($view);
     }
   }
@@ -172,6 +175,25 @@ final class ContentBlockRowsType extends AbstractType
   public function getBlockPrefix(): string
   {
     return 'austral_content_block_rows';
+  }
+
+  /**
+   * rowField
+   * The field of a row (its options: rowOptions()).
+   *
+   * @param string               $name
+   * @param array<string, mixed> $options options of the rows
+   * @param int|null             $row     null for a new row
+   *
+   * @return SymfonyField
+   */
+  private static function rowField(string $name, array $options, ?int $row): SymfonyField
+  {
+    return SymfonyField::create($name, ContentBlockRowType::class, [
+      'label' => false,
+      'mapped' => false,
+      'form_options' => self::rowOptions($options, $row),
+    ]);
   }
 
   /**

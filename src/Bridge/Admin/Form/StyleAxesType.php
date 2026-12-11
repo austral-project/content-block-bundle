@@ -13,9 +13,10 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Bridge\Admin\Form;
 
+use Austral\FormBundle\Field\ChoiceField;
+use Austral\FormBundle\Field\SwitchField;
+use Austral\FormBundle\Field\SymfonyField;
 use Symfony\Component\Form\AbstractType;
-use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
-use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -28,7 +29,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * the component uses it, its values allowed among the values of the axis, and ONE default value (radio buttons).
  * Data: {axis: {enabled: bool, values: list<string>, default: string|null}}; toStored() gives the JSON of
  * EditorComponent::styleAxes ({"align": {"values": {"left": "Left"}, "default": "left"}}), the labels translated in the
- * language of the admin.
+ * language of the admin. Each axis and its inputs are form-bundle fields of a FormMapper (FormMapperFields).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  *
@@ -60,16 +61,30 @@ final class StyleAxesType extends AbstractType
       {
         $choices["content_block.style_axes.{$axis}.values.{$value}"] = (string) $value;
       }
-      $axisBuilder = $builder->create((string) $axis, FormType::class, [
+      $axisField = SymfonyField::create((string) $axis, FormType::class, [
         'label' => "content_block.style_axes.{$axis}.label",
-        'property_path' => "[{$axis}]",
         'required' => false,
         'attr' => ['class' => 'content-block-style-axis'],
+        'form_options' => ['property_path' => "[{$axis}]"],
       ]);
-      $axisBuilder->add('enabled', CheckboxType::class, ['label' => 'content_block.editor_component.styles.enabled', 'property_path' => '[enabled]', 'required' => false])
-        ->add('values', ChoiceType::class, ['label' => 'content_block.editor_component.styles.values', 'property_path' => '[values]', 'choices' => $choices, 'multiple' => true, 'expanded' => true, 'required' => false])
-        ->add('default', ChoiceType::class, ['label' => 'content_block.editor_component.styles.default', 'property_path' => '[default]', 'choices' => $choices, 'expanded' => true, 'required' => false, 'placeholder' => 'content_block.editor_component.styles.no_default']);
-      $builder->add($axisBuilder);
+      FormMapperFields::addField($builder, $axisField);
+      FormMapperFields::add($builder->get((string) $axis), FormMapperFields::mapper((string) $axis)
+        ->add(SwitchField::create('enabled', [
+          'label' => 'content_block.editor_component.styles.enabled',
+          'required' => false,
+          'form_options' => ['property_path' => '[enabled]'],
+        ]))
+        ->add(ChoiceField::create('values', $choices, [
+          'label' => 'content_block.editor_component.styles.values',
+          'required' => false,
+          'multiple' => true,
+          'form_options' => ['property_path' => '[values]'],
+        ]))
+        ->add(ChoiceField::create('default', $choices, [
+          'label' => 'content_block.editor_component.styles.default',
+          'required' => false,
+          'form_options' => ['property_path' => '[default]', 'placeholder' => 'content_block.editor_component.styles.no_default'],
+        ])));
     }
   }
 

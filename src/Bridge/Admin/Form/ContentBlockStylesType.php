@@ -16,9 +16,10 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\Form;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorBlock;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorState;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentInterface;
+use Austral\FormBundle\Field\SelectField;
+use Austral\FormBundle\Field\SwitchField;
+use Austral\FormBundle\Mapper\FormMapper;
 use Symfony\Component\Form\AbstractType;
-use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
-use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -33,7 +34,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * first: the base value applies to every width, the value of a breakpoint from its width).
  *
  * The values are read back by styles(): the axes of the EditorComponent are replaced, the other axes stored on the
- * block (imported from 3.x) are kept.
+ * block (imported from 3.x) are kept. The inputs are form-bundle fields of a FormMapper (FormMapperFields).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  *
@@ -70,6 +71,7 @@ final class ContentBlockStylesType extends AbstractType
     /** @var EditorState $state */
     $state = $options['state'];
     $component = $block->component;
+    $mapper = FormMapperFields::mapper('styles');
     foreach ($block->editorComponent?->getStyleAxes() ?? [] as $axis => $definition)
     {
       $axis = (string) $axis;
@@ -79,58 +81,63 @@ final class ContentBlockStylesType extends AbstractType
         continue;
       }
       $default = \is_string($definition['default'] ?? null) && \in_array($definition['default'], $choices, true) ? $definition['default'] : null;
-      $builder->add($axis, ChoiceType::class, [
+      $mapper->add(SelectField::create($axis, $choices, [
         'label' => "content_block.style_axes.{$axis}.label",
-        'choices' => $choices,
-        'choice_translation_domain' => false,
         'required' => false,
-        'placeholder' => null === $default ? 'content_block.editor.styles.none' : false,
         'mapped' => false,
-        'data' => null !== $component ? self::stored($component, $axis, ComponentInterface::BASE_BREAKPOINT) ?? $default : $default,
-      ]);
+        'form_options' => [
+          'choice_translation_domain' => false,
+          'placeholder' => null === $default ? 'content_block.editor.styles.none' : false,
+          'data' => null !== $component ? self::stored($component, $axis, ComponentInterface::BASE_BREAKPOINT) ?? $default : $default,
+        ],
+      ]));
       if ($state->isResponsive($axis))
       {
-        $this->addBreakpoints($builder, $axis, $choices, $default, $component, $state);
+        $this->addBreakpoints($mapper, $axis, $choices, $default, $component, $state);
       }
     }
+    FormMapperFields::add($builder, $mapper);
   }
 
   /**
    * addBreakpoints
    * For each breakpoint, the box "different on <breakpoint>" and the value of the axis from this breakpoint.
    *
-   * @param FormBuilderInterface<mixed> $builder
-   * @param string                      $axis
-   * @param array<string, string>       $choices   values of the axis, label => value
-   * @param string|null                 $default
-   * @param ComponentInterface|null     $component null for a new block
-   * @param EditorState                 $state
+   * @param FormMapper              $mapper
+   * @param string                  $axis
+   * @param array<string, string>   $choices   values of the axis, label => value
+   * @param string|null             $default
+   * @param ComponentInterface|null $component null for a new block
+   * @param EditorState             $state
    *
    * @return void
    */
-  private function addBreakpoints(FormBuilderInterface $builder, string $axis, array $choices, ?string $default, ?ComponentInterface $component, EditorState $state): void
+  private function addBreakpoints(FormMapper $mapper, string $axis, array $choices, ?string $default, ?ComponentInterface $component, EditorState $state): void
   {
     foreach ($state->breakpoints as $breakpoint => $label)
     {
       $value = null !== $component ? self::stored($component, $axis, $breakpoint) : null;
-      $builder->add($axis.self::SEPARATOR.$breakpoint.self::SEPARATOR.self::ENABLED, CheckboxType::class, [
+      $mapper->add(SwitchField::create($axis.self::SEPARATOR.$breakpoint.self::SEPARATOR.self::ENABLED, [
         'label' => 'content_block.editor.styles.different',
-        'label_translation_parameters' => ['%breakpoint%' => $this->translator->trans($label, [], 'austral')],
         'required' => false,
         'mapped' => false,
-        'data' => null !== $value,
         'attr' => ['data-content-block-style-toggle' => $axis.self::SEPARATOR.$breakpoint],
-      ]);
-      $builder->add($axis.self::SEPARATOR.$breakpoint, ChoiceType::class, [
+        'form_options' => [
+          'label_translation_parameters' => ['%breakpoint%' => $this->translator->trans($label, [], 'austral')],
+          'data' => null !== $value,
+        ],
+      ]));
+      $mapper->add(SelectField::create($axis.self::SEPARATOR.$breakpoint, $choices, [
         'label' => "content_block.style_axes.{$axis}.label",
-        'choices' => $choices,
-        'choice_translation_domain' => false,
         'required' => false,
-        'placeholder' => false,
         'mapped' => false,
-        'data' => $value ?? $default,
         'row_attr' => ['data-content-block-style-breakpoint' => $axis.self::SEPARATOR.$breakpoint],
-      ]);
+        'form_options' => [
+          'choice_translation_domain' => false,
+          'placeholder' => false,
+          'data' => $value ?? $default,
+        ],
+      ]));
     }
   }
 

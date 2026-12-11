@@ -113,7 +113,7 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
     {
       $container->setParameter("austral.entity.content_block.{$name}.class", $class);
     }
-    foreach (['channels', 'template_root', 'template_namespaces', 'breakpoints', 'style_axes', 'layout_max_depth'] as $name)
+    foreach (['channels', 'template_root', 'template_namespaces', 'breakpoints', 'categories', 'style_axes', 'layout_max_depth'] as $name)
     {
       $container->setParameter("austral_content_block.{$name}", $config[$name]);
     }
