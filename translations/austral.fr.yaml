@@ -269,10 +269,8 @@ content_block:
       restriction_owner_id:                     Objet porteur (id)
       restriction_area:                         Zone
       restriction_container:                    Conteneur
-      type:                                     Type
       is_required:                              Obligatoire
       field_variants:                           Variantes qui affichent le champ
-      children:                                 Champs de la liste / du groupe
       field_name:                               Libellé
       field_keyname:                            Clé
     options:
@@ -308,6 +306,7 @@ content_block:
       add_variant:                              Ajouter une variante
       add_restriction:                          Ajouter une restriction
       add_field:                                Ajouter un champ
+      move_field:                               Déplacer le champ
     helpers:
       is_container:                             "Un conteneur se place au premier niveau d'une zone ; les blocs vont dans les conteneurs."
       render_cache: "Le HTML du bloc est gardé en cache (quand le cache des blocs est activé). Seulement pour un template qui ne dépend que des valeurs du bloc : pas de requête, pas de page courante, pas d'utilisateur, pas de formulaire ; jamais pour un bloc avec un fournisseur de données ou un champ dynamique."
@@ -329,9 +328,7 @@ content_block:
       ratio:                                    "Proportions (largeur:hauteur) de la vidéo, de la page intégrée ou de la carte : une valeur de l'axe de style « ratio » du design system (ex. square, widescreen). Vide : les proportions par défaut."
       palette:                                  'Noms des couleurs du design system que le contributeur peut choisir, séparés par des virgules (ex. primary, secondary). Vide : toutes les couleurs.'
       field_name:                               "Libellé du champ affiché aux contributeurs dans l'éditeur de blocs."
-      type:                                     'Nature de la valeur saisie dans le bloc ; seuls les réglages de ce type sont affichés.'
       is_required:                              'Le bloc ne peut pas être enregistré tant que ce champ est vide.'
-      children:                                 'Champs du groupe, ou de chaque ligne de la liste : ajoutez-en un avec le bouton « Ajouter un champ ».'
       multiple:                                 "Le contributeur peut sélectionner plusieurs choix au lieu d'un seul."
       expanded:                                 "Boutons radio ou cases à cocher au lieu d'une liste déroulante."
       min:                                      'Nombre : plus petite valeur autorisée. Liste : nombre minimum de lignes. Vide : pas de minimum.'
@@ -352,6 +349,9 @@ content_block:
       field_keyname_unique:                     'Deux champs du même niveau ont la clé « %keyname% ».'
       slot_keyname_unique:                      "Deux groupes qui peuvent recevoir des blocs ont la clé « %keyname% » : la clé d'un emplacement est unique dans le composant."
       slot_in_list:                             "Le groupe « %keyname% » est dans une liste : un groupe d'une liste ne peut pas recevoir de blocs."
+      field_type:                               'Le type d''un champ est un des types de champs enregistrés.'
+      field_parent:                             "Le champ « %keyname% » est placé dans un champ qui n'est ni un groupe ni une liste de ce composant."
+      field_depth:                              'Le champ « %keyname% » est trop profond : 3 niveaux de champs au plus.'
     field_families:
       text:                                     Textes
       link:                                     Liens et contact

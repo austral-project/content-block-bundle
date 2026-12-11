@@ -201,6 +201,48 @@
   <button type="button" class="content-block-icon-button is-danger" data-content-block-object-remove="" aria-label="{{ 'content_block.editor.objects.remove'|trans({}, 'austral') }}" title="{{ 'content_block.editor.objects.remove'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/trash"/></button>
 {%- endblock austral_content_block_object_buttons -%}
 
+{#- An entry of the flat collection of the fields of an EditorComponent (EditorComponentFieldType, form of
+ # EditorComponentAdmin): its type fixed (hidden input, shown in its header with its picto), its parent and position
+ # (hidden), the number of its values, the settings of its type only (form-bundle fields: rows of the design system); a
+ # group or a list: the place of its children (the page moves the entries of its children there) and its button "add
+ # a field" (component editor-component-fields of assets/). -#}
+{%- block austral_content_block_field_entry_widget -%}
+  {%- import _self as editor -%}
+  {%- set type = form.vars.content_block_field_type -%}
+  {%- set values = form.vars.content_block_field_values -%}
+  {%- set ref = form.vars.content_block_field_ref -%}
+  <div class="content-block-field-entry" data-content-block-field-entry="{{ type }}" data-content-block-field-ref="{{ ref }}">
+    <div class="content-block-field-entry-header">
+      <button type="button" class="content-block-icon-button" draggable="true" data-content-block-field-handle="" aria-label="{{ 'content_block.editor_component.actions.move_field'|trans({}, 'austral') }}" title="{{ 'content_block.editor_component.actions.move_field'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/move"/></button>
+      <span class="content-block-field-entry-type">
+        <span class="content-block-field-entry-picto" aria-hidden="true"><twig:Austral:Picto name="{{ form.vars.content_block_field_picto }}"/></span>
+        <span class="content-block-field-entry-label">{{ type ? ('content_block.field_types.' ~ type)|trans({}, 'austral') : '' }}</span>
+      </span>
+    </div>
+    {%- for child in form -%}
+      {%- if 'hidden' in child.vars.block_prefixes -%}
+        {{- form_widget(child) -}}
+      {%- endif -%}
+    {%- endfor -%}
+    <ul class="fields-rows-container">
+      {%- if values > 0 -%}
+        <li class="content-block-field-values" data-content-block-field-values="{{ values }}">
+          <twig:Austral:Text value="{{ ('content_block.editor_component.field_values'|trans({'%count%': values}, 'austral'))|e }}"/>
+        </li>
+      {%- endif -%}
+      {%- for child in form -%}
+        {%- if not child.rendered -%}
+          {{- form_row(child, {tag: 'li'}) -}}
+        {%- endif -%}
+      {%- endfor -%}
+    </ul>
+    {%- if form.vars.content_block_field_parent -%}
+      <div class="content-block-field-children" data-content-block-field-children="{{ ref }}"></div>
+      {{- editor.field_add_button(ref) -}}
+    {%- endif -%}
+  </div>
+{%- endblock austral_content_block_field_entry_widget -%}
+
 {# ---- Macros ---- #}
 
 {#- A block, its blocks and slots (recursive). view: the form of the block; blocks: the forms of the blocks of the editor
@@ -393,4 +435,14 @@
     {%- endfor -%}
     <p class="content-block-panel-empty" data-content-block-panel-empty="" hidden>{{ 'content_block.editor.nothing_here'|trans({}, 'austral') }}</p>
   </section>
+{%- endmacro %}
+
+{#- The button "add a field" at the first level (parent: empty) or in a group or a list (parent: its reference): it
+ # opens the aside of the field types. -#}
+{% macro field_add_button(parent) -%}
+  <div class="content-block-field-add">
+    <twig:Austral:Button htmlTag="button" type="button" theme="link" color="secondary" size="sm" entitled="{{ 'content_block.editor_component.actions.add_field'|trans({}, 'austral') }}" data-content-block-field-add="{{ parent }}" aria-haspopup="dialog" aria-controls="content-block-field-types">
+      <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
+    </twig:Austral:Button>
+  </div>
 {%- endmacro %}

@@ -269,10 +269,8 @@ content_block:
       restriction_owner_id:                     Owner (id)
       restriction_area:                         Area
       restriction_container:                    Container
-      type:                                     Type
       is_required:                              Required
       field_variants:                           Variants showing the field
-      children:                                 Fields of the list / group
       field_name:                               Label
       field_keyname:                            Keyname
     options:
@@ -308,6 +306,7 @@ content_block:
       add_variant:                              Add a variant
       add_restriction:                          Add a restriction
       add_field:                                Add a field
+      move_field:                               Move the field
     helpers:
       is_container:                             'A container is placed at the first level of an area; the blocks go in the containers.'
       render_cache: 'The HTML of the block is kept in cache (when the cache of the blocks is enabled). Only for a template that depends on the values of the block only: no request, no current page, no user, no form; never for a block with a data provider or a dynamic field.'
@@ -329,9 +328,7 @@ content_block:
       ratio:                                    'Proportions (width:height) of the video, the embedded page or the map: a value of the style axis "ratio" of the design system (e.g. square, widescreen). Empty: the default proportions.'
       palette:                                  'Names of the colors of the design system the editor can choose, separated by commas (e.g. primary, secondary). Empty: every color.'
       field_name:                               'Label of the field shown to the editors in the block editor.'
-      type:                                     'Kind of value entered in the block; only the settings of this type are shown.'
       is_required:                              'The block cannot be saved while this field is empty.'
-      children:                                 'Fields of the group, or of each row of the list: add one with the button "Add a field".'
       multiple:                                 'The editor can select several choices instead of one.'
       expanded:                                 'Radio buttons or checkboxes instead of a drop-down list.'
       min:                                      'Number: smallest value allowed. List: fewest rows. Empty: no minimum.'
@@ -352,6 +349,9 @@ content_block:
       field_keyname_unique:                     'Two fields of the same level have the keyname "%keyname%".'
       slot_keyname_unique:                      'Two groups that can receive blocks have the keyname "%keyname%": the keyname of a slot is unique in the component.'
       slot_in_list:                             'The group "%keyname%" is in a list: a group of a list cannot receive blocks.'
+      field_type:                               'The type of a field is one of the registered field types.'
+      field_parent:                             'The field "%keyname%" is placed in a field that is not a group nor a list of this component.'
+      field_depth:                              'The field "%keyname%" is too deep: at most 3 levels of fields.'
     field_families:
       text:                                     Texts
       link:                                     Links and contact

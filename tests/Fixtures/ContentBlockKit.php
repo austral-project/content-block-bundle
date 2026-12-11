@@ -155,7 +155,7 @@ final class ContentBlockKit
    * The slots of a layout block: a group field that can receive blocks by slot, at the first level, after the fields
    * of the component (saved with the component: cascade persist).
    *
-   * @param EditorComponentInterface                                              $editorComponent
+   * @param EditorComponentInterface                                             $editorComponent
    * @param array<string, array{label?: string, accepts?: array<string, mixed>}> $slots           by keyname
    *
    * @return list<EditorComponentType>

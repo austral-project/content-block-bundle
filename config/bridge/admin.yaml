@@ -158,6 +158,11 @@ services:
       $valueForms: '@Austral\ContentBlockBundle\Bridge\Admin\Form\ValueFormFactory'
     tags: [ form.type ]
 
+  Austral\ContentBlockBundle\Bridge\Admin\Form\EditorComponentFieldType:
+    arguments:
+      $formFactory: '@form.factory'
+    tags: [ form.type ]
+
   Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockStylesType:
     arguments:
       $translator: '@translator'

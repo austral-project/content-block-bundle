@@ -17,6 +17,7 @@ use Austral\AdminBundle\Module\ModuleRegistry;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockPreviewAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\EditorComponentAdmin;
 use Austral\ContentBlockBundle\Cache\ContentBlockCache;
+use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
 use Austral\ContentBlockBundle\Field\Type\GroupType;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\WebPage;
 use Austral\ContentBlockBundle\Tests\Fixtures\ContentBlockKit;
@@ -365,68 +366,131 @@ final class ModulesTest extends AdminTestCase
 
   /**
    * testTheTreeOfTheFieldsInTheForm
-   * The panel of the field types (by family) on the tree; the type of a field and the rows of the settings it shows
-   * (its types listed); the settings of a group (direction, "can receive blocks" showing what the slot accepts, by
-   * depth); the children of a group and of a list; a prototype by level, its placeholder given to the page.
+   * The aside of the field types (design-bundle, hidden until opened) with the types by family; the fields in ONE flat
+   * collection, each one with its parent and position (hidden), its type fixed (hidden, shown in its header) and only
+   * the settings of its type; a group or a list: the place of its children and its button "add a field"; one prototype
+   * by type, once in the page; no button nor prototype of the collection of design-bundle.
    *
    * @return void
    */
   public function testTheTreeOfTheFieldsInTheForm(): void
   {
+    $columns = $this->editorComponent('columns', false, ['heading' => 'title']);
+    $group = new EditorComponentType();
+    $group->setKeyname('box')->setName('Box')->setType('group')->setPosition(5);
+    $columns->addField($group);
+    $inGroup = new EditorComponentType();
+    $inGroup->setKeyname('caption')->setName('Caption')->setType('text');
+    $group->addChild($inGroup);
+    $this->save();
     $this->login('root');
-    $form = self::html($this->request('GET', "/austral-admin/content-block/editor/{$this->ids['text']}/edit"))->querySelector('form#austral-admin-form');
+    $response = $this->request('GET', "/austral-admin/content-block/editor/{$columns->getId()}/edit");
+    $html = (string) $response->getContent();
+    $form = self::html($response)->querySelector('form#austral-admin-form');
     self::assertNotNull($form);
     $tree = $form->querySelector('#form-fieldset-fields[data-content-block-field-tree]');
     self::assertNotNull($tree, 'The tree of the fields, component editor-component-fields.');
-    $panel = $tree->querySelector('[data-content-block-field-types-panel]');
-    self::assertNotNull($panel, 'The panel of the field types.');
-    self::assertTrue($panel->hasAttribute('hidden'));
-    self::assertNotNull($panel->querySelector('[data-content-block-field-family="structure"] [data-content-block-field-type-add="group"]'));
-    self::assertNotNull($panel->querySelector('[data-content-block-field-family="structure"] [data-content-block-field-type-add="list"]'));
-    self::assertNotNull($panel->querySelector('[data-content-block-field-family="text"] [data-content-block-field-type-add="title"]'));
-    self::assertNotNull($panel->querySelector('[data-content-block-field-types-search]'));
+    self::assertSame((string) EditorComponentAdmin::FIELDS_DEPTH, $tree->getAttribute('data-content-block-field-tree'), 'The most levels.');
+
+    $aside = $tree->querySelector('#content-block-field-types');
+    self::assertNotNull($aside, 'The aside of the field types.');
+    self::assertTrue($aside->hasAttribute('data-aside'), 'The aside of design-bundle.');
+    self::assertStringContainsString('aside-container', (string) $aside->getAttribute('class'), 'Hidden until opened (styles of design-bundle).');
+    self::assertNotNull($aside->querySelector('[data-aside-close]'));
+    self::assertNotNull($aside->querySelector('[data-content-block-field-types-search]'));
+    self::assertNotNull($aside->querySelector('[data-content-block-field-family="structure"] [data-content-block-field-type-add="group"] .content-block-candidate-picture'));
+    self::assertNotNull($aside->querySelector('[data-content-block-field-family="text"] [data-content-block-field-type-add="title"]'));
     self::assertSame(['text' => ['title'], 'structure' => ['group'], 'other' => ['custom']], EditorComponentAdmin::fieldTypeFamilies(['custom', 'group', 'title']), 'A type of the project: family "other".');
 
-    $type = $tree->querySelector('select[name="form[fields][0][type]"]');
+    // One flat collection: the title, the group, the field of the group (each one before its children)
+    self::assertSame(['heading', 'box', 'caption'], array_map(static fn (\Dom\Element $input): string => (string) $input->getAttribute('value'), iterator_to_array($tree->querySelectorAll('input[name^="form[fields]"][name$="[keyname]"]'))));
+    self::assertNull($tree->querySelector('[name*="[children]"]'), 'No collection of children.');
+    self::assertNull($tree->querySelector('select[name="form[fields][0][type]"]'), 'No choice of the type.');
+    $type = $tree->querySelector('input[type="hidden"][name="form[fields][0][type]"]');
     self::assertNotNull($type);
-    self::assertTrue($type->hasAttribute('data-content-block-field-type'));
-    self::assertFalse($type->hasAttribute('data-view-by-choices'), 'The settings of an entry only: not those of its children.');
-    $rowTypes = static function (string $input) use ($tree): ?string {
-      return $tree->querySelector('[name="form[fields][0]['.$input.']"], [name="form[fields][0]['.$input.'][]"]')?->closest('li')?->getAttribute('data-content-block-field-types');
-    };
-    self::assertSame('title', $rowTypes('optionTags'));
-    self::assertSame('video embed address', $rowTypes('optionRatio'));
-    self::assertSame('group', $rowTypes('optionDirection'));
-    self::assertSame('group', $rowTypes('optionSlot'));
-    self::assertSame('group', $rowTypes('optionAcceptsComponents'));
-    self::assertSame(['col', 'row'], array_map(static fn (\Dom\Element $option): string => (string) $option->getAttribute('value'), iterator_to_array($tree->querySelectorAll('select[name="form[fields][0][optionDirection]"] option'))));
-    $slot = $tree->querySelector('input[name="form[fields][0][optionSlot]"]');
-    self::assertNotNull($slot);
-    self::assertSame(['name' => EditorComponentAdmin::SLOT_ACCEPTS_TOGGLE.'1', 'view' => '1', 'hide' => '0'], json_decode((string) $slot->getAttribute('data-toggle'), true));
-    foreach (['optionAcceptsCategories', 'optionAcceptsComponents', 'optionAcceptsLayout', 'optionAcceptsLibraries'] as $input)
-    {
-      self::assertSame(EditorComponentAdmin::SLOT_ACCEPTS_TOGGLE.'1', $tree->querySelector('[name="form[fields][0]['.$input.']"], [name="form[fields][0]['.$input.'][]"]')?->closest('li')?->getAttribute('data-toggle-element'), $input);
-    }
-    self::assertSame(['container', 'text', 'media', 'layout', 'other'], array_map(static fn (\Dom\Element $option): string => (string) $option->getAttribute('value'), iterator_to_array($tree->querySelectorAll('select[name="form[fields][0][optionAcceptsCategories][]"] option'))), 'The configured categories.');
+    self::assertSame('title', $type->getAttribute('value'));
+    $entry = $type->closest('[data-content-block-field-entry]');
+    self::assertNotNull($entry);
+    self::assertSame('title', $entry->getAttribute('data-content-block-field-entry'));
+    self::assertStringContainsString('Title', (string) $entry->querySelector('.content-block-field-entry-type')?->textContent, 'The type in its header.');
+    self::assertNotNull($entry->querySelector('[data-content-block-field-handle][draggable="true"]'));
+    self::assertSame(['position', 'parent', 'type', 'name', 'keyname', 'isRequired', 'optionTags'], self::inputs($tree, 'form[fields][0]'));
+    self::assertSame('', $tree->querySelector('input[name="form[fields][0][parent]"]')?->getAttribute('value'), 'At the first level.');
+    self::assertSame(['position', 'parent', 'type', 'name', 'keyname', 'isRequired', 'optionDirection', 'optionSlot', 'optionAcceptsCategories', 'optionAcceptsComponents', 'optionAcceptsLayout', 'optionAcceptsLibraries'], self::inputs($tree, 'form[fields][1]'));
+    self::assertSame($group->getId(), $tree->querySelector('input[name="form[fields][2][parent]"]')?->getAttribute('value'), 'The field of the group: the id of its parent.');
+    $groupEntry = $tree->querySelector('[data-content-block-field-ref="'.$group->getId().'"]');
+    self::assertNotNull($groupEntry, 'The reference of the group: its id.');
+    self::assertNotNull($groupEntry->querySelector('[data-content-block-field-children="'.$group->getId().'"]'), 'The place of its children.');
+    self::assertNotNull($groupEntry->querySelector('[data-content-block-field-add="'.$group->getId().'"]'), 'Its button "add a field".');
+    self::assertNull($entry->querySelector('[data-content-block-field-children]'), 'A title has no children.');
+    self::assertNotNull($tree->querySelector('[data-content-block-field-add=""]'), 'The button "add a field" of the first level.');
+    self::assertNull($tree->querySelector('[data-collection-add]'), 'No button of the collection of design-bundle.');
+    self::assertSame(['col', 'row'], array_map(static fn (\Dom\Element $option): string => (string) $option->getAttribute('value'), iterator_to_array($tree->querySelectorAll('select[name="form[fields][1][optionDirection]"] option'))));
+    self::assertNotNull($tree->querySelector('input[name="form[fields][1][optionSlot]"][data-content-block-slot-switch]'));
+    self::assertTrue((bool) $tree->querySelector('[name="form[fields][1][optionAcceptsLayout]"]')?->closest('li')?->hasAttribute('data-content-block-slot-accepts'), 'What a slot accepts: shown by its switch.');
+    self::assertSame(['container', 'text', 'media', 'layout', 'other'], array_map(static fn (\Dom\Element $option): string => (string) $option->getAttribute('value'), iterator_to_array($tree->querySelectorAll('select[name="form[fields][1][optionAcceptsCategories][]"] option'))), 'The configured categories.');
 
-    $children = $tree->querySelector('[data-content-block-field-types="list group"] [data-collection]');
-    self::assertNotNull($children, 'The children of a group or a list.');
-    self::assertSame('__field2__', $children->querySelector('[data-collection-container]')?->getAttribute('data-replace-id'), 'The placeholder of the prototype of the level.');
-    $root = $tree->querySelector('[data-collection]');
-    self::assertNotNull($root);
-    $collection = json_decode((string) $root->getAttribute('data-collection'), true);
-    self::assertIsArray($collection);
-    $prototype = (string) ($collection['templates']['fields'] ?? '');
-    self::assertStringContainsString('name="form[fields][__field1__][type]"', $prototype, 'One prototype for every type: the panel chooses the type.');
-    self::assertStringContainsString('data-content-block-field-type=""', $prototype);
-    self::assertStringContainsString(EditorComponentAdmin::SLOT_ACCEPTS_TOGGLE.'2', $prototype, 'The toggle of the children: their depth.');
+    // One prototype by type, once in the page (the content of a <template> is out of the tree: read in the HTML)
+    self::assertSame('__field__', $tree->querySelector('[data-content-block-field-prototypes]')?->getAttribute('data-content-block-field-prototypes'), 'The placeholder of the prototypes.');
+    self::assertSame(1, substr_count($html, '<template data-content-block-field-prototype="title">'));
+    self::assertSame(1, substr_count($html, '<template data-content-block-field-prototype="group">'));
+    $title = self::fieldPrototype($html, 'title');
+    self::assertSame('title', $title->querySelector('input[type="hidden"][name="form[fields][__field__][type]"]')?->getAttribute('value'), 'Its type, hidden.');
+    self::assertSame(['position', 'parent', 'type', 'name', 'keyname', 'isRequired', 'optionTags'], self::inputs($title, 'form[fields][__field__]'));
+    self::assertSame(['position', 'parent', 'type', 'name', 'keyname', 'isRequired', 'optionMin', 'optionMax', 'optionStep'], self::inputs(self::fieldPrototype($html, 'number'), 'form[fields][__field__]'));
+    $prototype = self::fieldPrototype($html, 'group');
+    self::assertNotNull($prototype->querySelector('[data-content-block-field-children="__field__"]'), 'The place of the children of a new group: its key.');
+    self::assertNotNull($prototype->querySelector('[data-content-block-field-add="__field__"]'));
+    self::assertLessThan(500000, \strlen($html), 'The page stays small.');
+  }
+
+  /**
+   * inputs
+   * The names of the inputs of an entry of the tree (not those of its children), below its prefix.
+   *
+   * @param \Dom\Element $element
+   * @param string       $prefix  e.g. form[fields][0]
+   *
+   * @return list<string>
+   */
+  private static function inputs(\Dom\Element $element, string $prefix): array
+  {
+    $names = [];
+    foreach ($element->querySelectorAll('input[name], select[name], textarea[name]') as $input)
+    {
+      if (1 === preg_match('/^'.preg_quote($prefix, '/').'\[([A-Za-z]+)\](\[\])?\z/', (string) $input->getAttribute('name'), $match) && !\in_array($match[1], $names, true))
+      {
+        $names[] = $match[1];
+      }
+    }
+
+    return $names;
+  }
+
+  /**
+   * fieldPrototype
+   * The content of the <template> of the prototype of a field type (\Dom\HTMLDocument keeps the content of a template
+   * out of the tree).
+   *
+   * @param string $html
+   * @param string $type
+   *
+   * @return \Dom\Element
+   */
+  private static function fieldPrototype(string $html, string $type): \Dom\Element
+  {
+    self::assertSame(1, preg_match('#<template data-content-block-field-prototype="'.preg_quote($type, '#').'">(.*?)</template>#s', $html, $match), "No prototype {$type}.");
+    $form = \Dom\HTMLDocument::createFromString('<!DOCTYPE html><form>'.$match[1].'</form>', \LIBXML_NOERROR)->querySelector('form');
+    self::assertNotNull($form);
+
+    return $form;
   }
 
   /**
    * testATreeOfFieldsIsSaved
-   * "Two columns" added as the panel does (prototypes, placeholders replaced by new keys): a group laid out in a row
-   * with two slot groups (fields and blocks), sorted by their positions; a new group keeps its children; what the
-   * slots accept; no option "accepts" on the other fields.
+   * "Two columns" added as the page does (one flat collection: keys, parents by key, positions): a group laid out in
+   * a row with two slot groups (fields and blocks), sorted by their positions; a list and its field; what the slots
+   * accept; no option "accepts" on the other fields. Then a field moved into the group and a field removed.
    *
    * @return void
    */
@@ -434,37 +498,103 @@ final class ModulesTest extends AdminTestCase
   {
     $this->login('root');
     $response = $this->createComponent('Two columns', [
-      'nRow' => ['position' => '0', 'name' => 'Container', 'keyname' => 'groupContainer', 'type' => 'group', 'optionDirection' => 'row'],
+      'nRow' => ['position' => '0', 'parent' => '', 'name' => 'Container', 'keyname' => 'groupContainer', 'type' => 'group', 'optionDirection' => 'row'],
       // Submitted before the left column: sorted by its position
-      'nRow][children][nRight' => ['position' => '1', 'name' => 'Right', 'keyname' => 'colonneDroite', 'type' => 'group', 'optionSlot' => '1', 'optionAcceptsComponents][' => 'text', 'optionAcceptsLibraries' => '1'],
-      'nRow][children][nLeft' => ['position' => '0', 'name' => 'Left', 'keyname' => 'colonneGauche', 'type' => 'group', 'optionSlot' => '1', 'optionAcceptsCategories][' => 'text', 'optionAcceptsLayout' => '1'],
-      'nRow][children][nLeft][children][nTitle' => ['position' => '0', 'name' => 'Title', 'keyname' => 'heading', 'type' => 'title', 'optionAcceptsLayout' => '1'],
-      'nList' => ['position' => '1', 'name' => 'Items', 'keyname' => 'items', 'type' => 'list', 'optionMax' => '3'],
-      'nList][children][nItem' => ['position' => '0', 'name' => 'Item', 'keyname' => 'item', 'type' => 'text'],
+      'nRight' => ['position' => '1', 'parent' => 'nRow', 'name' => 'Right', 'keyname' => 'colonneDroite', 'type' => 'group', 'optionSlot' => '1', 'optionAcceptsComponents][' => 'text', 'optionAcceptsLibraries' => '1'],
+      'nLeft' => ['position' => '0', 'parent' => 'nRow', 'name' => 'Left', 'keyname' => 'colonneGauche', 'type' => 'group', 'optionSlot' => '1', 'optionAcceptsCategories][' => 'text', 'optionAcceptsLayout' => '1'],
+      'nTitle' => ['position' => '0', 'parent' => 'nLeft', 'name' => 'Title', 'keyname' => 'heading', 'type' => 'title', 'optionTags' => 'h2, h3'],
+      'nList' => ['position' => '1', 'parent' => '', 'name' => 'Items', 'keyname' => 'items', 'type' => 'list', 'optionMax' => '3'],
+      'nItem' => ['position' => '0', 'parent' => 'nList', 'name' => 'Item', 'keyname' => 'item', 'type' => 'text'],
+      'nAlone' => ['position' => '2', 'parent' => '', 'name' => 'Alone', 'keyname' => 'alone', 'type' => 'text'],
     ]);
     self::assertSame(302, $response->getStatusCode(), $this->errors($response));
 
     $component = $this->doctrine()->getRepository(EditorComponent::class)->findOneBy(['name' => 'Two columns']);
     self::assertInstanceOf(EditorComponent::class, $component);
-    self::assertCount(6, $component->getFields(), 'Every field of the tree is in the component.');
+    self::assertCount(7, $component->getFields(), 'Every field of the tree is in the component.');
     $root = $component->getRootFields();
-    self::assertSame(['groupContainer', 'items'], array_map(static fn ($field): ?string => $field->getKeyname(), $root));
-    self::assertSame(['item'], array_map(static fn ($field): ?string => $field->getKeyname(), $root[1]->getChildren()->toArray()), 'The children of a new list.');
+    self::assertSame(['groupContainer', 'items', 'alone'], array_map(static fn (EditorComponentTypeInterface $field): ?string => $field->getKeyname(), $root));
+    self::assertSame(['item'], self::keynames($root[1]), 'The children of a new list.');
     self::assertSame(['max' => 3], $root[1]->getOptions());
-    self::assertSame('groupContainer', $root[0]->getKeyname());
     self::assertSame([GroupType::OPTION_DIRECTION => GroupType::DIRECTION_ROW], $root[0]->getOptions());
-    $columns = array_values($root[0]->getChildren()->toArray());
-    usort($columns, static fn (EditorComponentType $a, EditorComponentType $b): int => $a->getPosition() <=> $b->getPosition());
-    self::assertSame(['colonneGauche', 'colonneDroite'], array_map(static fn (EditorComponentType $field): ?string => $field->getKeyname(), $columns));
-    self::assertSame(['heading'], array_map(static fn ($field): ?string => $field->getKeyname(), $columns[0]->getChildren()->toArray()), 'The children of a new group.');
-    $heading = $columns[0]->getChildren()->first();
-    self::assertNotFalse($heading);
-    self::assertSame([], $heading->getOptions(), 'No setting of a group on a title.');
+    self::assertSame(['colonneGauche', 'colonneDroite'], self::keynames($root[0]));
+    $left = self::child($root[0], 'colonneGauche');
+    self::assertSame(['heading'], self::keynames($left), 'The children of a new group.');
+    $heading = self::child($left, 'heading');
+    self::assertSame(['tags' => ['h2', 'h3']], $heading->getOptions(), 'The settings of a title only.');
+    self::assertSame('title', $heading->getType());
     self::assertTrue($component->isLayout());
     self::assertSame([
       'colonneGauche' => ['label' => 'Left', 'accepts' => ['categories' => ['text'], 'components' => [], 'layout' => true, 'libraries' => false]],
       'colonneDroite' => ['label' => 'Right', 'accepts' => ['categories' => [], 'components' => ['text'], 'layout' => false, 'libraries' => true]],
     ], $component->getSlots());
+
+    // The edit form saved with "alone" moved into the right column and "item" removed
+    $ids = ['alone' => (string) $root[2]->getId(), 'right' => (string) self::child($root[0], 'colonneDroite')->getId(), 'item' => (string) self::child($root[1], 'item')->getId()];
+    $url = "/austral-admin/content-block/editor/{$component->getId()}/edit";
+    $form = self::html($this->request('GET', $url))->querySelector('form#austral-admin-form');
+    self::assertNotNull($form);
+    $values = self::formValues($form);
+    $prefixes = [];
+    foreach ($form->querySelectorAll('input[name^="form[fields]"][name$="[keyname]"]') as $input)
+    {
+      $prefixes[(string) $input->getAttribute('value')] = substr((string) $input->getAttribute('name'), 0, -\strlen('[keyname]'));
+    }
+    $values = array_values(array_filter($values, static fn (array $value): bool => !str_starts_with($value[0], $prefixes['item'].'[')));
+    foreach ($values as $index => [$name])
+    {
+      if ($prefixes['alone'].'[parent]' === $name)
+      {
+        $values[$index][1] = $ids['right'];
+      }
+    }
+    $values[] = ['_save', ''];
+    $saved = $this->request('POST', $url, self::parameters($values));
+    self::assertSame(302, $saved->getStatusCode(), $this->errors($saved));
+    $this->doctrine()->clear();
+    $alone = $this->doctrine()->find(EditorComponentType::class, $ids['alone']);
+    self::assertInstanceOf(EditorComponentType::class, $alone, 'An existing field keeps its id.');
+    self::assertSame($ids['right'], $alone->getParent()?->getId(), 'Moved into the right column.');
+    self::assertNull($this->doctrine()->find(EditorComponentType::class, $ids['item']), 'Not submitted: removed.');
+  }
+
+  /**
+   * testTheTreeIsValidated
+   * A parent that is not a group or a list of the collection, a cycle, a tree too deep: refused.
+   *
+   * @return void
+   */
+  public function testTheTreeIsValidated(): void
+  {
+    $this->login('root');
+    $response = $this->createComponent('Under a title', [
+      'nA' => ['position' => '0', 'parent' => '', 'name' => 'A', 'keyname' => 'heading', 'type' => 'title'],
+      'nB' => ['position' => '0', 'parent' => 'nA', 'name' => 'B', 'keyname' => 'below', 'type' => 'text'],
+      'nC' => ['position' => '1', 'parent' => 'unknown', 'name' => 'C', 'keyname' => 'lost', 'type' => 'text'],
+    ]);
+    self::assertSame(422, $response->getStatusCode());
+    self::assertStringContainsString('The field &quot;below&quot; is placed in a field that is not a group nor a list', (string) $response->getContent());
+    self::assertStringContainsString('The field &quot;lost&quot; is placed in a field that is not a group nor a list', (string) $response->getContent());
+
+    $response = $this->createComponent('Cycle', [
+      'nA' => ['position' => '0', 'parent' => 'nB', 'name' => 'A', 'keyname' => 'a', 'type' => 'group'],
+      'nB' => ['position' => '0', 'parent' => 'nA', 'name' => 'B', 'keyname' => 'b', 'type' => 'group'],
+    ]);
+    self::assertSame(422, $response->getStatusCode());
+    self::assertStringContainsString('is placed in a field that is not a group nor a list', (string) $response->getContent());
+
+    $response = $this->createComponent('Too deep', [
+      'n1' => ['position' => '0', 'parent' => '', 'name' => 'L1', 'keyname' => 'l1', 'type' => 'group'],
+      'n2' => ['position' => '0', 'parent' => 'n1', 'name' => 'L2', 'keyname' => 'l2', 'type' => 'group'],
+      'n3' => ['position' => '0', 'parent' => 'n2', 'name' => 'L3', 'keyname' => 'l3', 'type' => 'group'],
+      'n4' => ['position' => '0', 'parent' => 'n3', 'name' => 'L4', 'keyname' => 'l4', 'type' => 'text'],
+    ]);
+    self::assertSame(422, $response->getStatusCode());
+    self::assertStringContainsString('The field &quot;l4&quot; is too deep', (string) $response->getContent());
+    foreach (['Under a title', 'Cycle', 'Too deep'] as $name)
+    {
+      self::assertNull($this->doctrine()->getRepository(EditorComponent::class)->findOneBy(['name' => $name]));
+    }
   }
 
   /**
@@ -477,20 +607,53 @@ final class ModulesTest extends AdminTestCase
   {
     $this->login('root');
     $response = $this->createComponent('Twice', [
-      'nA' => ['position' => '0', 'name' => 'A', 'keyname' => 'main', 'type' => 'group', 'optionSlot' => '1'],
-      'nB' => ['position' => '1', 'name' => 'B', 'keyname' => 'box', 'type' => 'group'],
-      'nB][children][nC' => ['position' => '0', 'name' => 'C', 'keyname' => 'main', 'type' => 'group', 'optionSlot' => '1'],
+      'nA' => ['position' => '0', 'parent' => '', 'name' => 'A', 'keyname' => 'main', 'type' => 'group', 'optionSlot' => '1'],
+      'nB' => ['position' => '1', 'parent' => '', 'name' => 'B', 'keyname' => 'box', 'type' => 'group'],
+      'nC' => ['position' => '0', 'parent' => 'nB', 'name' => 'C', 'keyname' => 'main', 'type' => 'group', 'optionSlot' => '1'],
     ]);
     self::assertSame(422, $response->getStatusCode());
     self::assertStringContainsString('Two groups that can receive blocks have the keyname &quot;main&quot;', (string) $response->getContent());
 
     $response = $this->createComponent('In a list', [
-      'nA' => ['position' => '0', 'name' => 'Items', 'keyname' => 'items', 'type' => 'list'],
-      'nA][children][nB' => ['position' => '0', 'name' => 'Item', 'keyname' => 'item', 'type' => 'group', 'optionSlot' => '1'],
+      'nA' => ['position' => '0', 'parent' => '', 'name' => 'Items', 'keyname' => 'items', 'type' => 'list'],
+      'nB' => ['position' => '0', 'parent' => 'nA', 'name' => 'Item', 'keyname' => 'item', 'type' => 'group', 'optionSlot' => '1'],
     ]);
     self::assertSame(422, $response->getStatusCode());
     self::assertStringContainsString('The group &quot;item&quot; is in a list', (string) $response->getContent());
     self::assertNull($this->doctrine()->getRepository(EditorComponent::class)->findOneBy(['name' => 'In a list']));
+  }
+
+  /**
+   * keynames
+   * The keynames of the children of a field, by position.
+   *
+   * @param EditorComponentTypeInterface $field
+   *
+   * @return list<string|null>
+   */
+  private static function keynames(EditorComponentTypeInterface $field): array
+  {
+    $children = array_values($field->getChildren()->toArray());
+    usort($children, static fn (EditorComponentTypeInterface $a, EditorComponentTypeInterface $b): int => $a->getPosition() <=> $b->getPosition());
+
+    return array_map(static fn (EditorComponentTypeInterface $child): ?string => $child->getKeyname(), $children);
+  }
+
+  /**
+   * child
+   * The child of a field by its keyname.
+   *
+   * @param EditorComponentTypeInterface $field
+   * @param string                       $keyname
+   *
+   * @return EditorComponentTypeInterface
+   */
+  private static function child(EditorComponentTypeInterface $field, string $keyname): EditorComponentTypeInterface
+  {
+    $child = $field->getChildren()->filter(static fn (EditorComponentTypeInterface $child): bool => $keyname === $child->getKeyname())->first();
+    self::assertInstanceOf(EditorComponentTypeInterface::class, $child, "No child {$keyname}.");
+
+    return $child;
   }
 
   /**

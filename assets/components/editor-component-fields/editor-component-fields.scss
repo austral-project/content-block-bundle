@@ -8,42 +8,70 @@
  */
 
 // -------------------------------------------------------------------
-// Tree of the fields of an EditorComponent (form of the component): the panel of the field types and the settings
-// shown by type. Colours and spacings from the custom properties of the design system, with fallbacks.
+// Tree of the fields of an EditorComponent (form of the component): the header of a field (its type and its handle),
+// the children of a group or a list, what a slot accepts, the button "add a field" and the aside of the field types (aside of design-bundle; its candidates have the styles of the panel
+// "add a block" of the block editor). Colours and spacings from the custom properties of the design system.
 // -------------------------------------------------------------------
 
-$panel-width: 22rem;
-
-[data-content-block-field-tree] {
-  [hidden] {
-    display: none !important;
-  }
-
-  // A setting that does not apply to the type of its field (over the display given by the toggles of design-bundle)
-  .is-hidden-by-type {
-    display: none !important;
-  }
-}
-
-.content-block-field-types-row {
+.content-block-field-types-row,
+.content-block-field-add-row {
   list-style: none;
 }
 
-// Panel "add a field": the field types by family, on the left
+.content-block-field-entry-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.content-block-field-entry-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 1rem;
+  background: var(--color-2-10, #f3f4f6);
+  font-weight: 600;
+}
+
+.content-block-field-children {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 1.5rem;
+  margin: 0.5rem 0 0 1rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--color-border, #d1d5db);
+}
+
+[data-content-block-field-tree] {
+  .is-hidden-by-slot {
+    display: none !important;
+  }
+
+  .is-dragged {
+    opacity: 0.5;
+  }
+
+  [data-content-block-field-add][hidden] {
+    display: none !important;
+  }
+}
+
+.content-block-field-entry-picto {
+  display: inline-flex;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
 .content-block-field-types {
-  position: fixed;
-  z-index: 1000;
-  top: 0;
-  bottom: 0;
-  left: 0;
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  width: min(#{$panel-width}, 100vw);
-  padding: 1rem;
-  overflow-y: auto;
-  background: var(--color-background, #fff);
-  box-shadow: 0 0 1.5rem rgba(0, 0, 0, 0.15);
+
+  [hidden] {
+    display: none !important;
+  }
 
   .visually-hidden {
     position: absolute;
@@ -52,56 +80,5 @@ $panel-width: 22rem;
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
-  }
-}
-
-.content-block-field-types-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.content-block-field-types-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 0;
-  border-radius: 0.25rem;
-  background: none;
-  cursor: pointer;
-
-  &:hover,
-  &:focus-visible {
-    background: var(--color-2-10, #f3f4f6);
-  }
-}
-
-.content-block-field-types-search input {
-  width: 100%;
-}
-
-.content-block-field-types-list {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.5rem;
-  padding: 0;
-  list-style: none;
-}
-
-.content-block-field-type {
-  width: 100%;
-  padding: 0.75rem 0.5rem;
-  border: 1px solid var(--color-border, #d1d5db);
-  border-radius: 0.5rem;
-  background: none;
-  cursor: pointer;
-  text-align: center;
-
-  &:hover,
-  &:focus-visible {
-    border-color: var(--color-main-md, #2563eb);
   }
 }

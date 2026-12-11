@@ -1,0 +1,19 @@
+{#
+ # This file is part of the Austral ContentBlock Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # The button "add a field" of the first level of the tree of the fields of an EditorComponent and the prototypes of
+ # the field types, once in the page (TemplateField of the fieldset "fields"): a click on a type of the aside adds the
+ # prototype of the type, its placeholder replaced by a new key, at the place of the button that opened the aside.
+ # Variables: form (the form of the EditorComponent).
+ #}
+{%- import '@AustralContentBlock/admin/form/content-block-editor.html.twig' as editor -%}
+{%- import '@AustralDesign/form/austral-layout.html.twig' as design -%}
+{%- set collection = form.fields -%}
+<li class="content-block-field-add-row" data-content-block-field-prototypes="{{ collection.vars.prototype.vars.name ?? '' }}">
+  {{- editor.field_add_button('') -}}
+  {%- for type, prototype in collection.vars.prototype.vars.content_block_type_prototypes ?? {} -%}
+    <template data-content-block-field-prototype="{{ type }}">{{- design.collection_entry(prototype, collection.vars.austral.widget, 'init-form') -}}</template>
+  {%- endfor -%}
+</li>
