@@ -1,0 +1,19 @@
+{
+  "symbol-whitelist": [
+    "Austral\\DomainBundle\\Attribute\\DomainFilter",
+    "Austral\\DomainBundle\\Services\\DomainsManagement",
+    "Austral\\GraphicItemsBundle\\Bridge\\Form\\GraphicItemField"
+  ],
+  "php-core-extensions": [
+    "Core",
+    "date",
+    "json",
+    "hash",
+    "pcre",
+    "Reflection",
+    "SPL",
+    "random",
+    "standard"
+  ],
+  "scan-files": []
+}

@@ -1,0 +1,3 @@
+{#- Wrapper of a navigation (austral_navigation): block, classes, anchor, content, channel, context.
+    The links of its blocks have link.isCurrent (link of the current page): aria-current="page" in their templates. -#}
+<nav{% if anchor %} id="{{ anchor }}"{% endif %} class="{{ ('content-block-navigation content-block-navigation--' ~ block.keyname ~ ' ' ~ classes)|trim }}" aria-label="{{ block.name ?? block.keyname }}">{{ content }}</nav>

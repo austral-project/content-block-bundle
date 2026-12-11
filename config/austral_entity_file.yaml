@@ -1,0 +1,17 @@
+# Rule of the uploads of the images of the EditorComponent and LibraryTranslate entities (configName editor_component,
+# as in 3.x), merged with the rules of the application by entity-file-bundle (EntityFileCompiler): the application
+# changes it in austral_entity_file.uploads.editor_component. The image and the file of the values of the blocks
+# (ComponentValue) use the default rules of entity-file-bundle: default_image and default_file.
+parameters:
+
+  austral_entity_file.uploads.content_block_bundle:
+    editor_component:
+      size:
+        max: "8M"
+      mimeTypes:
+        - 'image/jpg'
+        - 'image/jpeg'
+        - 'image/png'
+        - 'image/gif'
+        - 'image/svg'
+        - 'image/svg+xml'

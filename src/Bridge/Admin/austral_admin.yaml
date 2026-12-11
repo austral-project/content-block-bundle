@@ -1,0 +1,86 @@
+# Modules of content-block-bundle in admin-bundle, added before the configuration of the application
+# (AustralContentBlockExtension::prepend(), only when admin-bundle is enabled). The application changes or disables them
+# in config/packages/austral_admin.yaml:
+#
+#   austral_admin:
+#     modules:
+#       navigation: { enabled: false }
+#       content-block:
+#         children:
+#           guideline: { enabled: false }
+#
+# The routes and the names of the 3.1 are kept (navigation, content-block/editor, library, guideline). The roles follow
+# the paths of the modules (austral:admin:roles creates them). The page modules content-block-preview (preview of a
+# block in its editor) and content-block/cache (button "clear the cache of the blocks" of the list of the components)
+# are not in the navigation: give their role to the groups that edit content blocks / manage the components.
+austral_admin:
+  modules:
+    navigation:
+      name:                       Navigation
+      picto:                      austral-picto/menu
+      pictoTile:                  austral-picto/menu
+      route:                      navigation
+      class:                      Austral\ContentBlockBundle\Bridge\Admin\Admin\NavigationAdmin
+      entity_manager:             austral.entity_manager.content_block.navigation
+      translate:                  female_c
+      navigation:
+        position:                 50
+    content-block:
+      name:                       Content Block
+      picto:                      austral-picto/layout
+      pictoTile:                  austral-picto/layout
+      route:                      content-block
+      translate:                  female_c
+      navigation:
+        position:                 600
+      children:
+        editor-component:
+          name:                   Editor Component
+          picto:                  austral-picto/content-left
+          pictoTile:              austral-picto/content-left
+          route:                  editor
+          class:                  Austral\ContentBlockBundle\Bridge\Admin\Admin\EditorComponentAdmin
+          entity_manager:         austral.entity_manager.content_block.editor_component
+          translate:              male_c
+          sortable:               true
+        library:
+          name:                   Library
+          picto:                  austral-picto/copy
+          pictoTile:              austral-picto/copy
+          route:                  library
+          class:                  Austral\ContentBlockBundle\Bridge\Admin\Admin\LibraryAdmin
+          entity_manager:         austral.entity_manager.content_block.library
+          translate:              female_c
+        guideline:
+          name:                   Guideline
+          picto:                  austral-picto/eye
+          pictoTile:              austral-picto/eye
+          route:                  guideline
+          class:                  Austral\ContentBlockBundle\Bridge\Admin\Admin\GuidelineAdmin
+          entity_manager:         austral.entity_manager.content_block.guideline
+          translate:              female_c
+          sortable:               true
+        # Page module of the button "clear the cache of the blocks" (POST + CSRF token of the admin). Its route can
+        # change: the bridge finds its modules by their Admin class (AdminModules::byAdmin()).
+        cache:
+          name:                   Content Block cache
+          picto:                  austral-picto/refresh
+          route:                  cache
+          class:                  Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockCacheAdmin
+          translate:              male_c
+          navigation:
+            enabled:              false
+          actions:
+            index:                clear
+    # Page module of the preview of a block in the editor (GET, HTML of a sandboxed frame). The user also needs the right
+    # to edit the owner of the block. Found by its Admin class (AdminModules::byAdmin()).
+    content-block-preview:
+      name:                       Content Block preview
+      picto:                      austral-picto/eye
+      route:                      content-block-preview
+      class:                      Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockPreviewAdmin
+      translate:                  female_c
+      navigation:
+        enabled:                  false
+      actions:
+        index:                    preview

@@ -1,0 +1,869 @@
+<?php
+
+/*
+ * This file is part of the Austral ContentBlock Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace Austral\ContentBlockBundle\Tests\DependencyInjection;
+
+use Austral\AdminBundle\AustralAdminBundle;
+use Austral\CacheBundle\AustralCacheBundle;
+use Austral\CacheBundle\Cache\RenderCache;
+use Austral\CacheBundle\Event\CacheRebuildEvent;
+use Austral\ContentBlockBundle\AustralContentBlockBundle;
+use Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockCacheAdmin;
+use Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockPreviewAdmin;
+use Austral\ContentBlockBundle\Bridge\Admin\Admin\EditorComponentAdmin;
+use Austral\ContentBlockBundle\Bridge\Admin\Admin\GuidelineAdmin;
+use Austral\ContentBlockBundle\Bridge\Admin\Admin\LibraryAdmin;
+use Austral\ContentBlockBundle\Bridge\Admin\Admin\NavigationAdmin;
+use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorStateFactory;
+use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\LinkFieldFormBuilder;
+use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormBuilderInterface;
+use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices;
+use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockBlockType;
+use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockEditorType;
+use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockObjectsType;
+use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockRowsType;
+use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockRowType;
+use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockStylesType;
+use Austral\ContentBlockBundle\Bridge\Admin\Form\StyleAxesType;
+use Austral\ContentBlockBundle\Bridge\Admin\Listener\EditorSaveListener;
+use Austral\ContentBlockBundle\Bridge\Admin\Listener\InUseExceptionListener;
+use Austral\ContentBlockBundle\Bridge\Domain\DomainFilterListener;
+use Austral\ContentBlockBundle\Bridge\Domain\DomainProvider;
+use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItem;
+use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemFieldFormBuilder;
+use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemLinkFieldFormBuilder;
+use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemType;
+use Austral\ContentBlockBundle\Cache\ContentBlockCache;
+use Austral\ContentBlockBundle\Cache\ContentBlockCacheListener;
+use Austral\ContentBlockBundle\Cache\ContentBlockCacheTags;
+use Austral\ContentBlockBundle\Cache\TreeSerializer;
+use Austral\ContentBlockBundle\DataProvider\DataProviderInterface;
+use Austral\ContentBlockBundle\DataProvider\DataProviderRegistry;
+use Austral\ContentBlockBundle\DependencyInjection\AustralContentBlockExtension;
+use Austral\ContentBlockBundle\DependencyInjection\Compiler\ValueClassesPass;
+use Austral\ContentBlockBundle\DependencyInjection\Configuration;
+use Austral\ContentBlockBundle\Domain\DomainProviderInterface;
+use Austral\ContentBlockBundle\Domain\NoDomainProvider;
+use Austral\ContentBlockBundle\Embed\EmbedUrlValidator;
+use Austral\ContentBlockBundle\Entity\ContentBlockEntities;
+use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
+use Austral\ContentBlockBundle\Field\FieldTypeInterface;
+use Austral\ContentBlockBundle\Field\FieldTypeRegistry;
+use Austral\ContentBlockBundle\Field\Type\AddressType;
+use Austral\ContentBlockBundle\Field\Type\ButtonType;
+use Austral\ContentBlockBundle\Field\Type\ChoiceType;
+use Austral\ContentBlockBundle\Field\Type\ColorType;
+use Austral\ContentBlockBundle\Field\Type\DateTimeType;
+use Austral\ContentBlockBundle\Field\Type\DateType;
+use Austral\ContentBlockBundle\Field\Type\EmailType;
+use Austral\ContentBlockBundle\Field\Type\EmbedType;
+use Austral\ContentBlockBundle\Field\Type\FileType;
+use Austral\ContentBlockBundle\Field\Type\GroupType;
+use Austral\ContentBlockBundle\Field\Type\ImageType;
+use Austral\ContentBlockBundle\Field\Type\ListType;
+use Austral\ContentBlockBundle\Field\Type\NumberType;
+use Austral\ContentBlockBundle\Field\Type\ObjectsType;
+use Austral\ContentBlockBundle\Field\Type\ObjectType;
+use Austral\ContentBlockBundle\Field\Type\PeriodType;
+use Austral\ContentBlockBundle\Field\Type\PhoneType;
+use Austral\ContentBlockBundle\Field\Type\SeparateType;
+use Austral\ContentBlockBundle\Field\Type\SwitchType;
+use Austral\ContentBlockBundle\Field\Type\TextareaType;
+use Austral\ContentBlockBundle\Field\Type\TextType;
+use Austral\ContentBlockBundle\Field\Type\TimeType;
+use Austral\ContentBlockBundle\Field\Type\TitleType;
+use Austral\ContentBlockBundle\Field\Type\UrlType;
+use Austral\ContentBlockBundle\Field\Type\VideoType;
+use Austral\ContentBlockBundle\Field\Type\WysiwygType;
+use Austral\ContentBlockBundle\Html\WysiwygSanitizer;
+use Austral\ContentBlockBundle\Link\LinkFactory;
+use Austral\ContentBlockBundle\Link\LinkPlaceholderResolver;
+use Austral\ContentBlockBundle\Link\LinkSigner;
+use Austral\ContentBlockBundle\Listener\DoctrineListener;
+use Austral\ContentBlockBundle\Listener\EntityMappingListener;
+use Austral\ContentBlockBundle\Loader\ComponentLoader;
+use Austral\ContentBlockBundle\Loader\LibraryLoader;
+use Austral\ContentBlockBundle\Media\ImageUrlGenerator;
+use Austral\ContentBlockBundle\Object\ObjectResolver;
+use Austral\ContentBlockBundle\Owner\OwnerResolver;
+use Austral\ContentBlockBundle\Placement\PlacementRules;
+use Austral\ContentBlockBundle\Render\ContentBlockRenderer;
+use Austral\ContentBlockBundle\Render\RenderContextFactory;
+use Austral\ContentBlockBundle\Render\TemplateResolver;
+use Austral\ContentBlockBundle\Style\StyleResolver;
+use Austral\ContentBlockBundle\Target\ContentBlockTargets;
+use Austral\ContentBlockBundle\Target\MappingTargetProvider;
+use Austral\ContentBlockBundle\Tests\Fixtures\CachedValue;
+use Austral\ContentBlockBundle\Tests\Fixtures\ContentBlockKit;
+use Austral\ContentBlockBundle\Tests\Fixtures\DoctrineExtensionStub;
+use Austral\ContentBlockBundle\Tree\TreeBuilder;
+use Austral\ContentBlockBundle\Twig\ContentBlockExtension;
+use Austral\ContentBlockBundle\Twig\ContentBlockRuntime;
+use Austral\ContentBlockBundle\Video\OEmbedResolver;
+use Austral\ContentBlockBundle\Video\VideoUrlParser;
+use Austral\DomainBundle\Services\DomainsManagement;
+use Austral\EntityBundle\Event\EntityMappingEvent;
+use Austral\EntityBundle\Mapping\Mapping;
+use Austral\EntityFileBundle\File\Link\Generator;
+use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Adapter\TagAwareAdapter;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Contracts\Service\ResetInterface;
+use Twig\Environment;
+use Twig\Loader\ArrayLoader;
+
+/**
+ * The services are defined explicitly: a missing or misnamed argument only shows up when the container is compiled
+ * or the service is created. This test loads the extension, compiles the container and creates every service of the
+ * bundle, with and without the bridge of domain-bundle.
+ */
+#[CoversClass(AustralContentBlockExtension::class)]
+#[CoversClass(AustralContentBlockBundle::class)]
+final class ContainerTest extends TestCase
+{
+  /**
+   * Class of domain-bundle in kernel.bundles.
+   */
+  private const string DOMAIN_BUNDLE = 'Austral\\DomainBundle\\AustralDomainBundle';
+
+  /**
+   * Class of graphic-items-bundle in kernel.bundles.
+   */
+  private const string GRAPHIC_ITEMS_BUNDLE = 'Austral\\GraphicItemsBundle\\AustralGraphicItemsBundle';
+
+  /**
+   * Services of the application and of the other bundles, set after the compilation.
+   */
+  private const array EXTERNAL_SERVICES = [
+    'doctrine.orm.entity_manager' => EntityManagerInterface::class,
+    'twig' => Environment::class,
+    'request_stack' => RequestStack::class,
+    Generator::class => Generator::class,
+    'austral.entity.mapping' => Mapping::class,
+  ];
+
+  /**
+   * Public aliases: the supported way to get a service from the container.
+   */
+  private const array PUBLIC_ALIASES = [
+    'austral.content_block.library_loader' => LibraryLoader::class,
+    'austral.content_block.loader' => ComponentLoader::class,
+    'austral.content_block.renderer' => ContentBlockRenderer::class,
+  ];
+
+  /**
+   * Services that keep values of a request (memoised): reset between two requests.
+   */
+  private const array RESET_SERVICES = [DoctrineListener::class, LinkPlaceholderResolver::class, ObjectResolver::class, ContentBlockRenderer::class];
+
+  /**
+   * Services that keep values read once for the whole application (the targets of the mapping of the entities):
+   * never reset, the only mutable properties allowed.
+   */
+  private const array MEMO_PROPERTIES = [ContentBlockTargets::class => ['targets']];
+
+  /**
+   * The built-in field types (tag austral_content_block.field_type).
+   */
+  private const array FIELD_TYPES = [
+    AddressType::class, ButtonType::class, ChoiceType::class, ColorType::class, DateTimeType::class, DateType::class,
+    EmailType::class, EmbedType::class, FileType::class, GroupType::class, ImageType::class, ListType::class,
+    NumberType::class, ObjectsType::class, ObjectType::class, PeriodType::class, PhoneType::class, SeparateType::class,
+    SwitchType::class, TextareaType::class, TextType::class, TimeType::class, TitleType::class, UrlType::class,
+    VideoType::class, WysiwygType::class,
+  ];
+
+  /**
+   * @return iterable<string, array{class-string, bool}>
+   */
+  public static function serviceIds(): iterable
+  {
+    foreach ([false, true] as $withDomain)
+    {
+      foreach (self::bundleServices($withDomain, $withDomain) as $class)
+      {
+        yield ($withDomain ? 'with domain and graphic-items: ' : '').$class => [$class, $withDomain];
+      }
+    }
+  }
+
+  /**
+   * testEveryServiceCanBeCreated
+   *
+   * @param class-string $class
+   * @param bool         $withDomain
+   *
+   * @return void
+   */
+  #[DataProvider('serviceIds')]
+  public function testEveryServiceCanBeCreated(string $class, bool $withDomain): void
+  {
+    self::assertInstanceOf($class, $this->compiledContainer(withDomain: $withDomain, withGraphicItems: $withDomain)->get($class));
+  }
+
+  /**
+   * testTheBundleDefinesNoOtherService
+   *
+   * @return void
+   */
+  public function testTheBundleDefinesNoOtherService(): void
+  {
+    foreach ([false, true] as $withDomain)
+    {
+      $ids = [];
+      foreach (self::loadExtension(withDomain: $withDomain, withGraphicItems: $withDomain)->getDefinitions() as $id => $definition)
+      {
+        if (str_starts_with($id, 'Austral\\ContentBlockBundle\\') || str_starts_with($id, 'austral.content_block.'))
+        {
+          $ids[] = $id;
+        }
+      }
+      sort($ids);
+
+      $expected = self::bundleServices($withDomain, $withDomain);
+      sort($expected);
+
+      self::assertSame($expected, $ids);
+    }
+  }
+
+  /**
+   * testTheAdminBridgeIsLoadedOnlyWithAdminBundle
+   * The services of the administration with admin-bundle only; the builders of graphic-items-bundle with it too.
+   *
+   * @return void
+   */
+  public function testTheAdminBridgeIsLoadedOnlyWithAdminBundle(): void
+  {
+    $admins = [EditorComponentAdmin::class, LibraryAdmin::class, NavigationAdmin::class, GuidelineAdmin::class, ContentBlockCacheAdmin::class, ContentBlockPreviewAdmin::class];
+    $without = self::loadExtension();
+    foreach (array_keys($without->getDefinitions()) as $id)
+    {
+      self::assertStringStartsNotWith('Austral\\ContentBlockBundle\\Bridge\\Admin\\', $id);
+      self::assertStringStartsNotWith('austral.entity_manager.content_block.', $id);
+    }
+
+    $with = self::loadExtension(withAdmin: true);
+    foreach ($admins as $admin)
+    {
+      self::assertTrue($with->getDefinition($admin)->hasTag('austral.admin'), $admin);
+    }
+    foreach ([ContentBlockEditorType::class, ContentBlockBlockType::class, ContentBlockRowsType::class, ContentBlockRowType::class, ContentBlockStylesType::class, StyleAxesType::class, ContentBlockObjectsType::class] as $formType)
+    {
+      self::assertTrue($with->getDefinition($formType)->hasTag('form.type'), $formType);
+    }
+    foreach (['editor_component', 'library', 'navigation', 'guideline'] as $name)
+    {
+      self::assertTrue($with->getDefinition("austral.entity_manager.content_block.{$name}")->isPublic(), 'Fetched by its name by the admin.');
+    }
+    foreach ([EditorStateFactory::class, TargetChoices::class] as $id)
+    {
+      self::assertSame([['method' => 'reset']], $with->getDefinition($id)->getTag('kernel.reset'), $id);
+      self::assertContains(ResetInterface::class, class_implements($id), $id);
+    }
+    self::assertTrue($with->getDefinition(EditorSaveListener::class)->hasTag('kernel.event_listener'));
+    self::assertTrue($with->getDefinition(InUseExceptionListener::class)->hasTag('kernel.event_listener'));
+    self::assertArrayHasKey(FieldFormBuilderInterface::class, $with->getAutoconfiguredInstanceof(), 'The builders of the application.');
+    self::assertTrue($with->getAutoconfiguredInstanceof()[FieldFormBuilderInterface::class]->hasTag(FieldFormBuilderInterface::TAG));
+    self::assertFalse($with->hasDefinition(GraphicItemFieldFormBuilder::class));
+    self::assertSame(LinkFieldFormBuilder::class, $with->getDefinition(LinkFieldFormBuilder::class)->getClass() ?? LinkFieldFormBuilder::class);
+
+    $withPictos = self::loadExtension(withGraphicItems: true, withAdmin: true);
+    self::assertTrue($withPictos->hasDefinition(GraphicItemFieldFormBuilder::class));
+    self::assertSame(GraphicItemLinkFieldFormBuilder::class, $withPictos->getDefinition(LinkFieldFormBuilder::class)->getClass(), 'The link builder with the pictos.');
+  }
+
+  /**
+   * testTheCacheIsLoadedOnlyWithCacheBundle
+   * Without cache-bundle the renderer has no cache (behaviour of lot 2); with it, the services of cache.yaml, the
+   * argument $cache of the renderer and the public alias of the button of the admin.
+   *
+   * @return void
+   */
+  public function testTheCacheIsLoadedOnlyWithCacheBundle(): void
+  {
+    $cacheServices = [ContentBlockCacheTags::class, TreeSerializer::class, ContentBlockCache::class, ContentBlockCacheListener::class];
+    $without = self::loadExtension();
+    foreach ($cacheServices as $id)
+    {
+      self::assertFalse($without->hasDefinition($id), $id);
+    }
+    self::assertFalse($without->hasAlias('austral.content_block.cache'));
+    $arguments = $without->getDefinition(ContentBlockRenderer::class)->getArguments();
+    self::assertNull($arguments['$cache'] ?? null);
+    self::assertFalse($without->getParameter('austral_content_block.cache.enabled'));
+
+    $with = self::loadExtension([['cache' => ['enabled' => true]]], withCache: true);
+    foreach ($cacheServices as $id)
+    {
+      self::assertTrue($with->hasDefinition($id), $id);
+    }
+    self::assertTrue($with->getParameter('austral_content_block.cache.enabled'));
+    self::assertSame(ContentBlockCache::class, (string) $with->getDefinition(ContentBlockRenderer::class)->getArgument('$cache'));
+    self::assertSame(ContentBlockCache::class, (string) $with->getAlias('austral.content_block.cache'));
+    self::assertTrue($with->getAlias('austral.content_block.cache')->isPublic());
+    $cache = $with->getDefinition(ContentBlockCache::class);
+    self::assertSame(RenderCache::class, (string) $cache->getArgument('$renderCache'));
+    self::assertSame('austral_cache.render', (string) $cache->getArgument('$pool'));
+    self::assertSame('%austral_content_block.cache.enabled%', $cache->getArgument('$enabled'));
+    self::assertSame([['event' => CacheRebuildEvent::EVENT_REBUILD, 'method' => 'onRebuild']], $cache->getTag('kernel.event_listener'));
+    $listener = $with->getDefinition(ContentBlockCacheListener::class);
+    self::assertSame([['event' => 'onFlush'], ['event' => 'postFlush']], $listener->getTag('doctrine.event_listener'));
+    self::assertSame([['method' => 'reset']], $listener->getTag('kernel.reset'));
+    self::assertSame(ContentBlockTargets::class, (string) $with->getDefinition(ContentBlockCacheTags::class)->getArgument('$targets'));
+    self::assertSame('%kernel.secret%', $cache->getArgument('$secret'));
+    self::assertSame('%kernel.secret%', $with->getDefinition(TreeSerializer::class)->getArgument('$secret'));
+    self::assertSame('%'.ValueClassesPass::PARAMETER.'%', $with->getDefinition(TreeSerializer::class)->getArgument('$valueClasses'));
+    self::assertSame([], $with->getParameter(ValueClassesPass::PARAMETER));
+    self::assertSame([GraphicItem::class], self::loadExtension(withGraphicItems: true, withCache: true)->getParameter(ValueClassesPass::PARAMETER), 'The value class of the bridge of graphic-items-bundle.');
+    self::assertSame([], $without->getParameter(ValueClassesPass::PARAMETER));
+    $with->setDefinition('app.value', new Definition(\stdClass::class)->addTag(ValueClassesPass::TAG, ['class' => CachedValue::class]));
+
+    foreach ($with->getDefinitions() as $id => $definition)
+    {
+      if (str_starts_with($id, 'Austral\\ContentBlockBundle\\'))
+      {
+        $definition->setPublic(true);
+      }
+    }
+    $with->compile();
+    $with->set('doctrine.orm.entity_manager', $this->createStub(EntityManagerInterface::class));
+    $with->set('twig', new Environment(new ArrayLoader()));
+    $with->set('request_stack', new RequestStack());
+    $with->set(Generator::class, new \ReflectionClass(Generator::class)->newInstanceWithoutConstructor());
+    $with->set('austral.entity.mapping', new \ReflectionClass(Mapping::class)->newInstanceWithoutConstructor());
+    $pool = new TagAwareAdapter(new ArrayAdapter());
+    $with->set(RenderCache::class, new RenderCache($pool, 0));
+    $with->set('austral_cache.render', $pool);
+    $service = $with->get('austral.content_block.cache');
+    self::assertInstanceOf(ContentBlockCache::class, $service);
+    self::assertTrue($service->isEnabled());
+    self::assertInstanceOf(ContentBlockRenderer::class, $with->get(ContentBlockRenderer::class));
+    self::assertInstanceOf(ContentBlockCacheListener::class, $with->get(ContentBlockCacheListener::class));
+    self::assertSame([CachedValue::class], $with->getParameter(ValueClassesPass::PARAMETER), 'Merged by ValueClassesPass (registered by the bundle).');
+  }
+
+  /**
+   * testTheDomainBridgeIsLoadedOnlyWithDomainBundle
+   * The filter by domain is given before the listener of domain-bundle (priority 0) reads it.
+   *
+   * @return void
+   */
+  public function testTheDomainBridgeIsLoadedOnlyWithDomainBundle(): void
+  {
+    self::assertFalse(self::loadExtension()->hasDefinition(DomainFilterListener::class));
+    self::assertSame(
+      [['event' => EntityMappingEvent::EVENT_AUSTRAL_ENTITY_INITIALISE_MAPPING, 'method' => 'mapping', 'priority' => 100]],
+      self::loadExtension(withDomain: true)->getDefinition(DomainFilterListener::class)->getTag('kernel.event_listener')
+    );
+  }
+
+  /**
+   * testTheDoctrineListener
+   *
+   * @return void
+   */
+  public function testTheDoctrineListener(): void
+  {
+    self::assertSame(
+      [['event' => 'preRemove'], ['event' => 'postRemove']],
+      self::loadExtension()->getDefinition(DoctrineListener::class)->getTag('doctrine.event_listener')
+    );
+  }
+
+  /**
+   * testTheUpgradeFrom31IsNotInTheBundle
+   * The migration of the data of 3.1 is in austral/upgrade-bundle (development tool).
+   *
+   * @return void
+   */
+  public function testTheUpgradeFrom31IsNotInTheBundle(): void
+  {
+    $container = self::loadExtension(withDomain: true);
+
+    self::assertSame([], $container->findTaggedServiceIds('console.command'));
+    self::assertDirectoryDoesNotExist(\dirname(__DIR__, 2).'/src/Migration');
+    self::assertDirectoryDoesNotExist(\dirname(__DIR__, 2).'/src/Command');
+  }
+
+  /**
+   * testOnlyTheDocumentedAliasesArePublic
+   *
+   * @return void
+   */
+  public function testOnlyTheDocumentedAliasesArePublic(): void
+  {
+    $container = self::loadExtension(withDomain: true, withGraphicItems: true);
+
+    foreach ($container->getDefinitions() as $id => $definition)
+    {
+      if (str_starts_with($id, 'Austral\\ContentBlockBundle\\'))
+      {
+        self::assertFalse($definition->isPublic(), \sprintf('The service "%s" must be private.', $id));
+        self::assertFalse($definition->isAutowired(), $id);
+        self::assertFalse($definition->isAutoconfigured(), $id);
+      }
+    }
+
+    $aliases = [];
+    foreach ($container->getAliases() as $id => $alias)
+    {
+      if (str_starts_with((string) $alias, 'Austral\\ContentBlockBundle\\'))
+      {
+        if ($alias->isPublic())
+        {
+          $aliases[$id] = (string) $alias;
+        }
+        else
+        {
+          self::assertSame(DomainProviderInterface::class, $id, 'The only private alias: the provider of the domain.');
+        }
+      }
+    }
+    ksort($aliases);
+
+    self::assertSame(self::PUBLIC_ALIASES, $aliases);
+  }
+
+  /**
+   * testNoServiceReadsTheDatabaseWhenItIsCreated
+   *
+   * @return void
+   */
+  public function testNoServiceReadsTheDatabaseWhenItIsCreated(): void
+  {
+    $entityManager = $this->createMock(EntityManagerInterface::class);
+    $entityManager->expects(self::never())->method(self::anything());
+    $container = $this->compiledContainer(withDomain: true, withGraphicItems: true, entityManager: $entityManager);
+
+    foreach (self::bundleServices(true, true) as $class)
+    {
+      self::assertInstanceOf($class, $container->get($class));
+    }
+  }
+
+  /**
+   * testTheServicesKeepNoStateBetweenTwoRequests
+   * A service that keeps values of a request is reset (kernel.reset, ResetInterface); the other ones have only
+   * read-only properties.
+   *
+   * @return void
+   */
+  public function testTheServicesKeepNoStateBetweenTwoRequests(): void
+  {
+    $container = self::loadExtension(withDomain: true, withGraphicItems: true);
+
+    foreach (self::bundleServices(true, true) as $class)
+    {
+      if (\in_array($class, self::RESET_SERVICES, true))
+      {
+        self::assertSame([['method' => 'reset']], $container->getDefinition($class)->getTag('kernel.reset'), $class);
+        self::assertContains(ResetInterface::class, class_implements($class), $class);
+        continue;
+      }
+      self::assertFalse($container->getDefinition($class)->hasTag('kernel.reset'), $class);
+      foreach (new \ReflectionClass($class)->getProperties() as $property)
+      {
+        if ($property->getDeclaringClass()->getName() === $class && !$property->isStatic() && !\in_array($property->getName(), self::MEMO_PROPERTIES[$class] ?? [], true))
+        {
+          self::assertTrue($property->isReadOnly(), \sprintf('%s::$%s', $class, $property->getName()));
+        }
+      }
+    }
+  }
+
+  /**
+   * testTheFieldTypesAndTheDataProviders
+   * The built-in field types are tagged; those of the application are tagged by autoconfiguration.
+   *
+   * @return void
+   */
+  public function testTheFieldTypesAndTheDataProviders(): void
+  {
+    $container = self::loadExtension(withGraphicItems: true);
+
+    $tagged = array_keys($container->findTaggedServiceIds(FieldTypeInterface::TAG));
+    sort($tagged);
+    $expected = [...self::FIELD_TYPES, GraphicItemType::class];
+    sort($expected);
+    self::assertSame($expected, $tagged);
+    self::assertSame('austral_content_block.field_type', FieldTypeInterface::TAG);
+    self::assertSame('austral_content_block.data_provider', DataProviderInterface::TAG);
+    foreach ([FieldTypeInterface::class => FieldTypeInterface::TAG, DataProviderInterface::class => DataProviderInterface::TAG] as $interface => $tag)
+    {
+      $instanceof = $container->getAutoconfiguredInstanceof()[$interface] ?? null;
+      self::assertNotNull($instanceof, $interface);
+      self::assertSame([$tag => [[]]], $instanceof->getTags());
+    }
+
+    $registry = $this->compiledContainer(withGraphicItems: true)->get(FieldTypeRegistry::class);
+    self::assertInstanceOf(FieldTypeRegistry::class, $registry);
+    foreach ([...self::FIELD_TYPES, GraphicItemType::class] as $class)
+    {
+      self::assertTrue($registry->has($class::getName()), $class);
+      self::assertInstanceOf($class, $registry->get($class::getName()));
+    }
+  }
+
+  /**
+   * testTheGraphicItemsBridgeIsLoadedOnlyWithGraphicItemsBundle
+   *
+   * @return void
+   */
+  public function testTheGraphicItemsBridgeIsLoadedOnlyWithGraphicItemsBundle(): void
+  {
+    self::assertFalse(self::loadExtension()->hasDefinition(GraphicItemType::class));
+    self::assertTrue(self::loadExtension(withGraphicItems: true)->getDefinition(GraphicItemType::class)->hasTag(FieldTypeInterface::TAG));
+    $registry = $this->compiledContainer()->get(FieldTypeRegistry::class);
+    self::assertInstanceOf(FieldTypeRegistry::class, $registry);
+    self::assertFalse($registry->has(GraphicItemType::getName()));
+  }
+
+  /**
+   * testTheDomainProvider
+   * Without domain-bundle the libraries and navigations are not filtered by domain.
+   *
+   * @return void
+   */
+  public function testTheDomainProvider(): void
+  {
+    self::assertSame(NoDomainProvider::class, (string) self::loadExtension()->getAlias(DomainProviderInterface::class));
+    $withDomain = self::loadExtension(withDomain: true);
+    self::assertSame(DomainProvider::class, (string) $withDomain->getAlias(DomainProviderInterface::class));
+    self::assertSame(DomainsManagement::class, (string) $withDomain->getDefinition(DomainProvider::class)->getArgument('$domainsManagement'));
+    self::assertSame(DomainProviderInterface::class, (string) $withDomain->getDefinition(LibraryLoader::class)->getArgument('$domainProvider'));
+  }
+
+  /**
+   * testTheSanitizerOfTheWysiwyg
+   *
+   * @return void
+   */
+  public function testTheSanitizerOfTheWysiwyg(): void
+  {
+    self::assertNull(self::loadExtension()->getDefinition(WysiwygSanitizer::class)->getArgument('$sanitizer'), 'The rule "html" of entity-bundle by default.');
+    $argument = self::loadExtension([['wysiwyg' => ['sanitizer' => 'html_sanitizer.sanitizer.app.content']]])->getDefinition(WysiwygSanitizer::class)->getArgument('$sanitizer');
+    self::assertInstanceOf(Reference::class, $argument);
+    self::assertSame('html_sanitizer.sanitizer.app.content', (string) $argument);
+  }
+
+  /**
+   * testTheTwigExtension
+   *
+   * @return void
+   */
+  public function testTheTwigExtension(): void
+  {
+    $container = self::loadExtension();
+
+    self::assertTrue($container->getDefinition(ContentBlockExtension::class)->hasTag('twig.extension'));
+    self::assertTrue($container->getDefinition(ContentBlockRuntime::class)->hasTag('twig.runtime'));
+    self::assertSame('@AustralContentBlock/container/default.html.twig', EditorComponentInterface::DEFAULT_CONTAINER_TEMPLATE);
+    self::assertFileExists(\dirname(__DIR__, 2).'/templates/container/default.html.twig', 'The template of the default container created by the upgrade.');
+  }
+
+  /**
+   * testTheExternalServices
+   * The optional services of the application are optional references.
+   *
+   * @return void
+   */
+  public function testTheExternalServices(): void
+  {
+    $container = self::loadExtension();
+
+    self::assertFalse($container->hasParameter('austral_content_block.links.allowed_entities'), 'Replaced by the attribute ContentBlockTarget.');
+    self::assertSame(LinkSigner::class, (string) $container->getDefinition(LinkPlaceholderResolver::class)->getArgument('$linkSigner'));
+    self::assertSame(ContentBlockTargets::class, (string) $container->getDefinition(LinkPlaceholderResolver::class)->getArgument('$targets'));
+    self::assertSame(ObjectResolver::class, (string) $container->getDefinition(LinkPlaceholderResolver::class)->getArgument('$objectResolver'));
+    self::assertSame('%kernel.secret%', $container->getDefinition(LinkSigner::class)->getArgument('$secret'));
+    self::assertSame(MappingTargetProvider::class, (string) $container->getDefinition(ContentBlockTargets::class)->getArgument('$provider'));
+    self::assertSame('austral.entity.mapping', (string) $container->getDefinition(MappingTargetProvider::class)->getArgument('$mapping'));
+    self::assertSame(['$embedUrlValidator' => EmbedUrlValidator::class], array_map('strval', $container->getDefinition(VideoUrlParser::class)->getArguments()), 'No request stack: the host of the request is never trusted.');
+    self::assertSame(LinkFactory::class, (string) $container->getDefinition(WysiwygType::class)->getArgument('$linkFactory'));
+    self::assertFalse($container->getDefinition(ContentBlockTargets::class)->hasTag('kernel.reset'), 'Read once for the application.');
+    self::assertSame('%austral_content_block.template_namespaces%', $container->getDefinition(TemplateResolver::class)->getArgument('$namespaces'));
+    self::assertSame(['AustralContentBlock'], $container->getParameter('austral_content_block.template_namespaces'));
+    self::assertSame(
+      [['event' => EntityMappingEvent::EVENT_AUSTRAL_ENTITY_INITIALISE_MAPPING, 'method' => 'mapping']],
+      $container->getDefinition(EntityMappingListener::class)->getTag('kernel.event_listener'),
+      'The attribute ContentBlockTarget is read with the mapping of entity-bundle.'
+    );
+    self::assertSame('%austral_content_block.embed.allowed_hosts%', $container->getDefinition(EmbedUrlValidator::class)->getArgument('$allowedHosts'));
+    foreach ([[LinkPlaceholderResolver::class, '$linkResolver'], [OEmbedResolver::class, '$httpClient'], [ComponentLoader::class, '$logger']] as [$class, $argument])
+    {
+      $reference = $container->getDefinition($class)->getArgument($argument);
+      self::assertInstanceOf(Reference::class, $reference, $class);
+      self::assertSame(ContainerInterface::IGNORE_ON_INVALID_REFERENCE, $reference->getInvalidBehavior(), $class.' '.$argument);
+    }
+  }
+
+  /**
+   * testTheParameters
+   *
+   * @return void
+   */
+  public function testTheParameters(): void
+  {
+    $default = self::loadExtension();
+    $container = self::loadExtension([[
+      'entities' => ContentBlockKit::ENTITIES,
+      'channels' => ['email' => ['label' => 'Email']],
+      'template_root' => 'blocks',
+      'breakpoints' => ['md' => ['label' => 'Tablet']],
+      'layout_max_depth' => 3,
+      'cache' => ['enabled' => true],
+      'embed' => ['allowed_hosts' => ['maps.example.com']],
+    ]]);
+
+    self::assertSame('App\Entity\Austral\ContentBlockBundle\Component', $default->getParameter('austral.entity.content_block.component.class'));
+    foreach (ContentBlockKit::ENTITIES as $name => $class)
+    {
+      self::assertSame($class, $container->getParameter("austral.entity.content_block.{$name}.class"), $name);
+    }
+    self::assertEquals(['web' => ['format' => 'html', 'label' => 'content_block.channels.web'], 'email' => ['format' => 'html', 'label' => 'Email']], $container->getParameter('austral_content_block.channels'));
+    self::assertSame('blocks/', $container->getParameter('austral_content_block.template_root'));
+    self::assertSame(['lg' => ['label' => 'content_block.breakpoints.lg'], 'md' => ['label' => 'Tablet']], $container->getParameter('austral_content_block.breakpoints'));
+    self::assertSame(Configuration::DEFAULT_STYLE_AXES, $container->getParameter('austral_content_block.style_axes'));
+    self::assertSame(3, $container->getParameter('austral_content_block.layout_max_depth'));
+    self::assertTrue($container->getParameter('austral_content_block.cache.enabled'));
+    self::assertFalse($default->getParameter('austral_content_block.cache.enabled'));
+    self::assertSame(['maps.example.com'], $container->getParameter('austral_content_block.embed.allowed_hosts'));
+  }
+
+  /**
+   * testTheRuleOfTheUploadsOfTheImagesOfTheComponents
+   *
+   * @return void
+   */
+  public function testTheRuleOfTheUploadsOfTheImagesOfTheComponents(): void
+  {
+    $uploads = self::loadExtension()->getParameter('austral_entity_file.uploads.content_block_bundle');
+
+    self::assertIsArray($uploads);
+    self::assertSame('8M', $uploads['editor_component']['size']['max']);
+    self::assertSame(['image/jpg', 'image/jpeg', 'image/png', 'image/gif', 'image/svg', 'image/svg+xml'], $uploads['editor_component']['mimeTypes']);
+  }
+
+  /**
+   * testTheInterfacesOfTheAssociationsAreResolvedToTheEntitiesOfTheApplication
+   *
+   * @return void
+   */
+  public function testTheInterfacesOfTheAssociationsAreResolvedToTheEntitiesOfTheApplication(): void
+  {
+    $container = new ContainerBuilder();
+    new AustralContentBlockExtension()->prepend($container);
+    self::assertSame([], $container->getExtensionConfig('doctrine'), 'Without DoctrineBundle: nothing.');
+
+    $container->registerExtension(new DoctrineExtensionStub());
+    new AustralContentBlockExtension()->prepend($container);
+    $expected = [];
+    foreach (ContentBlockEntities::INTERFACES as $name => $interface)
+    {
+      $expected[$interface] = Configuration::DEFAULT_ENTITIES[$name];
+    }
+    self::assertSame([['orm' => ['resolve_target_entities' => $expected]]], $container->getExtensionConfig('doctrine'));
+    self::assertCount(9, $expected);
+
+    $configured = new ContainerBuilder();
+    $configured->registerExtension(new DoctrineExtensionStub());
+    $configured->registerExtension($extension = new AustralContentBlockExtension());
+    $configured->loadFromExtension('austral_content_block', ['entities' => ContentBlockKit::ENTITIES]);
+    $extension->prepend($configured);
+    $expected = [];
+    foreach (ContentBlockEntities::INTERFACES as $name => $interface)
+    {
+      $expected[$interface] = ContentBlockKit::ENTITIES[$name];
+    }
+    self::assertSame($expected, $configured->getExtensionConfig('doctrine')[0]['orm']['resolve_target_entities']);
+  }
+
+  /**
+   * testTheXmlNamespace
+   *
+   * @return void
+   */
+  public function testTheXmlNamespace(): void
+  {
+    self::assertSame('https://austral.dev/schema/dic/austral_content_block', new AustralContentBlockExtension()->getNamespace());
+    self::assertSame('austral_content_block', new AustralContentBlockExtension()->getAlias());
+  }
+
+  /**
+   * testTheBundleHasTheModernStructure
+   *
+   * @return void
+   */
+  public function testTheBundleHasTheModernStructure(): void
+  {
+    $bundle = new AustralContentBlockBundle();
+
+    self::assertSame(realpath(__DIR__.'/../..'), realpath($bundle->getPath()));
+    self::assertInstanceOf(AustralContentBlockExtension::class, $bundle->getContainerExtension());
+    foreach (['config/services.yaml', 'config/bridge/domain.yaml', 'config/austral_entity_file.yaml', 'translations/austral.en.yaml', 'translations/austral.fr.yaml'] as $file)
+    {
+      self::assertFileExists($bundle->getPath().'/'.$file);
+    }
+  }
+
+  /**
+   * bundleServices
+   *
+   * @param bool $withDomain
+   *
+   * @return list<class-string>
+   */
+  private static function bundleServices(bool $withDomain, bool $withGraphicItems = false): array
+  {
+    $services = [
+      DoctrineListener::class,
+      FieldTypeRegistry::class,
+      ...self::FIELD_TYPES,
+      ImageUrlGenerator::class,
+      LinkFactory::class,
+      LinkPlaceholderResolver::class,
+      EmbedUrlValidator::class,
+      VideoUrlParser::class,
+      OEmbedResolver::class,
+      WysiwygSanitizer::class,
+      ObjectResolver::class,
+      EntityMappingListener::class,
+      ContentBlockTargets::class,
+      MappingTargetProvider::class,
+      LinkSigner::class,
+      StyleResolver::class,
+      TreeBuilder::class,
+      ComponentLoader::class,
+      NoDomainProvider::class,
+      LibraryLoader::class,
+      OwnerResolver::class,
+      DataProviderRegistry::class,
+      PlacementRules::class,
+      TemplateResolver::class,
+      RenderContextFactory::class,
+      ContentBlockRenderer::class,
+      ContentBlockExtension::class,
+      ContentBlockRuntime::class,
+    ];
+    if ($withDomain)
+    {
+      $services[] = DomainFilterListener::class;
+      $services[] = DomainProvider::class;
+    }
+    if ($withGraphicItems)
+    {
+      $services[] = GraphicItemType::class;
+    }
+
+    return $services;
+  }
+
+  /**
+   * loadExtension
+   * The services that the bundle needs from the application are added as minimal definitions.
+   *
+   * @param list<array<string, mixed>> $configs
+   * @param bool                       $withDomain
+   * @param bool                       $withGraphicItems
+   * @param bool                       $withCache
+   * @param bool                       $withAdmin
+   *
+   * @return ContainerBuilder
+   */
+  private static function loadExtension(array $configs = [], bool $withDomain = false, bool $withGraphicItems = false, bool $withCache = false, bool $withAdmin = false): ContainerBuilder
+  {
+    $container = new ContainerBuilder();
+    $bundles = [];
+    if ($withAdmin)
+    {
+      $bundles['AustralAdminBundle'] = AustralAdminBundle::class;
+    }
+    if ($withCache)
+    {
+      $bundles['AustralCacheBundle'] = AustralCacheBundle::class;
+      // Services of cache-bundle used by the cache of the content blocks
+      $container->setDefinition(RenderCache::class, new Definition(RenderCache::class)->setSynthetic(true)->setPublic(true));
+      $container->setDefinition('austral_cache.render', new Definition(TagAwareAdapter::class)->setSynthetic(true)->setPublic(true));
+    }
+    if ($withDomain)
+    {
+      $bundles['AustralDomainBundle'] = self::DOMAIN_BUNDLE;
+    }
+    if ($withGraphicItems)
+    {
+      $bundles['AustralGraphicItemsBundle'] = self::GRAPHIC_ITEMS_BUNDLE;
+    }
+    $container->setParameter('kernel.bundles', $bundles);
+    $container->setParameter('kernel.project_dir', \dirname(__DIR__, 2));
+    $container->setParameter('kernel.default_locale', 'fr');
+    $container->setParameter('kernel.debug', false);
+    $container->setParameter('kernel.secret', 'test-secret');
+    $external = self::EXTERNAL_SERVICES;
+    if ($withDomain)
+    {
+      $external[DomainsManagement::class] = DomainsManagement::class;
+    }
+    foreach ($external as $id => $class)
+    {
+      $container->setDefinition($id, new Definition($class)->setSynthetic(true)->setPublic(true));
+    }
+
+    new AustralContentBlockBundle()->build($container);
+    new AustralContentBlockExtension()->load($configs, $container);
+
+    return $container;
+  }
+
+  /**
+   * compiledContainer
+   *
+   * @param bool                        $withDomain
+   * @param bool                        $withGraphicItems
+   * @param EntityManagerInterface|null $entityManager
+   *
+   * @return ContainerBuilder
+   */
+  private function compiledContainer(bool $withDomain = false, bool $withGraphicItems = false, ?EntityManagerInterface $entityManager = null): ContainerBuilder
+  {
+    $container = self::loadExtension([], $withDomain, $withGraphicItems);
+    foreach ($container->getDefinitions() as $id => $definition)
+    {
+      if (str_starts_with($id, 'Austral\\'))
+      {
+        $definition->setPublic(true);
+      }
+    }
+    $container->compile();
+    $container->set('doctrine.orm.entity_manager', $entityManager ?? $this->createStub(EntityManagerInterface::class));
+    // Only stored by the services of the bundle: no real instance is needed
+    $container->set('twig', new Environment(new ArrayLoader()));
+    $container->set('request_stack', new RequestStack());
+    $container->set(Generator::class, new \ReflectionClass(Generator::class)->newInstanceWithoutConstructor());
+    $container->set('austral.entity.mapping', new \ReflectionClass(Mapping::class)->newInstanceWithoutConstructor());
+    if ($withDomain)
+    {
+      $container->set(DomainsManagement::class, new \ReflectionClass(DomainsManagement::class)->newInstanceWithoutConstructor());
+    }
+
+    return $container;
+  }
+}

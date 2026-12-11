@@ -1,0 +1,222 @@
+<?php
+
+/*
+ * This file is part of the Austral ContentBlock Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace Austral\ContentBlockBundle\Bridge\Admin\Form;
+
+use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorBlock;
+use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorState;
+use Austral\ContentBlockBundle\Entity\Interfaces\ComponentValueInterface;
+use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
+use Austral\ContentBlockBundle\Field\Type\GroupType;
+use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormEvent;
+use Symfony\Component\Form\FormEvents;
+use Symfony\Component\Form\FormFactoryInterface;
+use Symfony\Component\Form\FormInterface;
+use Symfony\Component\Form\FormView;
+use Symfony\Component\OptionsResolver\OptionsResolver;
+
+/**
+ * Austral ContentBlock Rows Type.
+ *
+ * The rows of a field "list" (added, removed and sorted in the editor) or "group" (one row). A row loaded is named
+ * "r<row>", a row added by the editor "n…" (prototype named by prototypeName()); the rows are numbered again in the
+ * order of their positions when the block is saved. The value of the list itself (option list_value) is the parent of
+ * the values of its rows.
+ *
+ * @author Matthieu Beurel <matthieu@austral.dev>
+ *
+ * @extends AbstractType<mixed>
+ */
+final class ContentBlockRowsType extends AbstractType
+{
+  /**
+   * Prefix of the name of a row loaded.
+   */
+  public const string ROW_PREFIX = 'r';
+
+  /**
+   * Most rows of a list without option max (the rows submitted beyond are ignored).
+   */
+  public const int MAX_ROWS = 200;
+
+  /**
+   * ContentBlockRowsType constructor
+   *
+   * @param FormFactoryInterface $formFactory
+   */
+  public function __construct(private readonly FormFactoryInterface $formFactory)
+  {
+  }
+
+  /**
+   * prototypeName
+   * The name of the prototype of a row of a field, replaced by the key of the row in the editor.
+   *
+   * @param EditorComponentTypeInterface $field
+   *
+   * @return string
+   */
+  public static function prototypeName(EditorComponentTypeInterface $field): string
+  {
+    return '__r'.preg_replace('/[^A-Za-z0-9]/', '', $field->getId()).'__';
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function buildForm(FormBuilderInterface $builder, array $options): void
+  {
+    /** @var EditorBlock $block */
+    $block = $options['block'];
+    /** @var ComponentValueInterface $listValue */
+    $listValue = $options['list_value'];
+    $rows = $block->rows($listValue);
+    if (self::isGroup($options['field']))
+    {
+      $rows = [$rows[0] ?? 0];
+    }
+    foreach ($rows as $row)
+    {
+      $builder->add(self::ROW_PREFIX.$row, ContentBlockRowType::class, self::rowOptions($options, $row));
+    }
+    $builder->addEventListener(FormEvents::PRE_SUBMIT, static fn (FormEvent $event) => self::preSubmit($event, $options));
+  }
+
+  /**
+   * preSubmit
+   * The rows removed in the browser are removed from the form (not for a group), the rows added ("n…") are created,
+   * up to the most rows of the field.
+   *
+   * @param FormEvent            $event
+   * @param array<string, mixed> $options options of the rows
+   *
+   * @return void
+   */
+  private static function preSubmit(FormEvent $event, array $options): void
+  {
+    $form = $event->getForm();
+    $data = $event->getData();
+    $data = \is_array($data) ? $data : [];
+    foreach ($form as $name => $child)
+    {
+      if (!isset($data[$name]) && !self::isGroup($options['field']))
+      {
+        $form->remove((string) $name);
+      }
+    }
+    $max = self::isGroup($options['field']) ? 1 : self::max($options['field']);
+    foreach (array_keys($data) as $name)
+    {
+      $name = (string) $name;
+      if ($form->has($name))
+      {
+        continue;
+      }
+      if (1 !== preg_match(EditorBlock::NEW_KEY_PATTERN, $name) || \count($form) >= $max)
+      {
+        unset($data[$name]);
+        continue;
+      }
+      $form->add($name, ContentBlockRowType::class, self::rowOptions($options, null));
+    }
+    $event->setData($data);
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function finishView(FormView $view, FormInterface $form, array $options): void
+  {
+    /** @var EditorComponentTypeInterface $field */
+    $field = $options['field'];
+    $view->vars['content_block_field'] = $field;
+    $view->vars['content_block_group'] = self::isGroup($field);
+    $view->vars['content_block_max'] = self::isGroup($field) ? 1 : self::max($field);
+    $view->vars['content_block_prototype_name'] = self::prototypeName($field);
+    $view->vars['content_block_prototype'] = null;
+    if (!self::isGroup($field))
+    {
+      $prototype = $this->formFactory->createNamed(self::prototypeName($field), ContentBlockRowType::class, null, self::rowOptions($options, null) + ['csrf_protection' => false]);
+      $view->vars['content_block_prototype'] = $prototype->setParent($form)->createView($view);
+    }
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function configureOptions(OptionsResolver $resolver): void
+  {
+    $resolver->setRequired(['field', 'block', 'state', 'list_value'])
+      ->setDefaults(['mapped' => false, 'label' => false, 'required' => false, 'error_bubbling' => false])
+      ->setAllowedTypes('field', EditorComponentTypeInterface::class)
+      ->setAllowedTypes('block', EditorBlock::class)
+      ->setAllowedTypes('state', EditorState::class)
+      ->setAllowedTypes('list_value', ComponentValueInterface::class);
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getBlockPrefix(): string
+  {
+    return 'austral_content_block_rows';
+  }
+
+  /**
+   * rowOptions
+   *
+   * @param array<string, mixed> $options options of the rows
+   * @param int|null             $row     null for a new row
+   *
+   * @return array<string, mixed>
+   */
+  private static function rowOptions(array $options, ?int $row): array
+  {
+    return [
+      'field' => $options['field'],
+      'block' => $options['block'],
+      'state' => $options['state'],
+      'list_value' => $options['list_value'],
+      'row' => $row,
+    ];
+  }
+
+  /**
+   * isGroup
+   *
+   * @param mixed $field
+   *
+   * @return bool
+   */
+  private static function isGroup(mixed $field): bool
+  {
+    return $field instanceof EditorComponentTypeInterface && GroupType::getName() === $field->getType();
+  }
+
+  /**
+   * max
+   * The most rows of a list: its option max, MAX_ROWS without.
+   *
+   * @param mixed $field
+   *
+   * @return int
+   */
+  private static function max(mixed $field): int
+  {
+    $max = $field instanceof EditorComponentTypeInterface ? $field->getOption('max') : null;
+
+    return \is_int($max) && $max > 0 ? min($max, self::MAX_ROWS) : self::MAX_ROWS;
+  }
+}

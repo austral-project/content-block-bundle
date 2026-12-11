@@ -14,16 +14,23 @@ declare(strict_types=1);
 namespace Austral\ContentBlockBundle\Tests;
 
 use Austral\ContentBlockBundle\AustralContentBlockBundle;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 
 /**
- * Smoke test: the bundle can be loaded. To be completed with real tests.
+ * Smoke test: the bundle can be loaded.
  */
+#[CoversClass(AustralContentBlockBundle::class)]
 final class BundleTest extends TestCase
 {
-    public function testBundleCanBeInstantiated(): void
-    {
-        self::assertInstanceOf(BundleInterface::class, new AustralContentBlockBundle());
-    }
+  /**
+   * testBundleCanBeInstantiated
+   *
+   * @return void
+   */
+  public function testBundleCanBeInstantiated(): void
+  {
+    self::assertInstanceOf(BundleInterface::class, new AustralContentBlockBundle());
+  }
 }

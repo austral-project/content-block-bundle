@@ -1,0 +1,373 @@
+{#
+ # This file is part of the Austral ContentBlock Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Form theme of the editor of the blocks of an area (ContentBlockField), added to the form themes of Twig by the bundle
+ # when admin-bundle is enabled. Server-rendered, completed by the component content-block-editor of assets/ (ES
+ # module, no inline script nor style: CSP).
+ #
+ # Structure (data-* attributes read by the component):
+ # - [data-content-block-editor]: the editor, its places (keys of the candidates allowed by place) in
+ #   data-content-block-places; [data-content-block-zone]: a place where blocks go (first level, container, slot of a
+ #   layout block: data-parent = key of the parent block, data-slot, data-parent-component = id of its EditorComponent);
+ # - [data-content-block-block]: a block, its hidden inputs (type, parent, slot, position, enabled, source), its
+ #   header (handle, summary, toolbar), its body (variants, values, zones) collapsed, its panel of settings;
+ # - [data-content-block-panel="add"]: the panel "add a container / a block" (one by editor), the candidates by category
+ #   with their picture or picto, a search;
+ # - <template data-content-block-prototype="ec:<id>">: a new block of a candidate (name __block__).
+ #
+ # Accessibility: every action is a button with a label, the toolbar is reachable with the keyboard (and always
+ # visible on a touch screen), the body of a block is a disclosure (aria-expanded / aria-controls), the panels are
+ # labelled regions closed by Escape, the changes are announced in a live region.
+ #}
+
+{%- block austral_content_block_editor_row -%}
+  {%- import _self as editor -%}
+  {%- set state = form.vars.content_block_state -%}
+  {%- set area = form.vars.content_block_area -%}
+  <{{ tag|default('div') }} class="content-block-editor-row">
+    {%- if state is null -%}
+      <twig:Austral:Text class="content-block-editor-unavailable" value="{{ ('content_block.editor.unavailable'|trans({}, 'austral'))|e }}"/>
+    {%- else -%}
+      {%- set guideline = state.guideline -%}
+      {%- set add_label = (guideline ? 'content_block.editor.add_block' : 'content_block.editor.add_container')|trans({}, 'austral') -%}
+      <div class="content-block-editor" id="{{ id }}" data-content-block-editor="{{ id }}"{% if guideline %} data-content-block-guideline=""{% endif %}
+        data-content-block-places="{{ state.placements|json_encode }}"
+        data-content-block-labels="{{ {
+          add_block: 'content_block.editor.add_block'|trans({}, 'austral'),
+          add_container: 'content_block.editor.add_container'|trans({}, 'austral'),
+          added: 'content_block.editor.announce.added'|trans({}, 'austral'),
+          moved: 'content_block.editor.announce.moved'|trans({}, 'austral'),
+          removed: 'content_block.editor.announce.removed'|trans({}, 'austral'),
+          duplicated: 'content_block.editor.announce.duplicated'|trans({}, 'austral'),
+          enabled: 'content_block.editor.announce.enabled'|trans({}, 'austral'),
+          disabled: 'content_block.editor.announce.disabled'|trans({}, 'austral'),
+          confirm_delete: 'content_block.editor.confirm_delete'|trans({}, 'austral'),
+          close: 'content_block.editor.actions.close'|trans({}, 'austral'),
+          moved_to: 'content_block.editor.announce.moved_to'|trans({}, 'austral'),
+          no_move: 'content_block.editor.announce.no_move'|trans({}, 'austral'),
+          nothing: 'content_block.editor.nothing_here'|trans({}, 'austral')
+        }|json_encode }}">
+        <div class="content-block-editor-header">
+          <twig:Austral:Title htmlTag="h3" size="sm" value="{{ ((label is not same as(false) and label is not empty ? label|trans({}, translation_domain) : 'content_block.editor.area'|trans({'%area%': area}, 'austral')))|e }}"/>
+          <span class="content-block-editor-count">{{ 'content_block.editor.count'|trans({'%count%': form.blocks|length}, 'austral') }}</span>
+        </div>
+        {%- if not form.vars.valid -%}
+          <div class="content-block-editor-errors" role="alert">{{- form_errors(form) -}}</div>
+        {%- endif -%}
+        <div class="content-block-zone content-block-zone-root" data-content-block-zone="" data-parent="" data-slot="" data-parent-component="" role="list" aria-label="{{ 'content_block.editor.root'|trans({}, 'austral') }}">
+          {%- for key in form.vars.content_block_tree['']['']|default([]) -%}
+            {{- editor.block(form.blocks[key], form.blocks, form.vars.content_block_tree, state) -}}
+          {%- endfor -%}
+        </div>
+        <div class="content-block-editor-footer">
+          <twig:Austral:Button htmlTag="button" type="button" theme="outline" size="sm" entitled="{{ add_label }}" data-content-block-add="" data-parent="" data-slot="">
+            <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
+          </twig:Austral:Button>
+        </div>
+        {{- editor.add_panel(id, state) -}}
+        {%- for key, prototype in form.vars.content_block_prototypes -%}
+          <template data-content-block-prototype="{{ key }}">{{- editor.block(prototype, {}, {}, state) -}}</template>
+        {%- endfor -%}
+        <div class="content-block-editor-live visually-hidden" aria-live="polite" data-content-block-live=""></div>
+      </div>
+      {%- do form.blocks.setRendered() -%}
+    {%- endif -%}
+  </{{ tag|default('div') }}>
+{%- endblock austral_content_block_editor_row -%}
+
+{#- The rows of a list or a group -#}
+{%- block austral_content_block_rows_row -%}
+  {%- set field = form.vars.content_block_field -%}
+  <div class="content-block-rows{{ form.vars.content_block_group ? ' is-group' }}" data-content-block-rows="{{ form.vars.content_block_prototype_name }}" data-max="{{ form.vars.content_block_max }}">
+    <twig:Austral:Title htmlTag="h4" size="xs" value="{{ (field.name)|e }}"/>
+    {{- form_errors(form) -}}
+    <ol class="content-block-rows-list" data-content-block-rows-list="">
+      {%- for row in form -%}
+        {{- form_widget(row, {group: form.vars.content_block_group}) -}}
+      {%- endfor -%}
+    </ol>
+    {%- if form.vars.content_block_prototype is not null -%}
+      <twig:Austral:Button htmlTag="button" type="button" theme="link" size="sm" entitled="{{ 'content_block.editor.add_row'|trans({}, 'austral') }}" data-content-block-row-add="">
+        <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
+      </twig:Austral:Button>
+      <template data-content-block-row-prototype="">{{- form_widget(form.vars.content_block_prototype, {group: false}) -}}</template>
+    {%- endif -%}
+  </div>
+{%- endblock austral_content_block_rows_row -%}
+
+{%- block austral_content_block_row_widget -%}
+  <li class="content-block-row" data-content-block-row="{{ form.vars.name }}">
+    {%- if not (group ?? false) -%}
+      <div class="content-block-row-toolbar" role="toolbar" aria-label="{{ 'content_block.editor.row_actions'|trans({}, 'austral') }}">
+        <button type="button" class="content-block-icon-button" data-content-block-row-move="up" aria-label="{{ 'content_block.editor.actions.move_up'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.move_up'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/arrow-up"/></button>
+        <button type="button" class="content-block-icon-button" data-content-block-row-move="down" aria-label="{{ 'content_block.editor.actions.move_down'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.move_down'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/arrow-down"/></button>
+        <button type="button" class="content-block-icon-button is-danger" data-content-block-row-delete="" aria-label="{{ 'content_block.editor.actions.delete_row'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.delete_row'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/trash"/></button>
+      </div>
+    {%- endif -%}
+    {{- form_widget(form._position) -}}
+    <div class="content-block-row-fields">
+      {%- for child in form -%}
+        {%- if child.vars.name != '_position' -%}
+          {{- form_row(child) -}}
+        {%- endif -%}
+      {%- endfor -%}
+    </div>
+  </li>
+{%- endblock austral_content_block_row_widget -%}
+
+{#- The style axes of a block, in the panel of its settings: a value of a breakpoint is shown with its box -#}
+{%- block austral_content_block_styles_widget -%}
+  <div class="content-block-styles">
+    {%- for child in form -%}
+      {{- form_row(child) -}}
+    {%- endfor -%}
+  </div>
+{%- endblock austral_content_block_styles_widget -%}
+
+{#- The style axes of an EditorComponent (form of the component) -#}
+{%- block austral_content_block_style_axes_widget -%}
+  <div class="content-block-style-axes">
+    {%- for axis in form -%}
+      <fieldset class="content-block-style-axis">
+        <legend>{{ axis.vars.label|trans({}, 'austral') }}</legend>
+        {{- form_row(axis.enabled) -}}
+        {{- form_row(axis.values) -}}
+        {{- form_row(axis.default) -}}
+      </fieldset>
+    {%- endfor -%}
+  </div>
+{%- endblock austral_content_block_style_axes_widget -%}
+
+{#- The objects of a field "objects", in the order chosen by the editor: one hidden input by object -#}
+{%- block austral_content_block_objects_widget -%}
+  {%- set labels = form.vars.content_block_labels -%}
+  <div class="content-block-objects" data-content-block-objects="" data-name="{{ full_name }}" data-max="{{ form.vars.content_block_max ?? 0 }}">
+    <ol class="content-block-objects-list" data-content-block-objects-list="" aria-label="{{ 'content_block.editor.objects.chosen'|trans({}, 'austral') }}">
+      {%- for item in value -%}
+        <li class="content-block-object" data-content-block-object="" data-value="{{ item }}">
+          <span data-content-block-object-label="">{{ labels[item] ?? item }}</span>
+          <input type="hidden" name="{{ full_name }}" value="{{ item }}">
+          {{- block('austral_content_block_object_buttons') -}}
+        </li>
+      {%- endfor -%}
+    </ol>
+    <template data-content-block-object-prototype="">
+      <li class="content-block-object" data-content-block-object="" data-value="">
+        <span data-content-block-object-label=""></span>
+        <input type="hidden" name="{{ full_name }}" value="">
+        {{- block('austral_content_block_object_buttons') -}}
+      </li>
+    </template>
+    <div class="content-block-objects-add">
+      <select data-content-block-objects-select="" aria-label="{{ 'content_block.editor.objects.choose'|trans({}, 'austral') }}" id="{{ id }}">
+        <option value="">{{ 'content_block.editor.choose'|trans({}, 'austral') }}</option>
+        {%- for group_label, choice in choices -%}
+          {%- if choice.choices is defined -%}
+            <optgroup label="{{ group_label }}">
+              {%- for option in choice.choices -%}<option value="{{ option.value }}">{{ option.label }}</option>{%- endfor -%}
+            </optgroup>
+          {%- else -%}
+            <option value="{{ choice.value }}">{{ choice.label }}</option>
+          {%- endif -%}
+        {%- endfor -%}
+      </select>
+      <button type="button" class="content-block-icon-button" data-content-block-object-add="" aria-label="{{ 'content_block.editor.objects.add'|trans({}, 'austral') }}" title="{{ 'content_block.editor.objects.add'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/plus"/></button>
+    </div>
+  </div>
+{%- endblock austral_content_block_objects_widget -%}
+
+{%- block austral_content_block_object_buttons -%}
+  <button type="button" class="content-block-icon-button" data-content-block-object-move="up" aria-label="{{ 'content_block.editor.actions.move_up'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.move_up'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/arrow-up"/></button>
+  <button type="button" class="content-block-icon-button" data-content-block-object-move="down" aria-label="{{ 'content_block.editor.actions.move_down'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.move_down'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/arrow-down"/></button>
+  <button type="button" class="content-block-icon-button is-danger" data-content-block-object-remove="" aria-label="{{ 'content_block.editor.objects.remove'|trans({}, 'austral') }}" title="{{ 'content_block.editor.objects.remove'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/trash"/></button>
+{%- endblock austral_content_block_object_buttons -%}
+
+{# ---- Macros ---- #}
+
+{#- A block, its blocks and slots (recursive). view: the form of the block; blocks: the forms of the blocks of the editor
+ # (view.parent would be its input "parent"); tree: the keys of the blocks by parent and slot ({} for a prototype);
+ # state: the EditorState. -#}
+{% macro block(view, blocks, tree, state) -%}
+  {%- import _self as editor -%}
+  {%- set block = view.vars.content_block_block -%}
+  {%- set key = view.vars.name -%}
+  {%- set candidate = state.candidate(block.candidateKey() ?? '') -%}
+  {%- set component = block.library is null ? block.editorComponent : null -%}
+  {%- set enabled = view.enabled.vars.value != '0' -%}
+  {%- set body_id = view.vars.id ~ '_body' -%}
+  {%- set settings_id = view.vars.id ~ '_settings' -%}
+  {%- set name = block.name() -%}
+  {%- set summary = editor.summary(view, component)|trim -%}
+  <div class="content-block-block{{ block.isContainer() ? ' is-container' }}{{ block.isLayout() ? ' is-layout' }}{{ block.library is not null ? ' is-library' }}{{ not enabled ? ' is-disabled' }}{{ not view.vars.valid ? ' has-error' }}"
+    role="listitem" data-content-block-block="{{ key }}" data-type="{{ block.candidateKey() }}"
+    data-component="{{ component ? component.id : '' }}" data-container-keyname="{{ block.isContainer() ? component.keyname : '' }}"
+    data-layout="{{ block.isLayout() ? '1' : '0' }}" data-name="{{ name }}">
+    {%- for input in ['type', 'parent', 'slot', 'position', 'enabled', 'source'] -%}
+      {{- form_widget(view[input]) -}}
+    {%- endfor -%}
+    <div class="content-block-block-header">
+      <button type="button" class="content-block-icon-button content-block-block-handle" draggable="true" data-content-block-handle="" aria-label="{{ 'content_block.editor.actions.drag'|trans({'%name%': name}, 'austral') }}" title="{{ 'content_block.editor.actions.drag'|trans({'%name%': name}, 'austral') }}">
+        <twig:Austral:Picto name="austral-picto/move"/>
+      </button>
+      <button type="button" class="content-block-block-toggle" aria-expanded="false" aria-controls="{{ body_id }}" data-content-block-toggle="">
+        <span class="content-block-block-picture" aria-hidden="true">
+          {%- if candidate and candidate.picture -%}
+            <img src="{{ candidate.picture }}" alt="" width="32" height="32" loading="lazy">
+          {%- elseif candidate and candidate.picto -%}
+            <twig:Austral:Picto name="{{ candidate.picto }}"/>
+          {%- else -%}
+            <twig:Austral:Picto name="{{ block.isContainer() ? 'austral-picto/layout' : (block.library is not null ? 'austral-picto/copy' : 'austral-picto/content-left') }}"/>
+          {%- endif -%}
+        </span>
+        <span class="content-block-block-name">{{ name }}</span>
+        {%- if summary -%}<span class="content-block-block-summary">{{ summary }}</span>{%- endif -%}
+        <span class="content-block-block-status" data-content-block-status="" {{ enabled ? 'hidden' }}>{{ 'content_block.editor.disabled'|trans({}, 'austral') }}</span>
+      </button>
+      <div class="content-block-block-toolbar" role="toolbar" aria-label="{{ 'content_block.editor.block_actions'|trans({'%name%': name}, 'austral') }}">
+        <button type="button" class="content-block-icon-button" data-content-block-move="up" aria-label="{{ 'content_block.editor.actions.move_up'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.move_up'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/arrow-up"/></button>
+        <button type="button" class="content-block-icon-button" data-content-block-move="down" aria-label="{{ 'content_block.editor.actions.move_down'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.move_down'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/arrow-down"/></button>
+        <button type="button" class="content-block-icon-button" data-content-block-duplicate="" aria-label="{{ 'content_block.editor.actions.duplicate'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.duplicate'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/copy"/></button>
+        <button type="button" class="content-block-icon-button" data-content-block-enable="" aria-pressed="{{ enabled ? 'true' : 'false' }}" aria-label="{{ 'content_block.editor.actions.enabled'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.enabled'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/power"/></button>
+        <button type="button" class="content-block-icon-button" data-content-block-settings-open="" aria-expanded="false" aria-controls="{{ settings_id }}" aria-label="{{ 'content_block.editor.actions.settings'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.settings'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/cog"/></button>
+        {%- if not block.isNew() and block.component.id is defined -%}
+          {%- set preview_url = austral_content_block_preview_url(block.component.id) -%}
+          {%- if preview_url -%}
+            <button type="button" class="content-block-icon-button" data-content-block-preview="{{ preview_url }}" aria-label="{{ 'content_block.editor.actions.preview'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.preview'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/eye"/></button>
+          {%- endif -%}
+        {%- endif -%}
+        <button type="button" class="content-block-icon-button is-danger" data-content-block-delete="" aria-label="{{ 'content_block.editor.actions.delete'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.delete'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/trash"/></button>
+      </div>
+    </div>
+    <div class="content-block-block-body" id="{{ body_id }}" hidden>
+      {%- if not view.vars.valid -%}
+        <div class="content-block-block-errors" role="alert">{{- form_errors(view) -}}</div>
+      {%- endif -%}
+      {%- if view.variant is defined -%}
+        <div class="content-block-variants" role="radiogroup" aria-label="{{ 'content_block.editor.variant'|trans({}, 'austral') }}" data-content-block-variants="">
+          {%- for choice in view.variant -%}
+            <label class="content-block-variant">{{- form_widget(choice) -}}<span>{{ choice.vars.label }}</span></label>
+          {%- endfor -%}
+        </div>
+        {%- do view.variant.setRendered() -%}
+      {%- endif -%}
+      {%- if component -%}
+        <div class="content-block-values">
+          {%- for field in component.rootFields -%}
+            {%- set variants = field.variants|join(' ') -%}
+            {%- if field.type == 'separate' -%}
+              <div class="content-block-separate" data-content-block-variants="{{ variants }}"><twig:Austral:Title htmlTag="h4" size="xs" value="{{ (field.name)|e }}"/></div>
+            {%- elseif view.values[field.id] is defined -%}
+              <div class="content-block-value" data-content-block-variants="{{ variants }}" data-field-type="{{ field.type }}">
+                {%- if view.values[field.id].vars.content_block_field is defined -%}
+                  {{- form_row(view.values[field.id]) -}}
+                {%- else -%}
+                  {{- form_errors(view.values[field.id]) -}}
+                  {{- form_widget(view.values[field.id]) -}}
+                {%- endif -%}
+              </div>
+            {%- endif -%}
+          {%- endfor -%}
+        </div>
+      {%- elseif block.library is not null -%}
+        <twig:Austral:Text class="content-block-library-help" value="{{ ('content_block.editor.library_help'|trans({'%name%': name}, 'austral'))|e }}"/>
+      {%- endif -%}
+      {%- do view.values.setRendered() -%}
+      {%- if block.isLayout() -%}
+        <div class="content-block-slots">
+          {%- for slot, definition in component.slots -%}
+            <section class="content-block-slot" aria-label="{{ definition.label ?? slot }}">
+              <twig:Austral:Title htmlTag="h4" size="xs" value="{{ (definition.label ?? slot)|e }}"/>
+              <div class="content-block-zone" data-content-block-zone="" data-parent="{{ key }}" data-slot="{{ slot }}" data-parent-component="{{ component.id }}" role="list" aria-label="{{ definition.label ?? slot }}">
+                {%- for child in tree[key][slot]|default([]) -%}
+                  {{- editor.block(blocks[child], blocks, tree, state) -}}
+                {%- endfor -%}
+              </div>
+              <twig:Austral:Button htmlTag="button" type="button" theme="link" size="sm" entitled="{{ 'content_block.editor.add_block'|trans({}, 'austral') }}" data-content-block-add="" data-parent="{{ key }}" data-slot="{{ slot }}">
+                <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
+              </twig:Austral:Button>
+            </section>
+          {%- endfor -%}
+        </div>
+      {%- elseif block.isContainer() -%}
+        <div class="content-block-zone" data-content-block-zone="" data-parent="{{ key }}" data-slot="" data-parent-component="{{ component.id }}" role="list" aria-label="{{ 'content_block.editor.blocks_of'|trans({'%name%': name}, 'austral') }}">
+          {%- for child in tree[key]['']|default([]) -%}
+            {{- editor.block(blocks[child], blocks, tree, state) -}}
+          {%- endfor -%}
+        </div>
+        <twig:Austral:Button htmlTag="button" type="button" theme="link" size="sm" entitled="{{ 'content_block.editor.add_block'|trans({}, 'austral') }}" data-content-block-add="" data-parent="{{ key }}" data-slot="">
+          <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
+        </twig:Austral:Button>
+      {%- endif -%}
+    </div>
+    <section class="content-block-settings" id="{{ settings_id }}" hidden data-content-block-settings="" aria-labelledby="{{ settings_id }}_title">
+      <div class="content-block-panel-header">
+        <twig:Austral:Title htmlTag="h3" size="sm" id="{{ settings_id }}_title" value="{{ ('content_block.editor.settings_of'|trans({'%name%': name}, 'austral'))|e }}"/>
+        <button type="button" class="content-block-icon-button" data-content-block-panel-close="" aria-label="{{ 'content_block.editor.actions.close'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.close'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/cross"/></button>
+      </div>
+      {%- if view.styles is defined -%}
+        {{- form_widget(view.styles) -}}
+      {%- endif -%}
+      {{- form_row(view.anchor) -}}
+      {{- form_row(view.cssClass) -}}
+    </section>
+  </div>
+{%- endmacro %}
+
+{#- The summary of a block: the first text of its values -#}
+{% macro summary(view, component) -%}
+  {%- set found = false -%}
+  {%- if component and view.values is defined -%}
+    {%- for field in component.rootFields|filter(field => field.type in ['title', 'text', 'textarea', 'wysiwyg']) -%}
+      {%- if not found and view.values[field.id] is defined and view.values[field.id].vars.data.content is defined and view.values[field.id].vars.data.content -%}
+        {%- set found = true -%}
+        {{- view.values[field.id].vars.data.content|striptags|slice(0, 80) -}}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endif -%}
+{%- endmacro %}
+
+{#- The panel "add a container / a block" of an editor: the candidates by category; the component shows only those
+ # allowed at the place chosen (data-content-block-places). -#}
+{% macro add_panel(id, state) -%}
+  {%- set panel_id = id ~ '_add' -%}
+  {%- set categories = {} -%}
+  {%- for key, candidate in state.candidates -%}
+    {%- set categories = categories|merge({(candidate.category): (categories[candidate.category] ?? [])|merge([candidate])}) -%}
+  {%- endfor -%}
+  <section class="content-block-panel content-block-panel-add" id="{{ panel_id }}" hidden data-content-block-panel="add" aria-labelledby="{{ panel_id }}_title">
+    <div class="content-block-panel-header">
+      <twig:Austral:Title htmlTag="h3" size="sm" id="{{ panel_id }}_title" value="{{ ('content_block.editor.add_block'|trans({}, 'austral'))|e }}" data-content-block-panel-title=""/>
+      <button type="button" class="content-block-icon-button" data-content-block-panel-close="" aria-label="{{ 'content_block.editor.actions.close'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.close'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/cross"/></button>
+    </div>
+    <label class="content-block-panel-search">
+      <span class="visually-hidden">{{ 'content_block.editor.search'|trans({}, 'austral') }}</span>
+      <input type="search" data-content-block-search="" placeholder="{{ 'content_block.editor.search'|trans({}, 'austral') }}" autocomplete="off">
+    </label>
+    {%- for category, candidates in categories -%}
+      <div class="content-block-candidates-group" data-content-block-category="{{ category }}">
+        <twig:Austral:Title htmlTag="h4" size="xs" value="{{ (category == 'library' ? 'content_block.editor.libraries'|trans({}, 'austral') : category)|e }}"/>
+        <ul class="content-block-candidates">
+          {%- for candidate in candidates -%}
+            <li data-content-block-candidate="{{ candidate.key }}" data-search="{{ (candidate.name ~ ' ' ~ category)|lower }}">
+              <button type="button" class="content-block-candidate" draggable="true" data-content-block-candidate-add="{{ candidate.key }}">
+                <span class="content-block-candidate-picture" aria-hidden="true">
+                  {%- if candidate.picture -%}
+                    <img src="{{ candidate.picture }}" alt="" width="64" height="64" loading="lazy">
+                  {%- elseif candidate.picto -%}
+                    <twig:Austral:Picto name="{{ candidate.picto }}"/>
+                  {%- else -%}
+                    <twig:Austral:Picto name="{{ candidate.isContainer() ? 'austral-picto/layout' : (candidate.library is defined and candidate.library ? 'austral-picto/copy' : 'austral-picto/content-left') }}"/>
+                  {%- endif -%}
+                </span>
+                <span class="content-block-candidate-name">{{ candidate.name }}</span>
+              </button>
+            </li>
+          {%- endfor -%}
+        </ul>
+      </div>
+    {%- endfor -%}
+    <p class="content-block-panel-empty" data-content-block-panel-empty="" hidden>{{ 'content_block.editor.nothing_here'|trans({}, 'austral') }}</p>
+  </section>
+{%- endmacro %}

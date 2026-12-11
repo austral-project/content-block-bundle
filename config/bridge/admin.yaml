@@ -1,0 +1,249 @@
+# Services of the bridge with admin-bundle (the administration of the content blocks), loaded only when
+# AustralAdminBundle is enabled (AustralContentBlockExtension); its modules are in src/Bridge/Admin/austral_admin.yaml.
+services:
+
+  ##### Entity managers of the modules (fetched by their name by the admin: public)
+  austral.entity_manager.content_block.editor_component:
+    class:  Austral\EntityBundle\EntityManager\EntityManager
+    public: true
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.content_block.editor_component.class%'
+  austral.entity_manager.content_block.library:
+    class:  Austral\EntityBundle\EntityManager\EntityManager
+    public: true
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.content_block.library.class%'
+  austral.entity_manager.content_block.navigation:
+    class:  Austral\EntityBundle\EntityManager\EntityManager
+    public: true
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.content_block.navigation.class%'
+  austral.entity_manager.content_block.guideline:
+    class:  Austral\EntityBundle\EntityManager\EntityManager
+    public: true
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.content_block.guideline.class%'
+
+  ##### Admin classes of the modules
+  Austral\ContentBlockBundle\Bridge\Admin\Admin\EditorComponentAdmin:
+    arguments:
+      $entityManager:        '@doctrine.orm.entity_manager'
+      $fieldTypes:           '@Austral\ContentBlockBundle\Field\FieldTypeRegistry'
+      $dataProviders:        '@Austral\ContentBlockBundle\DataProvider\DataProviderRegistry'
+      $usageFinder:          '@Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder'
+      $styleAxesType:        '@Austral\ContentBlockBundle\Bridge\Admin\Form\StyleAxesType'
+      $targetChoices:        '@Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices'
+      $modules:              '@Austral\AdminBundle\Module\ModuleRegistry'
+      $moduleAccess:         '@Austral\AdminBundle\Security\ModuleAccess'
+      $urls:                 '@Austral\AdminBundle\Routing\AdminUrlGenerator'
+      $channels:             '%austral_content_block.channels%'
+      $cacheEnabled:         '%austral_content_block.cache.enabled%'
+    tags:
+      - { name: austral.admin }
+
+  Austral\ContentBlockBundle\Bridge\Admin\Admin\LibraryAdmin:
+    arguments:
+      $authorizationChecker: '@security.authorization_checker'
+      $usageFinder:          '@Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder'
+    tags:
+      - { name: austral.admin }
+
+  Austral\ContentBlockBundle\Bridge\Admin\Admin\NavigationAdmin:
+    arguments:
+      $authorizationChecker: '@security.authorization_checker'
+    tags:
+      - { name: austral.admin }
+
+  Austral\ContentBlockBundle\Bridge\Admin\Admin\GuidelineAdmin:
+    arguments:
+      $entityManager: '@doctrine.orm.entity_manager'
+    tags:
+      - { name: austral.admin }
+
+  # Button "clear the cache of the blocks" (POST + CSRF); the cache exists only with cache-bundle
+  Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockCacheAdmin:
+    arguments:
+      $csrf:    '@Austral\AdminBundle\Security\CsrfGuard'
+      $modules: '@Austral\AdminBundle\Module\ModuleRegistry'
+      $urls:    '@Austral\AdminBundle\Routing\AdminUrlGenerator'
+      $cache:   '@?austral.content_block.cache'
+    tags:
+      - { name: austral.admin }
+
+  # Preview of a block of the editor (sandboxed frame, never cached)
+  Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockPreviewAdmin:
+    arguments:
+      $entityManager:   '@doctrine.orm.entity_manager'
+      $componentLoader: '@Austral\ContentBlockBundle\Loader\ComponentLoader'
+      $renderer:        '@Austral\ContentBlockBundle\Render\ContentBlockRenderer'
+      $contextFactory:  '@Austral\ContentBlockBundle\Render\RenderContextFactory'
+      $linkResolver:    '@Austral\ContentBlockBundle\Link\LinkPlaceholderResolver'
+      $modules:         '@Austral\AdminBundle\Module\ModuleRegistry'
+      $moduleAccess:    '@Austral\AdminBundle\Security\ModuleAccess'
+      $twig:            '@twig'
+    tags:
+      - { name: austral.admin }
+
+  ##### Editor of the blocks of an area (field ContentBlockField of the forms of the owners)
+  # Blocks and values (two queries), candidates (one query each, for the request), places of the candidates
+  Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorStateFactory:
+    arguments:
+      $entityManager:  '@doctrine.orm.entity_manager'
+      $placementRules: '@Austral\ContentBlockBundle\Placement\PlacementRules'
+      $styleAxes:      '%austral_content_block.style_axes%'
+      $breakpoints:    '%austral_content_block.breakpoints%'
+      $fileGenerator:  '@?austral.entity_file.link.generator'
+      $logger:         '@?logger'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorValidator:
+    arguments:
+      $placementRules: '@Austral\ContentBlockBundle\Placement\PlacementRules'
+      $valueForms:     '@Austral\ContentBlockBundle\Bridge\Admin\Form\ValueFormFactory'
+      $translator:     '@translator'
+
+  Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorSaver:
+    arguments:
+      $entityManager:  '@doctrine.orm.entity_manager'
+      $videoUrlParser: '@Austral\ContentBlockBundle\Video\VideoUrlParser'
+      $oEmbedResolver: '@Austral\ContentBlockBundle\Video\OEmbedResolver'
+      $mapping:        '@austral.entity.mapping'
+      $fileUploader:   '@austral.entity_file.uploader'
+      $logger:         '@?logger'
+
+  # The editors of the form are saved with their owner, before its flush
+  Austral\ContentBlockBundle\Bridge\Admin\Listener\EditorSaveListener:
+    arguments:
+      $saver: '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorSaver'
+    tags:
+      - { name: kernel.event_listener, event: 'austral.admin.form.save_before', method: saveBefore }
+
+  # A component or a library still used is not deleted: a message instead of an error page
+  Austral\ContentBlockBundle\Bridge\Admin\Listener\InUseExceptionListener:
+    arguments:
+      $modules:    '@Austral\AdminBundle\Module\ModuleRegistry'
+      $urls:       '@Austral\AdminBundle\Routing\AdminUrlGenerator'
+      $translator: '@translator'
+    tags:
+      - { name: kernel.event_listener, event: kernel.exception, method: onException }
+
+  Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder:
+    arguments:
+      $entityManager: '@doctrine.orm.entity_manager'
+      $modules:       '@Austral\AdminBundle\Module\ModuleRegistry'
+      $moduleAccess:  '@Austral\AdminBundle\Security\ModuleAccess'
+      $urls:          '@Austral\AdminBundle\Routing\AdminUrlGenerator'
+      $logger:        '@?logger'
+
+  ##### Form types of the editor
+  Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockEditorType:
+    arguments:
+      $stateFactory: '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorStateFactory'
+      $validator:    '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorValidator'
+      $formFactory:  '@form.factory'
+    tags: [ form.type ]
+
+  Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockBlockType:
+    arguments:
+      $valueForms: '@Austral\ContentBlockBundle\Bridge\Admin\Form\ValueFormFactory'
+    tags: [ form.type ]
+
+  Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockRowsType:
+    arguments:
+      $formFactory: '@form.factory'
+    tags: [ form.type ]
+
+  Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockRowType:
+    arguments:
+      $valueForms: '@Austral\ContentBlockBundle\Bridge\Admin\Form\ValueFormFactory'
+    tags: [ form.type ]
+
+  Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockStylesType:
+    arguments:
+      $translator: '@translator'
+    tags: [ form.type ]
+
+  Austral\ContentBlockBundle\Bridge\Admin\Form\StyleAxesType:
+    arguments:
+      $styleAxes:  '%austral_content_block.style_axes%'
+      $translator: '@translator'
+    tags: [ form.type ]
+
+  Austral\ContentBlockBundle\Bridge\Admin\Form\ValueFormFactory:
+    arguments:
+      $mapperFactory: '@Austral\FormBundle\Mapper\FormMapperFactory'
+      $fieldTypes:    '@Austral\ContentBlockBundle\Field\FieldTypeRegistry'
+      $builders:      '@Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormBuilderRegistry'
+      $translator:    '@translator'
+      $logger:        '@?logger'
+
+  ##### Admin forms of the field types: the builders of the application (autoconfigured, priority 0) come before the
+  ##### ones of the bundle (priority -100); a type without builder is a text (DefaultFieldFormBuilder)
+  Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormBuilderRegistry:
+    arguments:
+      $builders: !tagged_iterator austral_content_block.field_form_builder
+      $default:  '@Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\DefaultFieldFormBuilder'
+
+  Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\DefaultFieldFormBuilder: ~
+
+  Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\TextFieldFormBuilder:
+    tags:
+      - { name: austral_content_block.field_form_builder, priority: -100 }
+  Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\TextareaFieldFormBuilder:
+    arguments:
+      $targetChoices: '@Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices'
+    tags:
+      - { name: austral_content_block.field_form_builder, priority: -100 }
+  Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\DateFieldFormBuilder:
+    tags:
+      - { name: austral_content_block.field_form_builder, priority: -100 }
+  Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\ChoiceFieldFormBuilder:
+    tags:
+      - { name: austral_content_block.field_form_builder, priority: -100 }
+  Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\MediaFieldFormBuilder:
+    tags:
+      - { name: austral_content_block.field_form_builder, priority: -100 }
+  Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\ObjectFieldFormBuilder:
+    arguments:
+      $targetChoices: '@Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices'
+    tags:
+      - { name: austral_content_block.field_form_builder, priority: -100 }
+  Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\LinkFieldFormBuilder:
+    arguments:
+      $targetChoices: '@Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices'
+    tags:
+      - { name: austral_content_block.field_form_builder, priority: -100 }
+  Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\AddressFieldFormBuilder:
+    tags:
+      - { name: austral_content_block.field_form_builder, priority: -100 }
+
+  # Entities of the pickers (objects, internal links): one query by class of target for the request
+  Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices:
+    arguments:
+      $targets:       '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+      $entityManager: '@doctrine.orm.entity_manager'
+      $translator:    '@translator'
+      $logger:        '@?logger'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  ##### Twig: URL of the preview of a block in the editor
+  Austral\ContentBlockBundle\Bridge\Admin\Twig\ContentBlockAdminExtension:
+    arguments:
+      $modules:      '@Austral\AdminBundle\Module\ModuleRegistry'
+      $moduleAccess: '@Austral\AdminBundle\Security\ModuleAccess'
+      $urls:         '@Austral\AdminBundle\Routing\AdminUrlGenerator'
+    tags: [ twig.extension ]
+
+  # Objects of a field "objects", in the order chosen by the editor
+  Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockObjectsType:
+    tags: [ form.type ]

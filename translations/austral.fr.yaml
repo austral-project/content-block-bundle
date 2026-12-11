@@ -1,0 +1,406 @@
+# Traductions de content-block-bundle (domaine austral).
+content_block:
+  default_container:
+    name:                                       Conteneur par défaut
+  channels:
+    web:                                        Site
+  breakpoints:
+    base:                                       Toutes les largeurs
+    lg:                                         Desktop
+  style_axes:
+    theme:
+      label:                                    Thème
+    option:
+      label:                                    Option
+    layout:
+      label:                                    Mise en page
+    appearance:
+      label:                                    Apparence
+      values:
+        solid:                                  Plein
+        outline:                                Contour
+        link:                                   Lien
+    color:
+      label:                                    Couleur
+      values:
+        primary:                                Primaire
+        secondary:                              Secondaire
+        tertiary:                               Tertiaire
+    size:
+      label:                                    Taille
+      values:
+        xs:                                     Très petite
+        sm:                                     Petite
+        md:                                     Moyenne
+        lg:                                     Grande
+        xl:                                     Très grande
+    align:
+      label:                                    Alignement
+      values:
+        left:                                   Gauche
+        center:                                 Centre
+        right:                                  Droite
+    spacing:
+      label:                                    Espacement
+      values:
+        none:                                   Aucun
+        xs:                                     Très petit
+        sm:                                     Petit
+        md:                                     Moyen
+        lg:                                     Grand
+        xl:                                     Très grand
+    width:
+      label:                                    Largeur
+      values:
+        content:                                Contenu
+        full-content:                           Contenu large
+        full-screen:                            Plein écran
+    background:
+      label:                                    Fond
+      values:
+        transparent:                            Transparent
+        color:                                  Couleur
+        image:                                  Image
+    ratio:
+      label:                                    Proportions
+      values:
+        square:                                 Carré
+        landscape:                              Paysage
+        widescreen:                             Panoramique
+        portrait:                               Portrait
+        story:                                  Story
+    fit:
+      label:                                    Cadrage
+      values:
+        cover:                                  Remplir
+        contain:                                Contenir
+    orientation:
+      label:                                    Orientation
+      values:
+        horizontal:                             Horizontale
+        vertical:                               Verticale
+    visibility:
+      label:                                    Visibilité
+      values:
+        visible:                                Visible
+        hidden:                                 Masqué
+  field_types:
+    title:                                      Titre
+    text:                                       Texte
+    textarea:                                   Texte sur plusieurs lignes
+    wysiwyg:                                    Texte enrichi
+    email:                                      Adresse email
+    phone:                                      Numéro de téléphone
+    url:                                        URL
+    number:                                     Nombre
+    date:                                       Date
+    time:                                       Heure
+    datetime:                                   Date et heure
+    period:                                     Période
+    color:                                      Couleur
+    choice:                                     Choix
+    switch:                                     Oui / non
+    image:                                      Image
+    file:                                       Fichier
+    video:                                      Vidéo
+    embed:                                      Page intégrée
+    graphicItem:                                Picto
+    object:                                     Objet
+    objects:                                    Objets
+    button:                                     Lien / bouton
+    address:                                    Adresse
+    list:                                       Liste
+    group:                                      Groupe
+    separate:                                   Séparation
+  field_errors:
+    video:                                      'L''URL « %url% » n''est pas une vidéo YouTube ou Vimeo, ni un flux HLS ou un fichier vidéo du site ou en https sur un hôte autorisé.'
+    embed:                                      'Cette URL ne peut pas être intégrée : une URL http(s) sur l''un de ces hôtes est attendue : %hosts%.'
+    coordinate:                                 'La %name% de l''adresse n''est pas valide.'
+    period:                                     'La fin de la période est avant son début.'
+  placement:
+    disabled:                                   'Ce composant est désactivé.'
+    channel:                                    'Ce composant n''a pas de template pour le canal de ce contenu.'
+    container_required:                         'Le premier niveau d''une zone est un conteneur.'
+    container_not_allowed:                      'Un conteneur se place uniquement au premier niveau d''une zone.'
+    parent:                                     'Un bloc se place dans un conteneur ou dans un emplacement d''un bloc de mise en page.'
+    slot:                                       'Cet emplacement n''existe pas dans le bloc de mise en page.'
+    not_accepted:                               'Cet endroit n''accepte pas ce bloc.'
+    layout:                                     'Cet endroit n''accepte pas les blocs de mise en page.'
+    max_depth:                                  'Trop de blocs de mise en page imbriqués.'
+    restriction:                                'Les restrictions de ce bloc ne l''autorisent pas ici.'
+    library_not_in_content:                     'Cette bibliothèque est réservée au gabarit.'
+    loop:                                       'Une bibliothèque ne peut pas être placée dans elle-même.'
+  errors:
+    editor_component_in_use:                    'Le composant « %name% » ne peut pas être supprimé : il est utilisé par %count% bloc(s).'
+    library_in_use:                             'La bibliothèque « %name% » ne peut pas être supprimée : elle est placée dans %count% bloc(s).'
+  editor:
+    fieldset:                                   Contenu
+    area:                                       'Blocs de la zone « %area% »'
+    root:                                       Conteneurs de la zone
+    count:                                      '{0} Aucun bloc|{1} 1 bloc|]1,Inf[ %count% blocs'
+    unavailable:                                'Les blocs se modifient une fois le contenu enregistré dans cette langue.'
+    add_container:                              Ajouter un conteneur
+    add_block:                                  Ajouter un bloc
+    add_row:                                    Ajouter une ligne
+    search:                                     Rechercher un composant
+    libraries:                                  Bibliothèques
+    nothing_here:                               'Rien ne peut être ajouté ici.'
+    choose:                                     Choisir…
+    variant:                                    Variante
+    anchor:                                     Ancre (id)
+    css_class:                                  Classe CSS
+    disabled:                                   Désactivé
+    settings_of:                                'Paramètres : %name%'
+    block_actions:                              'Actions du bloc %name%'
+    row_actions:                                Actions de la ligne
+    blocks_of:                                  'Blocs de %name%'
+    library_help:                               'La bibliothèque « %name% » se modifie dans son propre module.'
+    preview_empty:                              "Ce bloc n'a rien à afficher sur ce canal."
+    confirm_delete:                             "Supprimer le bloc « %name% » et les blocs qu'il contient ? Il est supprimé à l'enregistrement de la page."
+    actions:
+      drag:                                     'Déplacer le bloc %name% (glisser-déposer)'
+      move_up:                                  Monter
+      move_down:                                Descendre
+      duplicate:                                Dupliquer
+      enabled:                                  Activé
+      settings:                                 Paramètres
+      preview:                                  Aperçu
+      delete:                                   Supprimer
+      delete_row:                               Supprimer la ligne
+      close:                                    Fermer
+    announce:
+      added:                                    '%name% ajouté.'
+      moved:                                    '%name% déplacé.'
+      removed:                                  '%name% supprimé.'
+      duplicated:                               '%name% dupliqué.'
+      enabled:                                  '%name% activé.'
+      disabled:                                 '%name% désactivé.'
+      moved_to:                                 '%name% déplacé dans : %place%.'
+      no_move:                                  "Aucune autre place n'accepte ce bloc."
+    styles:
+      none:                                     Par défaut
+      different:                                'Différent sur %breakpoint%'
+    helpers:
+      anchor:                                   'Lettres, chiffres, « _ », « : », « . », « - » ; commence par une lettre (utilisée dans un lien « #ancre »).'
+      css_class:                                'Classes séparées par des espaces : lettres, chiffres, « _ », « - ».'
+      video:                                    "URL d'une vidéo YouTube ou Vimeo, d'un flux HLS ou d'un fichier vidéo."
+      embed:                                    "URL d'une page intégrable (hôtes autorisés uniquement, pas de code HTML)."
+      objects_max:                              "Seuls les premiers objets, jusqu'au maximum du champ, sont gardés."
+    fields:
+      title_tag:                                Balise du titre
+      period_start:                             Début
+      period_end:                               Fin
+      link_type:                                Lien
+      link_internal:                            Page ou contenu
+      link_url:                                 URL
+      link_file:                                Fichier
+      link_phone:                               Numéro de téléphone
+      link_email:                               Adresse email
+      link_anchor:                              Ancre
+      link_title:                               Titre du lien
+      link_blank:                               Ouvrir dans une nouvelle fenêtre
+      link_picto:                               Picto
+      address_street:                           Rue
+      address_complement:                       Complément
+      address_postcode:                         Code postal
+      address_city:                             Ville
+      address_country:                          Pays
+      address_latitude:                         Latitude
+      address_longitude:                        Longitude
+    link_types:
+      none:                                     Pas de lien
+      internal:                                 Lien interne
+      external:                                 Lien externe
+      file:                                     Fichier
+      phone:                                    Téléphone
+      email:                                    Email
+    objects:
+      chosen:                                   Objets choisis, dans leur ordre
+      choose:                                   Objet à ajouter
+      add:                                      Ajouter l'objet
+      remove:                                   Retirer l'objet
+    internal_links:
+      label:                                    Lien interne
+      copy:                                     Copier le lien
+      help:                                     "Copiez le lien, puis collez-le comme URL d'un lien du texte."
+    errors:
+      invalid:                                  'Certains blocs ne peuvent pas être enregistrés : voir les blocs en rouge.'
+      placement:                                '« %name% » ne peut pas être placé ici : %reason%'
+      anchor:                                   "L'ancre n'est pas valide : lettres, chiffres, « _ », « : », « . », « - », commençant par une lettre."
+      css_class:                                "La classe CSS n'est pas valide : lettres, chiffres, « _ », « - » et espaces."
+      required:                                 'Le champ « %name% » est obligatoire.'
+  editor_component:
+    field_values:                               '{1} Ce champ a 1 valeur : elle est supprimée avec le champ.|]1,Inf[ Ce champ a %count% valeurs : elles sont supprimées avec le champ.'
+    kinds:
+      container:                                Conteneur
+      layout:                                   Bloc de mise en page
+      block:                                    Bloc
+    fieldsets:
+      templates:                                Templates
+      dynamic:                                  Bloc dynamique
+      variants:                                 Variantes
+      styles:                                   Axes de style
+      placement:                                Ce qui peut aller où
+      fields:                                   Champs
+      used_by:                                  Utilisé par
+    fields:
+      kind:                                     Type
+      used_by:                                  Blocs
+      is_container:                             Conteneur
+      is_guideline_view:                        Affiché dans la guideline
+      render_cache:                             Mettre le rendu en cache
+      data_provider:                            Fournisseur de données
+      no_data_provider:                         Aucun fournisseur de données
+      label:                                    Libellé
+      default_variant:                          Variante par défaut
+      slots:                                    Emplacements (bloc de mise en page)
+      accepts_categories:                       Catégories acceptées
+      accepts_components:                       Composants acceptés
+      accepts_layout:                           Accepte les blocs de mise en page
+      accepts_libraries:                        Accepte les bibliothèques
+      restrictions:                             Restrictions
+      condition:                                Condition
+      restriction_owner:                        Objet porteur (classe)
+      restriction_owner_id:                     Objet porteur (id)
+      restriction_area:                         Zone
+      restriction_container:                    Conteneur
+      type:                                     Type
+      is_required:                              Obligatoire
+      field_variants:                           Variantes qui affichent le champ
+      children:                                 Champs de la liste / du groupe
+    options:
+      tags:                                     Balises du titre
+      choices:                                  Choix
+      multiple:                                 Plusieurs choix
+      expanded:                                 Boutons au lieu d'une liste
+      min:                                      Minimum
+      max:                                      Maximum
+      step:                                     Pas
+      ratio:                                    Proportions
+      palette:                                  Palette
+      entity_class:                             Objets de
+      all_targets:                              Toutes les cibles
+    restrictions:
+      include:                                  Seulement là
+      exclude:                                  Jamais là
+    styles:
+      enabled:                                  Utilisé par ce composant
+      values:                                   Valeurs autorisées
+      default:                                  Valeur par défaut
+      no_default:                               Pas de valeur par défaut
+    actions:
+      add_variant:                              Ajouter une variante
+      add_slot:                                 Ajouter un emplacement
+      add_restriction:                          Ajouter une restriction
+      add_field:                                Ajouter un champ
+    helpers:
+      is_container:                             "Un conteneur se place au premier niveau d'une zone ; les blocs vont dans les conteneurs."
+      render_cache: "Le HTML du bloc est gardé en cache (quand le cache des blocs est activé). Seulement pour un template qui ne dépend que des valeurs du bloc : pas de requête, pas de page courante, pas d'utilisateur, pas de formulaire ; jamais pour un bloc avec un fournisseur de données ou un champ dynamique."
+      keyname:                                  'Lettres, chiffres, « _ », « - ». Utilisé par les templates et les restrictions.'
+      category:                                 'Regroupe les composants dans le panneau « Ajouter un bloc ».'
+      graphic_item:                             "Clé d'un picto (« bibliothèque/nom »), affiché quand le composant n'a pas d'image."
+      data_provider:                            "Service qui fournit les données d'un bloc dynamique à chaque rendu ; les champs du composant sont ses paramètres."
+      template:                                 'Chemin du template Twig : « @Namespace/… » tel quel, sinon relatif au dossier des templates des blocs. Vide : non disponible sur ce canal.'
+      template_json:                            'Disponible sur ce canal (format json : pas de template).'
+      variants:                                 'Versions du bloc qui affichent plus ou moins de champs (ex. simple, avancé) ; une est la valeur par défaut.'
+      styles:                                   'Choisissez les axes utilisés par le composant, leurs valeurs et une valeur par défaut.'
+      slots:                                    "Un bloc de mise en page déclare des emplacements où l'on dépose d'autres blocs (ex. gauche, droite)."
+      accepts:                                  "Ce qu'un conteneur accepte (vide : tous les blocs)."
+      restrictions:                             'Où le bloc peut aller : classe de l''objet porteur (nom court ou « all »), id (« all »), zone et conteneur (« all »).'
+      restriction_owner:                        "Nom court de la classe de l'objet porteur (Page, Service…) ou « all »."
+      field_keyname:                            'Lettres, chiffres, « _ », « - » : le nom de la valeur dans les templates.'
+      field_variants:                           'Clés des variantes séparées par des virgules ; vide : toujours affiché.'
+      tags:                                     'Balises autorisées séparées par des virgules (h2, h3, p…), la première par défaut.'
+      choices:                                  'Un choix par ligne : « valeur: Libellé ».'
+      ratio:                                    "Nom d'une proportion du design system (square, widescreen…)."
+      palette:                                  'Noms des couleurs du design system séparés par des virgules ; vide : toutes les couleurs.'
+    errors:
+      keyname:                                  'La clé ne contient que des lettres, chiffres, « _ » et « - ».'
+      template:                                 "Le template est le chemin d'un fichier Twig (« .twig »), sans « .. »."
+      variant_keyname:                          "La clé d'une variante ne contient que des minuscules, chiffres, « _ » et « - »."
+      slot_keyname:                             "La clé d'un emplacement ne contient que des minuscules, chiffres, « _ » et « - »."
+      field_keyname:                            "La clé « %keyname% » d'un champ ne contient que des lettres, chiffres, « _ » et « - »."
+      field_keyname_unique:                     'Deux champs du même niveau ont la clé « %keyname% ».'
+  library:
+    fields:
+      accessible_in_content:                    Accessible dans le contenu
+      template_path:                            Template
+    helpers:
+      accessible_in_content:                    "La bibliothèque peut être placée comme un bloc dans le contenu ; sinon elle n'est appelée que par le gabarit."
+      template_path:                            'Template du conteneur de la bibliothèque (facultatif).'
+  navigation:
+    fieldset:                                   Liens de la navigation
+  guideline:
+    fields:
+      editor_component:                         Composant
+  used_by:
+    none:                                       'Non utilisé.'
+    delete_refused:                             "Il ne peut pas être supprimé tant qu'il est utilisé."
+    owner:                                      Contenu
+    area:                                       Zone
+    count:                                      Blocs
+  cache:
+    clear:                                      Vider le cache des blocs
+    confirm:                                    'Vider le cache de tous les blocs de contenu ?'
+    cleared:                                    'Le cache des blocs de contenu est vidé.'
+    disabled:                                   "Le cache des blocs de contenu n'est pas activé."
+
+pages:
+  names:
+    navigation:
+      singular:                                 Navigation
+      plural:                                   Navigations
+    contentBlock:
+      singular:                                 Bloc de contenu
+      plural:                                   Blocs de contenu
+    contentBlockEditorComponent:
+      singular:                                 Composant
+      plural:                                   Composants
+    contentBlockLibrary:
+      singular:                                 Bibliothèque
+      plural:                                   Bibliothèques
+    contentBlockGuideline:
+      singular:                                 Guideline
+      plural:                                   Guidelines
+    contentBlockCache:
+      singular:                                 Cache des blocs
+      plural:                                   Cache des blocs
+    contentBlockPreview:
+      singular:                                 Aperçu d'un bloc
+      plural:                                   Aperçu d'un bloc
+
+fieldset:
+  dev:
+    config:                                     Configuration développeur
+
+fields:
+  keyname:
+    entitled:                                   Clé
+  category:
+    entitled:                                   Catégorie
+  isEnabled:
+    entitled:                                   Activé
+  picture:
+    entitled:                                   Image
+  graphicItem:
+    entitled:                                   Picto
+  updated:
+    entitled:                                   Mis à jour
+  alt:
+    entitled:                                   Texte alternatif
+  reelname:
+    entitled:                                   Nom du fichier
+  cssClass:
+    entitled:                                   Classe CSS
+
+choices:
+  status:
+    'no':                                       'Non'
+    'yes':                                      'Oui'
+
+errors:
+  required:                                     Cette valeur est obligatoire.
+
+actions:
+  picture:
+    edit:                                       Modifier le fichier

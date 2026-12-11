@@ -1,0 +1,5 @@
+services:
+
+  ##### Bridge of graphic-items-bundle: the field type "graphicItem" (a picto, rendered by <twig:Austral:GraphicItem>)
+  Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemType:
+    tags: [ austral_content_block.field_type ]

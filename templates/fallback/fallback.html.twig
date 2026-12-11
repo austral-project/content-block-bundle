@@ -1,0 +1,5 @@
+{#- Template of a block whose template is missing or not allowed: a comment for the developer with kernel.debug,
+    nothing otherwise (the error is in the logs). Variables: block, channel, context -#}
+{%- if context.debug -%}
+<!-- content block "{{ block.keyname ?? block.id }}": no valid template for the channel "{{ channel }}" -->
+{%- endif -%}

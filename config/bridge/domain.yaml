@@ -1,0 +1,14 @@
+services:
+
+  ##### Bridge of domain-bundle: the libraries, navigations and guidelines are filtered by domain (attribute
+  ##### DomainFilter given before domain-bundle reads it, priority higher than its listener)
+  Austral\ContentBlockBundle\Bridge\Domain\DomainFilterListener:
+    tags:
+      - { name: kernel.event_listener, event: 'austral.event.entity.initialise.mapping', method: mapping, priority: 100 }
+
+  ##### Bridge of domain-bundle: the libraries and navigations of the current domain
+  Austral\ContentBlockBundle\Bridge\Domain\DomainProvider:
+    arguments:
+      $domainsManagement: '@Austral\DomainBundle\Services\DomainsManagement'
+  Austral\ContentBlockBundle\Domain\DomainProviderInterface:
+    alias: Austral\ContentBlockBundle\Bridge\Domain\DomainProvider

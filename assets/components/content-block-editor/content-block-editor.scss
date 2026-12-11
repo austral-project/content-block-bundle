@@ -1,0 +1,451 @@
+/*!
+ * This file is part of the Austral ContentBlock Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+// -------------------------------------------------------------------
+// Editor of the blocks of an area (ContentBlockField)
+// Colours and spacings from the custom properties of the design system, with fallbacks.
+// -------------------------------------------------------------------
+
+$panel-width: 22rem;
+
+.content-block-editor-row {
+  list-style: none;
+}
+
+.content-block-editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  [hidden] {
+    display: none !important;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+.content-block-editor-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.content-block-editor-count {
+  color: var(--color-text-secondary, #6b7280);
+  font-size: 0.875rem;
+}
+
+.content-block-editor-errors,
+.content-block-block-errors {
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--others-info-error-sg, #c62828);
+  background: var(--others-info-error-lg, #fdecea);
+}
+
+// Places where blocks go
+.content-block-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.5rem;
+  border: 1px dashed transparent;
+  border-radius: 0.5rem;
+
+  &.is-empty {
+    border-color: var(--color-border, #d1d5db);
+  }
+
+  &.is-drop-target {
+    border-color: var(--color-main-md, #2563eb);
+    background: var(--color-main-10, rgba(37, 99, 235, 0.06));
+  }
+}
+
+// Button "+" between two blocks: shown on hover and keyboard focus
+.content-block-insert {
+  align-self: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: -0.5rem 0;
+  border: 1px solid var(--color-border, #d1d5db);
+  border-radius: 50%;
+  background: var(--color-background, #fff);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+  }
+}
+
+.content-block-zone:hover > .content-block-insert {
+  opacity: 0.6;
+}
+
+// A block
+.content-block-block {
+  position: relative;
+  border: 1px solid var(--color-border, #d1d5db);
+  border-radius: 0.5rem;
+  background: var(--color-background, #fff);
+
+  &.is-container {
+    border-color: var(--color-main-md, #2563eb);
+  }
+
+  &.is-disabled {
+    opacity: 0.6;
+  }
+
+  &.has-error {
+    border-color: var(--others-info-error-sg, #c62828);
+  }
+
+  &.is-dragged {
+    opacity: 0.4;
+  }
+}
+
+.content-block-block-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+}
+
+.content-block-block-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.25rem;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.content-block-block-picture,
+.content-block-candidate-picture {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.content-block-block-name {
+  font-weight: 600;
+}
+
+.content-block-block-summary {
+  overflow: hidden;
+  color: var(--color-text-secondary, #6b7280);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.content-block-block-status {
+  padding: 0 0.5rem;
+  border-radius: 1rem;
+  background: var(--color-2-10, #f3f4f6);
+  font-size: 0.75rem;
+}
+
+// Toolbar: on hover and keyboard focus, always on a touch screen
+.content-block-block-toolbar,
+.content-block-row-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.content-block-block:hover > .content-block-block-header > .content-block-block-toolbar,
+.content-block-block-header:focus-within > .content-block-block-toolbar,
+.content-block-row:hover > .content-block-row-toolbar,
+.content-block-row:focus-within > .content-block-row-toolbar {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .content-block-block-toolbar,
+  .content-block-row-toolbar,
+  .content-block-insert {
+    opacity: 1;
+  }
+}
+
+.content-block-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: none;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--color-2-10, #f3f4f6);
+  }
+
+  &[aria-pressed='false'] {
+    color: var(--color-text-secondary, #6b7280);
+  }
+
+  &.is-danger {
+    color: var(--others-info-error-sg, #c62828);
+  }
+}
+
+.content-block-block-handle {
+  cursor: grab;
+}
+
+.content-block-block-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0 1rem 1rem;
+}
+
+// Variants of a block: tabs (radio buttons)
+.content-block-variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--color-border, #d1d5db);
+
+  .content-block-variant {
+    position: relative;
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+
+    input {
+      position: absolute;
+      opacity: 0;
+    }
+
+    &:has(input:checked) {
+      border-bottom: 2px solid var(--color-main-md, #2563eb);
+      font-weight: 600;
+    }
+
+    &:has(input:focus-visible) {
+      outline: 2px solid var(--color-main-md, #2563eb);
+    }
+  }
+}
+
+.content-block-values,
+.content-block-row-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  list-style: none;
+}
+
+.content-block-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+.content-block-slot {
+  padding: 0.5rem;
+  border: 1px solid var(--color-border, #d1d5db);
+  border-radius: 0.5rem;
+}
+
+// Rows of a list or a group
+.content-block-rows-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.content-block-row {
+  padding: 0.5rem;
+  border: 1px solid var(--color-border, #d1d5db);
+  border-radius: 0.25rem;
+}
+
+// Panels: "add" on the left, settings of a block on the right; one at a time
+.content-block-panel,
+.content-block-settings {
+  position: fixed;
+  z-index: 1000;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: min(#{$panel-width}, 100vw);
+  padding: 1rem;
+  overflow-y: auto;
+  background: var(--color-background, #fff);
+  box-shadow: 0 0 1.5rem rgba(0, 0, 0, 0.15);
+}
+
+.content-block-panel {
+  left: 0;
+}
+
+.content-block-settings {
+  right: 0;
+}
+
+.content-block-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.content-block-panel-search input {
+  width: 100%;
+}
+
+.content-block-candidates {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.content-block-candidate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.75rem 0.5rem;
+  border: 1px solid var(--color-border, #d1d5db);
+  border-radius: 0.5rem;
+  background: none;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--color-main-md, #2563eb);
+  }
+
+  .content-block-candidate-picture {
+    width: 3rem;
+    height: 3rem;
+  }
+}
+
+// Tool of the internal links of a wysiwyg field
+.content-block-internal-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+}
+
+.content-block-internal-links-help,
+.content-block-field-values {
+  color: var(--color-text-secondary, #6b7280);
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+// Used by
+.content-block-used-by {
+  list-style: none;
+}
+
+.content-block-used-by-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--color-border, #d1d5db);
+    text-align: left;
+  }
+}
+
+// Preview of a block
+.content-block-preview-dialog {
+  width: min(70rem, 95vw);
+  height: min(50rem, 90vh);
+  padding: 2.5rem 1rem 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+
+  iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  .content-block-preview-close {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content-block-insert,
+  .content-block-block-toolbar,
+  .content-block-row-toolbar {
+    transition: none;
+  }
+}
+
+// Objects of a field "objects", in their order
+.content-block-objects-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.content-block-object,
+.content-block-objects-add {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  > span {
+    flex: 1;
+  }
+}

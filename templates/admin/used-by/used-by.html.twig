@@ -1,0 +1,33 @@
+{#
+ # This file is part of the Austral ContentBlock Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # "Used by" of an EditorComponent or a Library (TemplateField): the owners of its blocks, their area, the number of
+ # blocks and the link to their edit page when the user can edit them. Variables: usages (UsageFinder::owners()).
+ #}
+<li class="content-block-used-by">
+  {%- if usages is empty -%}
+    <twig:Austral:Text value="{{ ('content_block.used_by.none'|trans({}, 'austral'))|e }}"/>
+  {%- else -%}
+    <twig:Austral:Text value="{{ ('content_block.used_by.delete_refused'|trans({}, 'austral'))|e }}"/>
+    <table class="content-block-used-by-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'content_block.used_by.owner'|trans({}, 'austral') }}</th>
+          <th scope="col">{{ 'content_block.used_by.area'|trans({}, 'austral') }}</th>
+          <th scope="col">{{ 'content_block.used_by.count'|trans({}, 'austral') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for usage in usages -%}
+          <tr>
+            <td>{% if usage.url %}<a href="{{ usage.url }}">{{ usage.name }}</a>{% else %}{{ usage.name }}{% endif %}</td>
+            <td>{{ usage.area }}</td>
+            <td>{{ usage.count }}</td>
+          </tr>
+        {%- endfor -%}
+      </tbody>
+    </table>
+  {%- endif -%}
+</li>

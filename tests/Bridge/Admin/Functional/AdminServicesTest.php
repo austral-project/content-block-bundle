@@ -1,0 +1,74 @@
+<?php
+
+/*
+ * This file is part of the Austral ContentBlock Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace Austral\ContentBlockBundle\Tests\Bridge\Admin\Functional;
+
+use Austral\AdminBundle\Module\ModuleRegistry;
+use Austral\ContentBlockBundle\DependencyInjection\AustralContentBlockExtension;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use Symfony\Component\Yaml\Yaml;
+
+/**
+ * The bridge with admin-bundle in an application: its services, its modules and its form theme.
+ */
+#[CoversNothing]
+final class AdminServicesTest extends AdminTestCase
+{
+  /**
+   * testEveryServiceOfTheBridgeCanBeCreated
+   *
+   * @return void
+   */
+  public function testEveryServiceOfTheBridgeCanBeCreated(): void
+  {
+    $services = Yaml::parseFile(\dirname(__DIR__, 4).'/config/bridge/admin.yaml', Yaml::PARSE_CUSTOM_TAGS);
+    self::assertIsArray($services);
+    $container = static::getContainer();
+    $created = 0;
+    foreach (array_keys((array) $services['services']) as $id)
+    {
+      $id = (string) $id;
+      if (!$container->has($id))
+      {
+        continue;
+      }
+      $container->get($id);
+      ++$created;
+    }
+    self::assertGreaterThan(20, $created);
+  }
+
+  /**
+   * testTheModulesAndTheFormThemeArePrepended
+   *
+   * @return void
+   */
+  public function testTheModulesAndTheFormThemeArePrepended(): void
+  {
+    $modules = static::getContainer()->get(ModuleRegistry::class);
+    self::assertInstanceOf(ModuleRegistry::class, $modules);
+    foreach (['pages', 'navigation', 'content-block', 'content-block/editor', 'content-block/library', 'content-block/guideline', 'content-block/cache', 'content-block-preview'] as $path)
+    {
+      self::assertTrue($modules->has($path), $path);
+    }
+    $themes = static::getContainer()->getParameter('twig.form.resources');
+    self::assertIsArray($themes);
+    self::assertContains(AustralContentBlockExtension::ADMIN_FORM_THEME, $themes);
+
+    $this->login('root');
+    foreach (['/austral-admin/navigation', '/austral-admin/content-block/editor', '/austral-admin/content-block/library', '/austral-admin/content-block/guideline', '/austral-admin/content-block/editor/new', '/austral-admin/content-block/library/new'] as $url)
+    {
+      self::assertSame(200, $this->request('GET', $url)->getStatusCode(), $url);
+    }
+  }
+}

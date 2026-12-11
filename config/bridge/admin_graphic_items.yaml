@@ -1,0 +1,16 @@
+# Services of the bridges with admin-bundle AND graphic-items-bundle, loaded when both are enabled
+# (AustralContentBlockExtension): the selector of pictos of graphic-items-bundle in the admin forms of the blocks.
+services:
+
+  # Field type "graphicItem"
+  Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemFieldFormBuilder:
+    tags:
+      - { name: austral_content_block.field_form_builder, priority: -100 }
+
+  # Field type "button": its picto chosen with the selector (replaces the text input of LinkFieldFormBuilder)
+  Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\LinkFieldFormBuilder:
+    class: Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemLinkFieldFormBuilder
+    arguments:
+      $targetChoices: '@Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices'
+    tags:
+      - { name: austral_content_block.field_form_builder, priority: -100 }

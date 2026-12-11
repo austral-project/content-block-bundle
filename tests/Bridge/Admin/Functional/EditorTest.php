@@ -1,0 +1,612 @@
+<?php
+
+/*
+ * This file is part of the Austral ContentBlock Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace Austral\ContentBlockBundle\Tests\Bridge\Admin\Functional;
+
+use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\WebPage;
+use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
+use Austral\ContentBlockBundle\Tests\Fixtures\Entity\ComponentValue;
+use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponent;
+use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponentType;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * The editor of the blocks in the form of an owner (module "pages"): rendered, saved in the POST of the owner form,
+ * checked by the server (placements, required fields, keys of other owners, CSRF, rights).
+ */
+#[CoversNothing]
+final class EditorTest extends AdminTestCase
+{
+  /**
+   * Prefix of the inputs of the editor of the area "master".
+   */
+  private const string PREFIX = 'form[contentBlocks_master][blocks]';
+
+  /**
+   * @var array<string, string> ids of the content
+   */
+  private array $ids = [];
+
+  /**
+   * setUp
+   * A page: a section (container) with a text (title "Hello", body, link).
+   *
+   * @return void
+   */
+  protected function setUp(): void
+  {
+    parent::setUp();
+    $page = new WebPage('Home');
+    $this->doctrine()->persist($page);
+    $section = $this->editorComponent('section', true);
+    $text = $this->editorComponent('text', false, ['title' => 'title', 'body' => 'wysiwyg', 'link' => 'button']);
+    $root = $this->component($page, $section);
+    $block = $this->component($page, $text, $root);
+    $this->value($block, 'title', 'Hello');
+    $this->save();
+    $this->ids = [
+      'page' => $page->getId(),
+      'section' => (string) $section->getId(),
+      'text' => (string) $text->getId(),
+      'root' => $root->getId(),
+      'block' => $block->getId(),
+    ];
+    $this->ids['title'] = (string) $this->field('text', 'title')->getId();
+    $this->ids['body'] = (string) $this->field('text', 'body')->getId();
+  }
+
+  /**
+   * testTheEditorIsRendered
+   * The editor, its blocks and the prototypes of the candidates; no inline script nor style in the HTML of the bundle.
+   *
+   * @return void
+   */
+  public function testTheEditorIsRendered(): void
+  {
+    $this->login('root');
+    $response = $this->request('GET', $this->editUrl());
+    self::assertSame(200, $response->getStatusCode());
+    $document = self::html($response);
+    $editor = $document->querySelector('[data-content-block-editor]');
+    self::assertNotNull($editor);
+    self::assertNotNull($editor->querySelector('[data-content-block-block="'.$this->ids['root'].'"]'));
+    self::assertNotNull($editor->querySelector('[data-content-block-block="'.$this->ids['block'].'"]'));
+    self::assertNotNull($editor->querySelector('template[data-content-block-prototype="ec:'.$this->ids['section'].'"]'));
+    self::assertNotNull($editor->querySelector('template[data-content-block-prototype="ec:'.$this->ids['text'].'"]'));
+    $places = json_decode((string) $editor->getAttribute('data-content-block-places'), true);
+    self::assertIsArray($places);
+    self::assertSame(['ec:'.$this->ids['section']], $places['root'], 'Only the container at the first level.');
+
+    foreach ($editor->querySelectorAll('script') as $script)
+    {
+      self::assertTrue($script->hasAttribute('src'), 'No inline script in the editor.');
+    }
+    self::assertSame(0, $editor->querySelectorAll('[style]')->length, 'No inline style in the editor.');
+    foreach (['section', 'text'] as $editorComponent)
+    {
+      $prototype = self::prototype((string) $response->getContent(), 'ec:'.$this->ids[$editorComponent]);
+      self::assertNotNull($prototype->querySelector('input[name="'.self::PREFIX.'[__block__][type]"]'));
+      self::assertSame(0, $prototype->querySelectorAll('script:not([src]), [style]')->length);
+    }
+  }
+
+  /**
+   * testTheNamesAreEscaped
+   * Names of the components, fields and categories typed in the admin are texts.
+   *
+   * @return void
+   */
+  public function testTheNamesAreEscaped(): void
+  {
+    $text = $this->doctrine()->find(EditorComponent::class, $this->ids['text']);
+    self::assertInstanceOf(EditorComponent::class, $text);
+    $text->setName('<b>Bold</b> component')->setCategory('<i>cat</i>');
+    $field = $this->field('text', 'title');
+    $field->setName('<img src=x onerror=alert(1)>');
+    $this->doctrine()->flush();
+    $this->login('root');
+
+    $html = (string) $this->request('GET', $this->editUrl())->getContent();
+
+    self::assertStringNotContainsString('<b>Bold</b>', $html);
+    self::assertStringNotContainsString('<img src=x onerror', $html);
+    self::assertStringNotContainsString('<i>cat</i>', $html);
+    self::assertStringContainsString('&lt;b&gt;Bold&lt;/b&gt; component', $html);
+  }
+
+  /**
+   * testASaveWithoutChange
+   *
+   * @return void
+   */
+  public function testASaveWithoutChange(): void
+  {
+    $this->login('root');
+    $response = $this->submit();
+
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    self::assertSame(2, $this->rows(Component::class));
+    self::assertSame('Hello', $this->content('title'));
+    $block = $this->doctrine()->find(Component::class, $this->ids['block']);
+    self::assertInstanceOf(Component::class, $block);
+    self::assertSame($this->ids['root'], $block->getParent()?->getId());
+    $page = $this->doctrine()->find(WebPage::class, $this->ids['page']);
+    self::assertNotNull($page?->getComponentsUpdated(), 'componentsUpdated of the owner.');
+  }
+
+  /**
+   * testTheTextsAreStoredAsTyped
+   * A text is stored as typed (escaped at render); a wysiwyg is cleaned (no script).
+   *
+   * @return void
+   */
+  public function testTheTextsAreStoredAsTyped(): void
+  {
+    $this->login('root');
+    $response = $this->submit(function (array &$values): void {
+      $this->set($values, "[{$this->ids['block']}][values][{$this->ids['title']}][content]", '<b>Tom & "Jerry"</b>');
+      $this->set($values, "[{$this->ids['block']}][values][{$this->ids['body']}][content]", '<p onclick="x()">Body<script>alert(1)</script></p>');
+    });
+
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    self::assertSame('<b>Tom & "Jerry"</b>', $this->content('title'));
+    $body = (string) $this->content('body');
+    self::assertStringContainsString('Body', $body);
+    self::assertStringNotContainsString('<script', $body);
+    self::assertStringNotContainsString('onclick', $body);
+  }
+
+  /**
+   * testANewBlockFromItsPrototype
+   * A new block ("n…" key) created from the prototype of its candidate, placed in the section.
+   *
+   * @return void
+   */
+  public function testANewBlockFromItsPrototype(): void
+  {
+    $this->login('root');
+    $response = $this->submit(function (array &$values, string $html): void {
+      $this->addPrototype($values, $html, 'text', 'nnew0001', $this->ids['root'], 1, ['title' => 'New title']);
+    });
+
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    self::assertSame(3, $this->rows(Component::class));
+    $new = $this->doctrine()->getRepository(Component::class)->findOneBy(['position' => 1]);
+    self::assertInstanceOf(Component::class, $new);
+    self::assertSame($this->ids['root'], $new->getParent()?->getId());
+    self::assertSame($this->ids['text'], $new->getEditorComponent()?->getId());
+    self::assertSame('WebPage', $new->getObjectClassname());
+    self::assertSame($this->ids['page'], $new->getObjectId());
+    self::assertSame(['New title'], array_values(array_map(static fn ($value): ?string => $value->getContent(), $new->getComponentValues()->toArray())));
+  }
+
+  /**
+   * testAPlacementIsRefused
+   * A text at the first level (only containers there): 422, nothing saved.
+   *
+   * @return void
+   */
+  public function testAPlacementIsRefused(): void
+  {
+    $this->login('root');
+    $response = $this->submit(function (array &$values, string $html): void {
+      $this->addPrototype($values, $html, 'text', 'nnew0001', '', 5, ['title' => 'At the root']);
+    });
+
+    self::assertSame(422, $response->getStatusCode());
+    self::assertSame(2, $this->rows(Component::class));
+
+    // An existing block moved to the first level
+    $response = $this->submit(function (array &$values): void {
+      $this->set($values, "[{$this->ids['block']}][parent]", '');
+    });
+    self::assertSame(422, $response->getStatusCode());
+    $block = $this->doctrine()->find(Component::class, $this->ids['block']);
+    self::assertSame($this->ids['root'], $block?->getParent()?->getId());
+  }
+
+  /**
+   * testARequiredField
+   *
+   * @return void
+   */
+  public function testARequiredField(): void
+  {
+    $this->field('text', 'title')->setIsRequired(true);
+    $this->doctrine()->flush();
+    $this->login('root');
+
+    $response = $this->submit(function (array &$values): void {
+      $this->set($values, "[{$this->ids['block']}][values][{$this->ids['title']}][content]", '  ');
+    });
+
+    self::assertSame(422, $response->getStatusCode());
+    self::assertSame('Hello', $this->content('title'));
+  }
+
+  /**
+   * testARemovedBlockIsDeleted
+   *
+   * @return void
+   */
+  public function testARemovedBlockIsDeleted(): void
+  {
+    $this->login('root');
+    $response = $this->submit(function (array &$values): void {
+      $values = array_values(array_filter($values, fn (array $value): bool => !str_starts_with($value[0], self::PREFIX."[{$this->ids['block']}]")));
+    });
+
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    self::assertSame(1, $this->rows(Component::class));
+    self::assertSame(0, $this->rows(ComponentValue::class));
+  }
+
+  /**
+   * testTheKeysThatAreNotOfTheEditorAreIgnored
+   * An unknown type, a key that is not a new key, the block of another owner: ignored; a parent of another owner:
+   * refused.
+   *
+   * @return void
+   */
+  public function testTheKeysThatAreNotOfTheEditorAreIgnored(): void
+  {
+    $other = new WebPage('Other');
+    $this->doctrine()->persist($other);
+    $section = $this->doctrine()->find(EditorComponent::class, $this->ids['section']);
+    $text = $this->doctrine()->find(EditorComponent::class, $this->ids['text']);
+    self::assertInstanceOf(EditorComponent::class, $section);
+    self::assertInstanceOf(EditorComponent::class, $text);
+    $otherRoot = $this->component($other, $section);
+    $otherBlock = $this->component($other, $text, $otherRoot);
+    $otherValue = $this->value($otherBlock, 'title', 'Not yours');
+    $this->save();
+    $this->login('root');
+
+    $response = $this->submit(function (array &$values) use ($otherBlock): void {
+      $values[] = [self::PREFIX.'[n9][type]', 'ec:unknown'];
+      $values[] = [self::PREFIX.'[n9][parent]', $this->ids['root']];
+      $values[] = [self::PREFIX.'[evil][type]', 'ec:'.$this->ids['text']];
+      $values[] = [self::PREFIX.'[evil][parent]', $this->ids['root']];
+      $values[] = [self::PREFIX."[{$otherBlock->getId()}][type]", 'ec:'.$this->ids['text']];
+      $values[] = [self::PREFIX."[{$otherBlock->getId()}][parent]", $this->ids['root']];
+      $values[] = [self::PREFIX."[{$otherBlock->getId()}][values][{$this->ids['title']}][content]", 'Stolen'];
+    });
+
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    self::assertSame(4, $this->rows(Component::class), 'Nothing created.');
+    $value = $this->doctrine()->find(ComponentValue::class, $otherValue->getId());
+    self::assertSame('Not yours', $value?->getContent());
+    $block = $this->doctrine()->find(Component::class, $otherBlock->getId());
+    self::assertNotNull($block);
+    self::assertSame($otherRoot->getId(), $block->getParent()?->getId());
+    self::assertSame($other->getId(), $block->getObjectId());
+
+    // A block placed in the container of another owner
+    $response = $this->submit(function (array &$values) use ($otherRoot): void {
+      $this->set($values, "[{$this->ids['block']}][parent]", $otherRoot->getId());
+    });
+    self::assertSame(422, $response->getStatusCode());
+    $block = $this->doctrine()->find(Component::class, $this->ids['block']);
+    self::assertSame($this->ids['root'], $block?->getParent()?->getId());
+    self::assertSame(1, $this->doctrine()->find(Component::class, $otherRoot->getId())?->getChildren()->count());
+  }
+
+  /**
+   * testABlockMovedToAnotherContainer
+   * Saved when the placement rules allow it; a loop of parents is refused.
+   *
+   * @return void
+   */
+  public function testABlockMovedToAnotherContainer(): void
+  {
+    $page = $this->doctrine()->find(WebPage::class, $this->ids['page']);
+    $section = $this->doctrine()->find(EditorComponent::class, $this->ids['section']);
+    self::assertInstanceOf(WebPage::class, $page);
+    self::assertInstanceOf(EditorComponent::class, $section);
+    $second = $this->component($page, $section, null, 1);
+    $this->save();
+    $this->login('root');
+
+    $response = $this->submit(function (array &$values) use ($second): void {
+      $this->set($values, "[{$this->ids['block']}][parent]", $second->getId());
+    });
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    self::assertSame($second->getId(), $this->doctrine()->find(Component::class, $this->ids['block'])?->getParent()?->getId());
+
+    // A loop: each section in the other one
+    $response = $this->submit(function (array &$values) use ($second): void {
+      $this->set($values, "[{$this->ids['root']}][parent]", $second->getId());
+      $this->set($values, "[{$second->getId()}][parent]", $this->ids['root']);
+    });
+    self::assertSame(422, $response->getStatusCode());
+    self::assertNull($this->doctrine()->find(Component::class, $this->ids['root'])?->getParent());
+
+    // A block in itself
+    $response = $this->submit(function (array &$values): void {
+      $this->set($values, "[{$this->ids['root']}][parent]", $this->ids['root']);
+    });
+    self::assertSame(422, $response->getStatusCode());
+  }
+
+  /**
+   * testTheRowsOfAList
+   * A row removed, a row added ("n…" key), at most the rows of the list.
+   *
+   * @return void
+   */
+  public function testTheRowsOfAList(): void
+  {
+    $cards = $this->editorComponent('cards');
+    $items = new EditorComponentType();
+    $items->setKeyname('items')->setName('Items')->setType('list')->setPosition(1);
+    $cards->addField($items);
+    $label = new EditorComponentType();
+    $label->setKeyname('label')->setName('Label')->setType('text')->setPosition(1);
+    $items->addChild($label);
+    $cards->addField($label);
+    $this->doctrine()->persist($items);
+    $this->doctrine()->persist($label);
+    $page = $this->doctrine()->find(WebPage::class, $this->ids['page']);
+    $root = $this->doctrine()->find(Component::class, $this->ids['root']);
+    self::assertInstanceOf(WebPage::class, $page);
+    self::assertInstanceOf(Component::class, $root);
+    $block = $this->component($page, $cards, $root, 2);
+    $list = $this->value($block, 'items', null);
+    foreach (['First', 'Second'] as $row => $content)
+    {
+      $this->value($block, 'label', $content)->setParent($list)->setRow($row);
+    }
+    $this->save();
+    $this->login('root');
+
+    $response = $this->submit(function (array &$values) use ($block, $items): void {
+      $prefix = self::PREFIX."[{$block->getId()}][values][{$items->getId()}]";
+      $rows = [];
+      foreach ($values as [$name])
+      {
+        if (str_starts_with($name, $prefix) && 1 === preg_match('/^\[([^\]]+)\]/', substr($name, \strlen($prefix)), $match))
+        {
+          $rows[$match[1]] = true;
+        }
+      }
+      self::assertCount(2, $rows, 'Two rows in the form.');
+      [$first, $second] = array_keys($rows);
+      $added = [];
+      $kept = [];
+      foreach ($values as [$name, $value])
+      {
+        if (!str_starts_with($name, "{$prefix}[{$second}]"))
+        {
+          $kept[] = [$name, $value];
+        }
+        if (str_starts_with($name, "{$prefix}[{$first}]"))
+        {
+          $added[] = [str_replace("{$prefix}[{$first}]", "{$prefix}[nrow00001]", $name), match (true)
+          {
+            str_ends_with($name, '[content]') => 'Third',
+            str_ends_with($name, '[_position]') => '2',
+            default => $value,
+          }];
+        }
+      }
+      $values = [...$kept, ...$added];
+    });
+
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    $labels = $this->doctrine()->getRepository(ComponentValue::class)->findBy(['component' => $block->getId(), 'editorComponentType' => $label->getId()], ['row' => 'ASC']);
+    self::assertSame(['First', 'Third'], array_map(static fn (ComponentValue $value): ?string => $value->getContent(), $labels));
+    self::assertSame([$list->getId(), $list->getId()], array_map(static fn (ComponentValue $value): ?string => $value->getParent()?->getId(), $labels));
+  }
+
+  /**
+   * testTheTokenAndTheRightsOfTheOwnerForm
+   * The editor is saved with the CSRF token and the rights of the form of its owner.
+   *
+   * @return void
+   */
+  public function testTheTokenAndTheRightsOfTheOwnerForm(): void
+  {
+    $this->login('root');
+    $response = $this->submit(function (array &$values): void {
+      $this->set($values, "[{$this->ids['block']}][values][{$this->ids['title']}][content]", 'Forged');
+      $values = array_values(array_filter($values, static fn (array $value): bool => 'form[_token]' !== $value[0]));
+    });
+    self::assertNotSame(302, $response->getStatusCode());
+    self::assertSame('Hello', $this->content('title'), 'Without the CSRF token: not saved.');
+
+    $this->login('visitor');
+    self::assertSame(403, $this->request('GET', $this->editUrl())->getStatusCode());
+    self::assertSame(403, $this->request('POST', $this->editUrl(), ['form' => ['contentBlocks_master' => ['blocks' => []]]])->getStatusCode());
+    self::assertSame(2, $this->rows(Component::class));
+  }
+
+  /**
+   * editUrl
+   *
+   * @return string
+   */
+  private function editUrl(): string
+  {
+    return "/austral-admin/pages/{$this->ids['page']}/edit";
+  }
+
+  /**
+   * submit
+   * GET the form of the page, changes its values, POST it.
+   *
+   * @param callable(list<array{string, string}>&, string): void|null $change GET the values and the HTML of the page
+   *
+   * @return Response
+   */
+  private function submit(?callable $change = null): Response
+  {
+    $response = $this->request('GET', $this->editUrl());
+    self::assertSame(200, $response->getStatusCode());
+    $document = self::html($response);
+    $form = $document->querySelector('form#austral-admin-form');
+    self::assertNotNull($form);
+    $values = self::formValues($form);
+    if (null !== $change)
+    {
+      $change($values, (string) $response->getContent());
+    }
+    $values[] = ['_save', ''];
+
+    return $this->request('POST', $this->editUrl(), self::parameters($values));
+  }
+
+  /**
+   * set
+   * Sets (or adds) the value of an input of the editor.
+   *
+   * @param list<array{string, string}> $values
+   * @param string                      $name   after the prefix of the blocks
+   * @param string                      $value
+   *
+   * @return void
+   */
+  private function set(array &$values, string $name, string $value): void
+  {
+    $name = self::PREFIX.$name;
+    foreach ($values as $index => $input)
+    {
+      if ($input[0] === $name)
+      {
+        $values[$index][1] = $value;
+
+        return;
+      }
+    }
+    $values[] = [$name, $value];
+  }
+
+  /**
+   * addPrototype
+   * The inputs of the prototype of a candidate, as the JS of the editor adds them.
+   *
+   * @param list<array{string, string}> $values
+   * @param string                      $html            HTML of the page
+   * @param string                      $editorComponent keyname "text" or "section"
+   * @param string                      $key
+   * @param string                      $parent
+   * @param int                         $position
+   * @param array<string, string>       $contents        contents by keyname of the field
+   *
+   * @return void
+   */
+  private function addPrototype(array &$values, string $html, string $editorComponent, string $key, string $parent, int $position, array $contents = []): void
+  {
+    foreach (self::formValues(self::prototype($html, 'ec:'.$this->ids[$editorComponent])) as [$name, $value])
+    {
+      $values[] = [str_replace('[__block__]', "[{$key}]", $name), $value];
+    }
+    $this->set($values, "[{$key}][parent]", $parent);
+    $this->set($values, "[{$key}][position]", (string) $position);
+    foreach ($contents as $field => $content)
+    {
+      $this->set($values, "[{$key}][values][{$this->ids[$field]}][content]", $content);
+    }
+  }
+
+  /**
+   * prototype
+   * The content of the <template> of the prototype of a candidate in a form (\Dom\HTMLDocument of PHP 8.4 keeps the
+   * content of a template out of the tree).
+   *
+   * @param string $html
+   * @param string $candidate
+   *
+   * @return \Dom\Element
+   */
+  private static function prototype(string $html, string $candidate): \Dom\Element
+  {
+    self::assertSame(1, preg_match('#<template data-content-block-prototype="'.preg_quote($candidate, '#').'">(.*?)</template>#s', $html, $match), "No prototype {$candidate}.");
+    $form = \Dom\HTMLDocument::createFromString('<!DOCTYPE html><form>'.$match[1].'</form>', \LIBXML_NOERROR)->querySelector('form');
+    self::assertNotNull($form);
+
+    return $form;
+  }
+
+  /**
+   * field
+   *
+   * @param string $editorComponent
+   * @param string $keyname
+   *
+   * @return EditorComponentType
+   */
+  private function field(string $editorComponent, string $keyname): EditorComponentType
+  {
+    $field = $this->doctrine()->getRepository(EditorComponentType::class)->findOneBy(['keyname' => $keyname, 'editorComponent' => $this->ids[$editorComponent]]);
+    self::assertInstanceOf(EditorComponentType::class, $field);
+
+    return $field;
+  }
+
+  /**
+   * content
+   * The content of the value of a field of the text block.
+   *
+   * @param string $field
+   *
+   * @return string|null
+   */
+  private function content(string $field): ?string
+  {
+    $value = $this->doctrine()->getRepository(ComponentValue::class)->findOneBy(['component' => $this->ids['block'], 'editorComponentType' => $this->ids[$field]]);
+
+    return $value?->getContent();
+  }
+
+  /**
+   * rows
+   *
+   * @param class-string $class
+   *
+   * @return int
+   */
+  private function rows(string $class): int
+  {
+    $this->doctrine()->clear();
+
+    return $this->doctrine()->getRepository($class)->count([]);
+  }
+
+  /**
+   * errors
+   * The errors of a form not saved, for the message of a failure.
+   *
+   * @param Response $response
+   *
+   * @return string
+   */
+  private function errors(Response $response): string
+  {
+    if (302 === $response->getStatusCode())
+    {
+      return '';
+    }
+    $errors = [];
+    foreach (self::html($response)->querySelectorAll('.form-error, .invalid-feedback, [class*="error"]') as $error)
+    {
+      $text = trim((string) $error->textContent);
+      if ('' !== $text)
+      {
+        $errors[] = $text;
+      }
+    }
+
+    return $response->getStatusCode().': '.implode(' | ', array_unique($errors));
+  }
+}

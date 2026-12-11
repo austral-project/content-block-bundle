@@ -1,0 +1,39 @@
+services:
+
+  ##### Cache of the content blocks (loaded when cache-bundle is enabled), in the render pool of cache-bundle: used only
+  ##### when austral_content_block.cache.enabled and austral_cache.enabled are both true
+  Austral\ContentBlockBundle\Cache\ContentBlockCacheTags:
+    arguments:
+      $targets: '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+
+  ##### Value classes of the cached trees: the ones of the bundle, of its bridges and of the application (tag
+  ##### austral_content_block.value_class, ValueClassesPass)
+  Austral\ContentBlockBundle\Cache\TreeSerializer:
+    arguments:
+      $valueClasses: '%austral_content_block.cache.value_classes%'
+      $secret:       '%kernel.secret%'
+
+  Austral\ContentBlockBundle\Cache\ContentBlockCache:
+    arguments:
+      $renderCache: '@Austral\CacheBundle\Cache\RenderCache'
+      $pool:        '@?austral_cache.render'
+      $tags:        '@Austral\ContentBlockBundle\Cache\ContentBlockCacheTags'
+      $serializer:  '@Austral\ContentBlockBundle\Cache\TreeSerializer'
+      $enabled:     '%austral_content_block.cache.enabled%'
+      $logger:      '@?logger'
+      $secret:      '%kernel.secret%'
+    tags:
+      - { name: kernel.event_listener, event: 'austral.cache.rebuild', method: onRebuild }
+  # Public: the button "clear the cache of the content blocks" of the admin (lot 4) calls clear()
+  austral.content_block.cache:
+    alias:  Austral\ContentBlockBundle\Cache\ContentBlockCache
+    public: true
+
+  ##### Invalidation of the trees and renders when the entities of the bundle are saved
+  Austral\ContentBlockBundle\Cache\ContentBlockCacheListener:
+    arguments:
+      $renderCache: '@Austral\CacheBundle\Cache\RenderCache'
+    tags:
+      - { name: doctrine.event_listener, event: onFlush }
+      - { name: doctrine.event_listener, event: postFlush }
+      - { name: kernel.reset, method: reset }

@@ -1,0 +1,252 @@
+services:
+
+  ##### Doctrine: the blocks of a deleted owner (and of the translations of a deleted master) are deleted, a used
+  ##### EditorComponent or Library cannot be deleted
+  Austral\ContentBlockBundle\Listener\DoctrineListener:
+    tags:
+      - { name: doctrine.event_listener, event: preRemove }
+      - { name: doctrine.event_listener, event: postRemove }
+      - { name: kernel.reset, method: reset }
+
+  ##### Field types: found by their name (static getName()), created only when used. The field types of the
+  ##### application are tagged by autoconfiguration (FieldTypeInterface). Private: used by the admin of the bundle.
+  Austral\ContentBlockBundle\Field\FieldTypeRegistry:
+    arguments:
+      $types: !tagged_locator { tag: austral_content_block.field_type, index_by: name, default_index_method: getName }
+
+  Austral\ContentBlockBundle\Field\Type\TitleType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\TextType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\TextareaType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\WysiwygType:
+    arguments:
+      $linkFactory: '@Austral\ContentBlockBundle\Link\LinkFactory'
+      $sanitizer:   '@Austral\ContentBlockBundle\Html\WysiwygSanitizer'
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\EmailType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\PhoneType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\UrlType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\NumberType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\DateType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\TimeType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\DateTimeType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\PeriodType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\ColorType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\ChoiceType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\SwitchType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\ImageType:
+    arguments:
+      $imageUrlGenerator: '@Austral\ContentBlockBundle\Media\ImageUrlGenerator'
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\FileType:
+    arguments:
+      $imageUrlGenerator: '@Austral\ContentBlockBundle\Media\ImageUrlGenerator'
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\VideoType:
+    arguments:
+      $videoUrlParser: '@Austral\ContentBlockBundle\Video\VideoUrlParser'
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\EmbedType:
+    arguments:
+      $embedUrlValidator: '@Austral\ContentBlockBundle\Embed\EmbedUrlValidator'
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\ObjectType:
+    arguments:
+      $targets: '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\ObjectsType:
+    arguments:
+      $targets: '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\ButtonType:
+    arguments:
+      $linkFactory: '@Austral\ContentBlockBundle\Link\LinkFactory'
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\AddressType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\ListType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\GroupType:
+    tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\SeparateType:
+    tags: [ austral_content_block.field_type ]
+
+  ##### Targets of the content blocks: the entities with the attribute ContentBlockTarget (objects, internal links),
+  ##### read once from the mapping of entity-bundle. Closed by default.
+  Austral\ContentBlockBundle\Listener\EntityMappingListener:
+    tags:
+      - { name: kernel.event_listener, event: 'austral.event.entity.initialise.mapping', method: mapping }
+
+  Austral\ContentBlockBundle\Target\MappingTargetProvider:
+    arguments:
+      $mapping: '@austral.entity.mapping'
+
+  ##### Read once (the mapping of the entities does not change while the application runs): no kernel.reset
+  Austral\ContentBlockBundle\Target\ContentBlockTargets:
+    arguments:
+      $provider: '@Austral\ContentBlockBundle\Target\MappingTargetProvider'
+
+  ##### Values: links, images and files (entity-file-bundle), videos, embeds, wysiwyg, objects
+  Austral\ContentBlockBundle\Media\ImageUrlGenerator:
+    arguments:
+      $generator: '@Austral\EntityFileBundle\File\Link\Generator'
+      $logger:    '@?logger'
+
+  ##### Signed placeholders of the internal links (also used by the wysiwyg links of the admin)
+  Austral\ContentBlockBundle\Link\LinkSigner:
+    arguments:
+      $secret: '%kernel.secret%'
+
+  Austral\ContentBlockBundle\Link\LinkFactory:
+    arguments:
+      $imageUrlGenerator: '@Austral\ContentBlockBundle\Media\ImageUrlGenerator'
+      $linkSigner:        '@Austral\ContentBlockBundle\Link\LinkSigner'
+      $targets:           '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+
+  ##### Internal links resolved at output by the link resolver of the application (seo-bundle), when there is one,
+  ##### only for the targets with link: true
+  Austral\ContentBlockBundle\Link\LinkPlaceholderResolver:
+    arguments:
+      $requestStack:   '@request_stack'
+      $linkSigner:     '@Austral\ContentBlockBundle\Link\LinkSigner'
+      $targets:        '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+      $objectResolver: '@Austral\ContentBlockBundle\Object\ObjectResolver'
+      $linkResolver:   '@?Austral\Contracts\Link\LinkResolverInterface'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  Austral\ContentBlockBundle\Embed\EmbedUrlValidator:
+    arguments:
+      $allowedHosts: '%austral_content_block.embed.allowed_hosts%'
+
+  Austral\ContentBlockBundle\Video\VideoUrlParser:
+    arguments:
+      $embedUrlValidator: '@Austral\ContentBlockBundle\Embed\EmbedUrlValidator'
+
+  ##### oEmbed of the videos, called when a value is saved (admin), never at render
+  Austral\ContentBlockBundle\Video\OEmbedResolver:
+    arguments:
+      $httpClient: '@?http_client'
+      $logger:     '@?logger'
+
+  ##### $sanitizer is set by AustralContentBlockExtension when austral_content_block.wysiwyg.sanitizer is given
+  Austral\ContentBlockBundle\Html\WysiwygSanitizer:
+    arguments:
+      $sanitizer: ~
+
+  Austral\ContentBlockBundle\Object\ObjectResolver:
+    arguments:
+      $mapping: '@austral.entity.mapping'
+      $targets: '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+      $logger:  '@?logger'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  ##### Tree of the blocks: styles, values, loading in two queries
+  Austral\ContentBlockBundle\Style\StyleResolver:
+    arguments:
+      $breakpoints: '%austral_content_block.breakpoints%'
+      $styleAxes:   '%austral_content_block.style_axes%'
+
+  Austral\ContentBlockBundle\Tree\TreeBuilder:
+    arguments:
+      $fieldTypes:     '@Austral\ContentBlockBundle\Field\FieldTypeRegistry'
+      $styleResolver:  '@Austral\ContentBlockBundle\Style\StyleResolver'
+      $layoutMaxDepth: '%austral_content_block.layout_max_depth%'
+      $logger:         '@?logger'
+
+  Austral\ContentBlockBundle\Loader\ComponentLoader:
+    arguments:
+      $entityManager: '@doctrine.orm.entity_manager'
+      $treeBuilder:   '@Austral\ContentBlockBundle\Tree\TreeBuilder'
+      $logger:        '@?logger'
+  austral.content_block.loader:
+    alias:  Austral\ContentBlockBundle\Loader\ComponentLoader
+    public: true
+
+  ##### Libraries and navigations by keyname, on demand: the domain is given by the bridge of domain-bundle
+  Austral\ContentBlockBundle\Domain\NoDomainProvider: ~
+  Austral\ContentBlockBundle\Domain\DomainProviderInterface:
+    alias: Austral\ContentBlockBundle\Domain\NoDomainProvider
+
+  Austral\ContentBlockBundle\Loader\LibraryLoader:
+    arguments:
+      $entityManager:   '@doctrine.orm.entity_manager'
+      $componentLoader: '@Austral\ContentBlockBundle\Loader\ComponentLoader'
+      $treeBuilder:     '@Austral\ContentBlockBundle\Tree\TreeBuilder'
+      $domainProvider:  '@Austral\ContentBlockBundle\Domain\DomainProviderInterface'
+  austral.content_block.library_loader:
+    alias:  Austral\ContentBlockBundle\Loader\LibraryLoader
+    public: true
+
+  Austral\ContentBlockBundle\Owner\OwnerResolver: ~
+
+  ##### Data providers of the dynamic blocks: found by their name (static getName()), called at each render. The data
+  ##### providers of the application are tagged by autoconfiguration (DataProviderInterface).
+  Austral\ContentBlockBundle\DataProvider\DataProviderRegistry:
+    arguments:
+      $providers: !tagged_locator { tag: austral_content_block.data_provider, index_by: name, default_index_method: getName }
+      $logger:    '@?logger'
+
+  ##### What can go where (admin)
+  Austral\ContentBlockBundle\Placement\PlacementRules:
+    arguments:
+      $layoutMaxDepth: '%austral_content_block.layout_max_depth%'
+
+  ##### Rendering
+  Austral\ContentBlockBundle\Render\TemplateResolver:
+    arguments:
+      $twig:         '@twig'
+      $templateRoot: '%austral_content_block.template_root%'
+      $namespaces:   '%austral_content_block.template_namespaces%'
+
+  Austral\ContentBlockBundle\Render\RenderContextFactory:
+    arguments:
+      $requestStack:  '@request_stack'
+      $channels:      '%austral_content_block.channels%'
+      $defaultLocale: '%kernel.default_locale%'
+      $debug:         '%kernel.debug%'
+
+  Austral\ContentBlockBundle\Render\ContentBlockRenderer:
+    arguments:
+      $twig:             '@twig'
+      $componentLoader:  '@Austral\ContentBlockBundle\Loader\ComponentLoader'
+      $libraryLoader:    '@Austral\ContentBlockBundle\Loader\LibraryLoader'
+      $ownerResolver:    '@Austral\ContentBlockBundle\Owner\OwnerResolver'
+      $templateResolver: '@Austral\ContentBlockBundle\Render\TemplateResolver'
+      $contextFactory:   '@Austral\ContentBlockBundle\Render\RenderContextFactory'
+      $dataProviders:    '@Austral\ContentBlockBundle\DataProvider\DataProviderRegistry'
+      $linkResolver:     '@Austral\ContentBlockBundle\Link\LinkPlaceholderResolver'
+      $wysiwygSanitizer: '@Austral\ContentBlockBundle\Html\WysiwygSanitizer'
+      $logger:           '@?logger'
+    tags:
+      - { name: kernel.reset, method: reset }
+  austral.content_block.renderer:
+    alias:  Austral\ContentBlockBundle\Render\ContentBlockRenderer
+    public: true
+
+  ##### Twig: the functions are declared by the extension, their work is done by the runtime (created when used)
+  Austral\ContentBlockBundle\Twig\ContentBlockExtension:
+    tags: [ twig.extension ]
+
+  Austral\ContentBlockBundle\Twig\ContentBlockRuntime:
+    arguments:
+      $renderer:          '@Austral\ContentBlockBundle\Render\ContentBlockRenderer'
+      $wysiwygSanitizer:  '@Austral\ContentBlockBundle\Html\WysiwygSanitizer'
+      $linkResolver:      '@Austral\ContentBlockBundle\Link\LinkPlaceholderResolver'
+      $imageUrlGenerator: '@Austral\ContentBlockBundle\Media\ImageUrlGenerator'
+      $objectResolver:    '@Austral\ContentBlockBundle\Object\ObjectResolver'
+    tags: [ twig.runtime ]

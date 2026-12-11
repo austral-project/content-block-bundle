@@ -1,0 +1,380 @@
+<?php
+
+/*
+ * This file is part of the Austral ContentBlock Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace Austral\ContentBlockBundle\Bridge\Admin\Editor;
+
+use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemType;
+use Austral\ContentBlockBundle\Entity\Interfaces\ComponentInterface;
+use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
+use Austral\ContentBlockBundle\Entity\Interfaces\ComponentValueInterface;
+use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
+use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
+use Austral\ContentBlockBundle\Placement\ParentContext;
+use Austral\ContentBlockBundle\Placement\PlacementRules;
+use Austral\ContentBlockBundle\Repository\ComponentRepository;
+use Austral\ContentBlockBundle\Repository\ComponentValueRepository;
+use Austral\Contracts\File\FileInterface;
+use Austral\Contracts\Translate\TranslateMasterInterface;
+use Austral\EntityFileBundle\File\Link\Generator;
+use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
+use Symfony\Contracts\Service\ResetInterface;
+
+/**
+ * Austral Editor State Factory.
+ *
+ * Loads the editor of an area of an owner for its form, without N+1: the blocks of the area (disabled ones included)
+ * and their values in two queries (ComponentRepository::findForOwners(), ComponentValueRepository::findForComponents()),
+ * the EditorComponents with their fields and the Libraries accessible in the content in one query each, shared by the
+ * editors of the request (kept until kernel.reset). Nothing is read at construction.
+ *
+ * The places where each candidate can go (EditorState::getPlacements()) are computed with the PlacementRules from the
+ * first level of the area, through the containers, the layout blocks and their slots that can be placed, up to
+ * austral_content_block.layout_max_depth: the panel "add" and the drag and drop of the editor offer only these
+ * candidates; the save checks them again (EditorValidator).
+ *
+ * Owner of the editor of an object (option "owner" of ContentBlockField):
+ * - OWNER_AUTO: the object when it is an owner (ComponentsInterface), else its current translation when it is one;
+ * - OWNER_OBJECT: the object (a master that carries blocks shared by its languages);
+ * - OWNER_TRANSLATION: its current translation (blocks by language), even when the master is an owner too.
+ *
+ * @author Matthieu Beurel <matthieu@austral.dev>
+ */
+class EditorStateFactory implements ResetInterface
+{
+  public const string OWNER_AUTO = 'auto';
+  public const string OWNER_OBJECT = 'object';
+  public const string OWNER_TRANSLATION = 'translation';
+
+  /**
+   * @var array<string, EditorCandidate>|null candidates of the request
+   */
+  private ?array $candidates = null;
+
+  /**
+   * EditorStateFactory constructor
+   *
+   * @param EntityManagerInterface              $entityManager
+   * @param PlacementRules                      $placementRules
+   * @param array<string, array<string, mixed>> $styleAxes      austral_content_block.style_axes
+   * @param array<string, array<string, mixed>> $breakpoints    austral_content_block.breakpoints
+   * @param Generator<object>|null              $fileGenerator  URLs of the images of the EditorComponents
+   * @param LoggerInterface|null                $logger
+   */
+  public function __construct(
+    private readonly EntityManagerInterface $entityManager,
+    private readonly PlacementRules $placementRules,
+    private readonly array $styleAxes,
+    private readonly array $breakpoints,
+    private readonly ?Generator $fileGenerator = null,
+    private readonly ?LoggerInterface $logger = null,
+  ) {
+  }
+
+  /**
+   * owner
+   * The owner of the blocks of an object (see the modes above), null when there is none (a master without
+   * translation in the language of the form).
+   *
+   * @param object $object
+   * @param string $mode
+   *
+   * @return ComponentsInterface|null
+   */
+  public static function owner(object $object, string $mode = self::OWNER_AUTO): ?ComponentsInterface
+  {
+    if (self::OWNER_TRANSLATION !== $mode && $object instanceof ComponentsInterface)
+    {
+      return $object;
+    }
+    if (self::OWNER_OBJECT === $mode || !$object instanceof TranslateMasterInterface)
+    {
+      return null;
+    }
+    $translation = $object->getTranslateCurrent();
+
+    return $translation instanceof ComponentsInterface ? $translation : null;
+  }
+
+  /**
+   * create
+   *
+   * @param ComponentsInterface $owner
+   * @param string              $area
+   *
+   * @return EditorState
+   */
+  public function create(ComponentsInterface $owner, string $area): EditorState
+  {
+    $context = ParentContext::forOwner($owner, $area);
+    $candidates = $this->candidates();
+
+    return new EditorState(
+      owner: $owner,
+      area: $area,
+      context: $context,
+      blocks: $this->blocks($owner, $area),
+      candidates: $candidates,
+      placements: $this->placements($context, $candidates),
+      styleAxes: $this->styleAxes,
+      breakpoints: $this->breakpointLabels(),
+      componentClass: $this->entityManager->getClassMetadata(ComponentInterface::class)->getName(),
+      valueClass: $this->entityManager->getClassMetadata(ComponentValueInterface::class)->getName(),
+    );
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function reset(): void
+  {
+    $this->candidates = null;
+  }
+
+  /**
+   * blocks
+   * The blocks of the area (disabled included) and their values: two queries.
+   *
+   * @param ComponentsInterface $owner
+   * @param string              $area
+   *
+   * @return array<string, EditorBlock>
+   */
+  private function blocks(ComponentsInterface $owner, string $area): array
+  {
+    $blocks = [];
+    foreach (ComponentRepository::of($this->entityManager)->findForOwners([[$owner->getClassname(), $owner->getId()]], [$area], true) as $row)
+    {
+      $blocks[$row['component']->getId()] = EditorBlock::fromComponent($row['component']);
+    }
+    if ([] === $blocks)
+    {
+      return [];
+    }
+    foreach (ComponentValueRepository::of($this->entityManager)->findForComponents(array_keys($blocks)) as $row)
+    {
+      ($blocks[$row['componentId']] ?? null)?->addValue($row['value'], $row['parentId'], $row['fieldId']);
+    }
+
+    return $blocks;
+  }
+
+  /**
+   * candidates
+   * The EditorComponents (with their fields) and the Libraries accessible in the content: one query each, for the
+   * request. Disabled EditorComponents are kept (the blocks loaded may use them): the PlacementRules refuse them.
+   *
+   * @return array<string, EditorCandidate>
+   */
+  private function candidates(): array
+  {
+    if (null !== $this->candidates)
+    {
+      return $this->candidates;
+    }
+    $candidates = [];
+    foreach ([...$this->editorComponentCandidates(), ...$this->libraryCandidates()] as $candidate)
+    {
+      $candidates[$candidate->key] = $candidate;
+    }
+
+    return $this->candidates = $candidates;
+  }
+
+  /**
+   * editorComponentCandidates
+   * The EditorComponents with their fields (one query).
+   *
+   * @return list<EditorCandidate>
+   */
+  private function editorComponentCandidates(): array
+  {
+    $editorComponents = $this->entityManager->createQueryBuilder()
+      ->select('editorComponent', 'field')
+      ->from($this->entityManager->getClassMetadata(EditorComponentInterface::class)->getName(), 'editorComponent')
+      ->leftJoin('editorComponent.fields', 'field')
+      ->orderBy('editorComponent.category', 'ASC')
+      ->addOrderBy('editorComponent.position', 'ASC')
+      ->addOrderBy('editorComponent.name', 'ASC')
+      ->getQuery()
+      ->getResult();
+    $candidates = [];
+    foreach (\is_array($editorComponents) ? $editorComponents : [] as $editorComponent)
+    {
+      if ($editorComponent instanceof EditorComponentInterface)
+      {
+        $candidates[] = new EditorCandidate(
+          key: EditorCandidate::keyOf($editorComponent),
+          model: $editorComponent,
+          name: (string) ($editorComponent->getName() ?? $editorComponent->getKeyname()),
+          category: $editorComponent->getCategory(),
+          picture: null !== $editorComponent->getImage() ? $this->picture($editorComponent) : null,
+          picto: self::picto($editorComponent->getGraphicItem()),
+        );
+      }
+    }
+
+    return $candidates;
+  }
+
+  /**
+   * libraryCandidates
+   * The Libraries accessible in the content, named by their referent translation.
+   *
+   * @return list<EditorCandidate>
+   */
+  private function libraryCandidates(): array
+  {
+    $candidates = [];
+    foreach ($this->libraries() as $library)
+    {
+      $translation = $library instanceof TranslateMasterInterface ? $library->getTranslateReferent() : null;
+      $name = null !== $translation && method_exists($translation, 'getName') ? $translation->getName() : null;
+      $candidates[] = new EditorCandidate(
+        key: EditorCandidate::keyOf($library),
+        model: $library,
+        name: \is_string($name) && '' !== $name ? $name : (string) $library->getKeyname(),
+        category: EditorCandidate::CATEGORY_LIBRARY,
+        picto: self::picto($library->getGraphicItem()),
+      );
+    }
+
+    return $candidates;
+  }
+
+  /**
+   * picto
+   * The keyname of a picto ("library/name") when it is valid, null otherwise (never a path given to the Picto
+   * component of design-bundle).
+   *
+   * @param string|null $picto
+   *
+   * @return string|null
+   */
+  private static function picto(?string $picto): ?string
+  {
+    return null !== $picto && 1 === preg_match(GraphicItemType::KEYNAME_PATTERN, $picto) ? $picto : null;
+  }
+
+  /**
+   * libraries
+   * The Libraries accessible in the content with their translations (one query).
+   *
+   * @return list<LibraryInterface>
+   */
+  private function libraries(): array
+  {
+    $libraries = $this->entityManager->createQueryBuilder()
+      ->select('library', 'translate')
+      ->from($this->entityManager->getClassMetadata(LibraryInterface::class)->getName(), 'library')
+      ->leftJoin('library.translates', 'translate')
+      ->where('library.accessibleInContent = :accessible')
+      ->setParameter('accessible', true)
+      ->orderBy('library.keyname', 'ASC')
+      ->getQuery()
+      ->getResult();
+
+    return array_values(array_filter(\is_array($libraries) ? $libraries : [], static fn (mixed $library): bool => $library instanceof LibraryInterface));
+  }
+
+  /**
+   * breakpointLabels
+   * The labels (translation keys) of the breakpoints, by name.
+   *
+   * @return array<string, string>
+   */
+  private function breakpointLabels(): array
+  {
+    $labels = [];
+    foreach ($this->breakpoints as $name => $breakpoint)
+    {
+      $label = $breakpoint['label'] ?? null;
+      $labels[(string) $name] = \is_string($label) && '' !== $label ? $label : (string) $name;
+    }
+
+    return $labels;
+  }
+
+  /**
+   * placements
+   * The candidates allowed at each place reachable from the first level of the area (see the class).
+   *
+   * @param ParentContext                  $root
+   * @param array<string, EditorCandidate> $candidates
+   *
+   * @return array<string, list<string>>
+   */
+  private function placements(ParentContext $root, array $candidates): array
+  {
+    $models = array_map(static fn (EditorCandidate $candidate): EditorComponentInterface|LibraryInterface => $candidate->model, $candidates);
+    $placements = [];
+    $queue = [$root];
+    while ([] !== $queue)
+    {
+      $context = array_shift($queue);
+      $key = EditorState::placeKey($context);
+      if (isset($placements[$key]))
+      {
+        continue;
+      }
+      $placements[$key] = [];
+      foreach ($this->placementRules->filter($models, $context) as $model)
+      {
+        $placements[$key][] = EditorCandidate::keyOf($model);
+        if (!$model instanceof EditorComponentInterface)
+        {
+          continue;
+        }
+        if ($model->isLayout())
+        {
+          foreach (array_keys($model->getSlots()) as $slot)
+          {
+            $queue[] = $context->withParent($model, (string) $slot);
+          }
+        }
+        elseif ($model->getIsContainer())
+        {
+          $queue[] = $context->withParent($model);
+        }
+      }
+    }
+
+    return $placements;
+  }
+
+  /**
+   * picture
+   * The URL of the image of an EditorComponent, null when it cannot be generated.
+   *
+   * @param EditorComponentInterface $editorComponent
+   *
+   * @return string|null
+   */
+  private function picture(EditorComponentInterface $editorComponent): ?string
+  {
+    if (null === $this->fileGenerator || !$editorComponent instanceof FileInterface)
+    {
+      return null;
+    }
+    try
+    {
+      return $this->fileGenerator->image($editorComponent, 'image', 'original', 'resize', 160, 160);
+    }
+    catch (\Throwable $exception)
+    {
+      $this->logger?->warning('Content block: the URL of the image of the component {id} cannot be generated: {message}', ['id' => $editorComponent->getId(), 'message' => $exception->getMessage()]);
+
+      return null;
+    }
+  }
+}

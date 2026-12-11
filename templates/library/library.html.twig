@@ -1,0 +1,2 @@
+{#- Wrapper of a library (austral_library, or placed in a container): block, classes, anchor, content, channel, context -#}
+<div{% if anchor %} id="{{ anchor }}"{% endif %} class="{{ ('content-block-library content-block-library--' ~ block.keyname ~ ' ' ~ classes)|trim }}">{{ content }}</div>

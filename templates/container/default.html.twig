@@ -1,0 +1,3 @@
+{#- Default container of the bundle (the blocks without container of 3.x are placed in it by the migration).
+    Variables: block, values, data, classes, styles, anchor, content (HTML of its blocks), slots, channel, context -#}
+<section{% if anchor %} id="{{ anchor }}"{% endif %} class="{{ ('content-block-container ' ~ classes)|trim }}">{{ content }}</section>

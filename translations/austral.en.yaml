@@ -1,0 +1,406 @@
+# Translations of content-block-bundle (domain austral).
+content_block:
+  default_container:
+    name:                                       Default container
+  channels:
+    web:                                        Website
+  breakpoints:
+    base:                                       All widths
+    lg:                                         Desktop
+  style_axes:
+    theme:
+      label:                                    Theme
+    option:
+      label:                                    Option
+    layout:
+      label:                                    Layout
+    appearance:
+      label:                                    Appearance
+      values:
+        solid:                                  Solid
+        outline:                                Outline
+        link:                                   Link
+    color:
+      label:                                    Color
+      values:
+        primary:                                Primary
+        secondary:                              Secondary
+        tertiary:                               Tertiary
+    size:
+      label:                                    Size
+      values:
+        xs:                                     Extra small
+        sm:                                     Small
+        md:                                     Medium
+        lg:                                     Large
+        xl:                                     Extra large
+    align:
+      label:                                    Alignment
+      values:
+        left:                                   Left
+        center:                                 Center
+        right:                                  Right
+    spacing:
+      label:                                    Spacing
+      values:
+        none:                                   None
+        xs:                                     Extra small
+        sm:                                     Small
+        md:                                     Medium
+        lg:                                     Large
+        xl:                                     Extra large
+    width:
+      label:                                    Width
+      values:
+        content:                                Content
+        full-content:                           Full content
+        full-screen:                            Full screen
+    background:
+      label:                                    Background
+      values:
+        transparent:                            Transparent
+        color:                                  Color
+        image:                                  Image
+    ratio:
+      label:                                    Ratio
+      values:
+        square:                                 Square
+        landscape:                              Landscape
+        widescreen:                             Widescreen
+        portrait:                               Portrait
+        story:                                  Story
+    fit:
+      label:                                    Fit
+      values:
+        cover:                                  Cover
+        contain:                                Contain
+    orientation:
+      label:                                    Orientation
+      values:
+        horizontal:                             Horizontal
+        vertical:                               Vertical
+    visibility:
+      label:                                    Visibility
+      values:
+        visible:                                Visible
+        hidden:                                 Hidden
+  field_types:
+    title:                                      Title
+    text:                                       Text
+    textarea:                                   Text on several lines
+    wysiwyg:                                    Rich text
+    email:                                      Email address
+    phone:                                      Phone number
+    url:                                        URL
+    number:                                     Number
+    date:                                       Date
+    time:                                       Time
+    datetime:                                   Date and time
+    period:                                     Period
+    color:                                      Color
+    choice:                                     Choice
+    switch:                                     Yes / no
+    image:                                      Image
+    file:                                       File
+    video:                                      Video
+    embed:                                      Embedded page
+    graphicItem:                                Picto
+    object:                                     Object
+    objects:                                    Objects
+    button:                                     Link / button
+    address:                                    Address
+    list:                                       List
+    group:                                      Group
+    separate:                                   Separation
+  field_errors:
+    video:                                      'The URL "%url%" is not a video of YouTube or Vimeo, nor a HLS stream or a video file of the site or in https on an allowed host.'
+    embed:                                      'This URL cannot be embedded: an http(s) URL on one of these hosts is expected: %hosts%.'
+    coordinate:                                 'The %name% of the address is not valid.'
+    period:                                     'The end of the period is before its start.'
+  placement:
+    disabled:                                   'This component is disabled.'
+    channel:                                    'This component has no template for the channel of this content.'
+    container_required:                         'The first level of an area is a container.'
+    container_not_allowed:                      'A container is only placed at the first level of an area.'
+    parent:                                     'A block is placed in a container or in a slot of a layout block.'
+    slot:                                       'This slot does not exist in the layout block.'
+    not_accepted:                               'This place does not accept this block.'
+    layout:                                     'This place does not accept the layout blocks.'
+    max_depth:                                  'Too many layout blocks in each other.'
+    restriction:                                'The restrictions of this block do not allow it here.'
+    library_not_in_content:                     'This library is reserved to the layout.'
+    loop:                                       'A library cannot be placed in itself.'
+  errors:
+    editor_component_in_use:                    'The component "%name%" cannot be deleted: it is used by %count% block(s).'
+    library_in_use:                             'The library "%name%" cannot be deleted: it is placed in %count% block(s).'
+  editor:
+    fieldset:                                   Content
+    area:                                       'Blocks of the area "%area%"'
+    root:                                       Containers of the area
+    count:                                      '{0} No block|{1} 1 block|]1,Inf[ %count% blocks'
+    unavailable:                                'The blocks can be edited once the content is saved in this language.'
+    add_container:                              Add a container
+    add_block:                                  Add a block
+    add_row:                                    Add a row
+    search:                                     Search a component
+    libraries:                                  Libraries
+    nothing_here:                               'Nothing can be added here.'
+    choose:                                     Choose…
+    variant:                                    Variant
+    anchor:                                     Anchor (id)
+    css_class:                                  CSS class
+    disabled:                                   Disabled
+    settings_of:                                'Settings: %name%'
+    block_actions:                              'Actions of the block %name%'
+    row_actions:                                Actions of the row
+    blocks_of:                                  'Blocks of %name%'
+    library_help:                               'The library "%name%" is edited in its own module.'
+    preview_empty:                              'This block has nothing to show on this channel.'
+    confirm_delete:                             'Delete the block "%name%" and the blocks inside it? It is deleted when the page is saved.'
+    actions:
+      drag:                                     'Move the block %name% (drag and drop)'
+      move_up:                                  Move up
+      move_down:                                Move down
+      duplicate:                                Duplicate
+      enabled:                                  Enabled
+      settings:                                 Settings
+      preview:                                  Preview
+      delete:                                   Delete
+      delete_row:                               Delete the row
+      close:                                    Close
+    announce:
+      added:                                    '%name% added.'
+      moved:                                    '%name% moved.'
+      removed:                                  '%name% deleted.'
+      duplicated:                               '%name% duplicated.'
+      enabled:                                  '%name% enabled.'
+      disabled:                                 '%name% disabled.'
+      moved_to:                                 '%name% moved to: %place%.'
+      no_move:                                  'No other place allows this block.'
+    styles:
+      none:                                     Default
+      different:                                'Different on %breakpoint%'
+    helpers:
+      anchor:                                   'Letters, digits, "_", ":", ".", "-"; starts with a letter (used in a link "#anchor").'
+      css_class:                                'Classes separated by spaces: letters, digits, "_", "-".'
+      video:                                    'URL of a YouTube or Vimeo video, a HLS stream or a video file.'
+      embed:                                    'URL of a page that can be embedded (allowed hosts only, no HTML code).'
+      objects_max:                              'Only the first objects, up to the maximum of the field, are kept.'
+    fields:
+      title_tag:                                Tag of the title
+      period_start:                             Start
+      period_end:                               End
+      link_type:                                Link
+      link_internal:                            Page or content
+      link_url:                                 URL
+      link_file:                                File
+      link_phone:                               Phone number
+      link_email:                               Email address
+      link_anchor:                              Anchor
+      link_title:                               Title of the link
+      link_blank:                               Open in a new window
+      link_picto:                               Picto
+      address_street:                           Street
+      address_complement:                       Complement
+      address_postcode:                         Postcode
+      address_city:                             City
+      address_country:                          Country
+      address_latitude:                         Latitude
+      address_longitude:                        Longitude
+    link_types:
+      none:                                     No link
+      internal:                                 Internal link
+      external:                                 External link
+      file:                                     File
+      phone:                                    Phone
+      email:                                    Email
+    objects:
+      chosen:                                   Objects chosen, in their order
+      choose:                                   Object to add
+      add:                                      Add the object
+      remove:                                   Remove the object
+    internal_links:
+      label:                                    Internal link
+      copy:                                     Copy the link
+      help:                                     'Copy the link, then paste it as the URL of a link of the text.'
+    errors:
+      invalid:                                  'Some blocks cannot be saved: see the blocks in red.'
+      placement:                                '"%name%" cannot be placed here: %reason%'
+      anchor:                                   'The anchor is not valid: letters, digits, "_", ":", ".", "-", starting with a letter.'
+      css_class:                                'The CSS class is not valid: letters, digits, "_", "-" and spaces.'
+      required:                                 'The field "%name%" is required.'
+  editor_component:
+    field_values:                               '{1} This field has 1 value: it is deleted with the field.|]1,Inf[ This field has %count% values: they are deleted with the field.'
+    kinds:
+      container:                                Container
+      layout:                                   Layout block
+      block:                                    Block
+    fieldsets:
+      templates:                                Templates
+      dynamic:                                  Dynamic block
+      variants:                                 Variants
+      styles:                                   Style axes
+      placement:                                What can go where
+      fields:                                   Fields
+      used_by:                                  Used by
+    fields:
+      kind:                                     Kind
+      used_by:                                  Blocks
+      is_container:                             Container
+      is_guideline_view:                        Shown in the guideline
+      render_cache:                             Keep the render in cache
+      data_provider:                            Data provider
+      no_data_provider:                         No data provider
+      label:                                    Label
+      default_variant:                          Default variant
+      slots:                                    Slots (layout block)
+      accepts_categories:                       Categories accepted
+      accepts_components:                       Components accepted
+      accepts_layout:                           Accepts the layout blocks
+      accepts_libraries:                        Accepts the libraries
+      restrictions:                             Restrictions
+      condition:                                Condition
+      restriction_owner:                        Owner (class)
+      restriction_owner_id:                     Owner (id)
+      restriction_area:                         Area
+      restriction_container:                    Container
+      type:                                     Type
+      is_required:                              Required
+      field_variants:                           Variants showing the field
+      children:                                 Fields of the list / group
+    options:
+      tags:                                     Tags of the title
+      choices:                                  Choices
+      multiple:                                 Several choices
+      expanded:                                 Buttons instead of a list
+      min:                                      Minimum
+      max:                                      Maximum
+      step:                                     Step
+      ratio:                                    Ratio
+      palette:                                  Palette
+      entity_class:                             Objects of
+      all_targets:                              Every target
+    restrictions:
+      include:                                  Only there
+      exclude:                                  Never there
+    styles:
+      enabled:                                  Used by this component
+      values:                                   Values allowed
+      default:                                  Default value
+      no_default:                               No default value
+    actions:
+      add_variant:                              Add a variant
+      add_slot:                                 Add a slot
+      add_restriction:                          Add a restriction
+      add_field:                                Add a field
+    helpers:
+      is_container:                             'A container is placed at the first level of an area; the blocks go in the containers.'
+      render_cache: 'The HTML of the block is kept in cache (when the cache of the blocks is enabled). Only for a template that depends on the values of the block only: no request, no current page, no user, no form; never for a block with a data provider or a dynamic field.'
+      keyname:                                  'Letters, digits, "_", "-". Used by the templates and the restrictions.'
+      category:                                 'Groups the components in the panel "add a block".'
+      graphic_item:                             'Keyname of a picto ("library/name"), shown when the component has no picture.'
+      data_provider:                            'Service giving the data of a dynamic block at each render; the fields of the component are its parameters.'
+      template:                                 'Path of the Twig template: "@Namespace/…" as it is, else relative to the folder of the templates of the blocks. Empty: not available on this channel.'
+      template_json:                            'Available on this channel (format json: no template).'
+      variants:                                 'Versions of the block showing more or fewer fields (e.g. simple, advanced); one is the default.'
+      styles:                                   'Choose the axes used by the component, their values and one default value.'
+      slots:                                    'A layout block declares slots where other blocks go (e.g. left, right).'
+      accepts:                                  'What a container accepts (empty: every block).'
+      restrictions:                             'Where the block may go: owner class (short name or "all"), owner id ("all"), area and container ("all").'
+      restriction_owner:                        'Short classname of the owner (Page, Service…) or "all".'
+      field_keyname:                            'Letters, digits, "_", "-": the name of the value in the templates.'
+      field_variants:                           'Keynames of the variants separated by commas; empty: always shown.'
+      tags:                                     'Tags allowed separated by commas (h2, h3, p…), the first one by default.'
+      choices:                                  'One choice by line: "value: Label".'
+      ratio:                                    'Name of a ratio of the design system (square, widescreen…).'
+      palette:                                  'Names of the colors of the design system separated by commas; empty: every color.'
+    errors:
+      keyname:                                  'The keyname contains only letters, digits, "_" and "-".'
+      template:                                 'The template is a path of a Twig file (".twig"), without "..".'
+      variant_keyname:                          'The keyname of a variant contains only lowercase letters, digits, "_" and "-".'
+      slot_keyname:                             'The keyname of a slot contains only lowercase letters, digits, "_" and "-".'
+      field_keyname:                            'The keyname "%keyname%" of a field contains only letters, digits, "_" and "-".'
+      field_keyname_unique:                     'Two fields of the same level have the keyname "%keyname%".'
+  library:
+    fields:
+      accessible_in_content:                    Accessible in the content
+      template_path:                            Template
+    helpers:
+      accessible_in_content:                    'The library can be placed as a block in the content; otherwise it is only called by the layout.'
+      template_path:                            'Template of the wrapper of the library (optional).'
+  navigation:
+    fieldset:                                   Links of the navigation
+  guideline:
+    fields:
+      editor_component:                         Component
+  used_by:
+    none:                                       'Not used.'
+    delete_refused:                             'It cannot be deleted while it is used.'
+    owner:                                      Content
+    area:                                       Area
+    count:                                      Blocks
+  cache:
+    clear:                                      Clear the cache of the blocks
+    confirm:                                    'Clear the cache of all the content blocks?'
+    cleared:                                    'The cache of the content blocks is cleared.'
+    disabled:                                   'The cache of the content blocks is not enabled.'
+
+pages:
+  names:
+    navigation:
+      singular:                                 Navigation
+      plural:                                   Navigations
+    contentBlock:
+      singular:                                 Content block
+      plural:                                   Content blocks
+    contentBlockEditorComponent:
+      singular:                                 Component
+      plural:                                   Components
+    contentBlockLibrary:
+      singular:                                 Library
+      plural:                                   Libraries
+    contentBlockGuideline:
+      singular:                                 Guideline
+      plural:                                   Guidelines
+    contentBlockCache:
+      singular:                                 Cache of the blocks
+      plural:                                   Cache of the blocks
+    contentBlockPreview:
+      singular:                                 Preview of a block
+      plural:                                   Preview of a block
+
+fieldset:
+  dev:
+    config:                                     Developer configuration
+
+fields:
+  keyname:
+    entitled:                                   Keyname
+  category:
+    entitled:                                   Category
+  isEnabled:
+    entitled:                                   Enabled
+  picture:
+    entitled:                                   Picture
+  graphicItem:
+    entitled:                                   Picto
+  updated:
+    entitled:                                   Updated
+  alt:
+    entitled:                                   Alternative text
+  reelname:
+    entitled:                                   File name
+  cssClass:
+    entitled:                                   CSS class
+
+choices:
+  status:
+    'no':                                       'No'
+    'yes':                                      'Yes'
+
+errors:
+  required:                                     This value is required.
+
+actions:
+  picture:
+    edit:                                       Edit the file

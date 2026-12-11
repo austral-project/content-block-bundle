@@ -1,0 +1,186 @@
+<?php
+
+/*
+ * This file is part of the Austral ContentBlock Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace Austral\ContentBlockBundle\DependencyInjection;
+
+use Austral\AdminBundle\DependencyInjection\AdminModulesPrepender;
+use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormBuilderInterface;
+use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItem;
+use Austral\ContentBlockBundle\Cache\ContentBlockCache;
+use Austral\ContentBlockBundle\DataProvider\DataProviderInterface;
+use Austral\ContentBlockBundle\DependencyInjection\Compiler\ValueClassesPass;
+use Austral\ContentBlockBundle\Entity\ContentBlockEntities;
+use Austral\ContentBlockBundle\Field\FieldTypeInterface;
+use Austral\ContentBlockBundle\Html\WysiwygSanitizer;
+use Austral\ContentBlockBundle\Render\ContentBlockRenderer;
+use Symfony\Component\Config\FileLocator;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Extension\Extension;
+use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
+use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
+use Symfony\Component\DependencyInjection\Reference;
+
+/**
+ * Austral ContentBlock Extension.
+ *
+ * @author Matthieu Beurel <matthieu@austral.dev>
+ */
+class AustralContentBlockExtension extends Extension implements PrependExtensionInterface
+{
+  /**
+   * Form theme of the editor of the blocks (admin), added to the form themes of Twig.
+   */
+  public const string ADMIN_FORM_THEME = '@AustralContentBlock/admin/form/content-block-editor.html.twig';
+
+  /**
+   * {@inheritDoc}
+   */
+  public function prepend(ContainerBuilder $container): void
+  {
+    // Bridge: the modules of the content blocks in admin-bundle and the form theme of the editor, when it is enabled
+    if (class_exists(AdminModulesPrepender::class) && AdminModulesPrepender::prepend($container, __DIR__.'/../Bridge/Admin/austral_admin.yaml') && $container->hasExtension('twig'))
+    {
+      $container->prependExtensionConfig('twig', ['form_themes' => [self::ADMIN_FORM_THEME]]);
+    }
+    // The interfaces of the associations are resolved to the classes of the application before its configuration
+    if (!$container->hasExtension('doctrine'))
+    {
+      return;
+    }
+    $config = $this->processConfiguration(new Configuration(), $container->getExtensionConfig($this->getAlias()));
+    $resolveTargetEntities = [];
+    foreach (ContentBlockEntities::INTERFACES as $name => $interface)
+    {
+      $resolveTargetEntities[$interface] = $config['entities'][$name];
+    }
+    $container->prependExtensionConfig('doctrine', [
+      'orm' => [
+        'resolve_target_entities' => $resolveTargetEntities,
+      ],
+    ]);
+  }
+
+  /**
+   * load
+   *
+   * @param array<array-key, mixed> $configs
+   * @param ContainerBuilder        $container
+   *
+   * @return void
+   */
+  public function load(array $configs, ContainerBuilder $container): void
+  {
+    $config = $this->processConfiguration(new Configuration(), $configs);
+    self::setParameters($container, $config);
+
+    $loader = new YamlFileLoader($container, new FileLocator(\dirname(__DIR__, 2).'/config'));
+    $loader->load('services.yaml');
+    // Rule of the uploads of the images of the components, merged by entity-file-bundle (EntityFileCompiler)
+    $loader->load('austral_entity_file.yaml');
+    self::loadBridges($container, $loader);
+
+    // The field types and the data providers of the application are found by their interface
+    $container->registerForAutoconfiguration(FieldTypeInterface::class)->addTag(FieldTypeInterface::TAG);
+    $container->registerForAutoconfiguration(DataProviderInterface::class)->addTag(DataProviderInterface::TAG);
+
+    if (null !== $config['wysiwyg']['sanitizer'])
+    {
+      $container->getDefinition(WysiwygSanitizer::class)->setArgument('$sanitizer', new Reference($config['wysiwyg']['sanitizer']));
+    }
+  }
+
+  /**
+   * setParameters
+   *
+   * @param ContainerBuilder     $container
+   * @param array<string, mixed> $config    processed configuration
+   *
+   * @return void
+   */
+  private static function setParameters(ContainerBuilder $container, array $config): void
+  {
+    foreach ((array) $config['entities'] as $name => $class)
+    {
+      $container->setParameter("austral.entity.content_block.{$name}.class", $class);
+    }
+    foreach (['channels', 'template_root', 'template_namespaces', 'breakpoints', 'style_axes', 'layout_max_depth'] as $name)
+    {
+      $container->setParameter("austral_content_block.{$name}", $config[$name]);
+    }
+    $container->setParameter('austral_content_block.cache.enabled', $config['cache']['enabled']);
+    $container->setParameter('austral_content_block.embed.allowed_hosts', $config['embed']['allowed_hosts']);
+    // Value classes of the cached trees: the ones of the bridges, completed by ValueClassesPass
+    $container->setParameter(ValueClassesPass::PARAMETER, []);
+  }
+
+  /**
+   * loadBridges
+   * The services of the bridges of the bundles that are enabled: domain-bundle, graphic-items-bundle, cache-bundle,
+   * admin-bundle (the administration of the content blocks, its field form builders found by their interface).
+   *
+   * @param ContainerBuilder $container
+   * @param YamlFileLoader   $loader
+   *
+   * @return void
+   */
+  private static function loadBridges(ContainerBuilder $container, YamlFileLoader $loader): void
+  {
+    if (self::isBundleEnabled($container, 'AustralDomainBundle'))
+    {
+      $loader->load('bridge/domain.yaml');
+    }
+    if (self::isBundleEnabled($container, 'AustralGraphicItemsBundle'))
+    {
+      $loader->load('bridge/graphic_items.yaml');
+      $container->setParameter(ValueClassesPass::PARAMETER, [GraphicItem::class]);
+    }
+    if (self::isBundleEnabled($container, 'AustralCacheBundle'))
+    {
+      // Cache of the trees and renders: the renderer uses it (without cache-bundle, no cache at all)
+      $loader->load('cache.yaml');
+      $container->getDefinition(ContentBlockRenderer::class)->setArgument('$cache', new Reference(ContentBlockCache::class));
+    }
+    if (self::isBundleEnabled($container, 'AustralAdminBundle'))
+    {
+      $loader->load('bridge/admin.yaml');
+      $container->registerForAutoconfiguration(FieldFormBuilderInterface::class)->addTag(FieldFormBuilderInterface::TAG);
+      if (self::isBundleEnabled($container, 'AustralGraphicItemsBundle'))
+      {
+        $loader->load('bridge/admin_graphic_items.yaml');
+      }
+    }
+  }
+
+  /**
+   * isBundleEnabled
+   *
+   * @param ContainerBuilder $container
+   * @param string           $name      name of the bundle in kernel.bundles
+   *
+   * @return bool
+   */
+  private static function isBundleEnabled(ContainerBuilder $container, string $name): bool
+  {
+    $bundles = $container->hasParameter('kernel.bundles') ? $container->getParameter('kernel.bundles') : [];
+
+    return \is_array($bundles) && isset($bundles[$name]);
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getNamespace(): string
+  {
+    return 'https://austral.dev/schema/dic/austral_content_block';
+  }
+}

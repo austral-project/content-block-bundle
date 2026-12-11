@@ -18,24 +18,68 @@
     ],
     "require": {
         "php": ">=8.4 <9.0",
+        "ext-filter": "*",
+        "austral/admin-bundle": "^4.0",
+        "austral/cache-bundle": "^4.0",
         "austral/contracts": "^4.0",
-        "austral/tools-bundle": "^4.0",
+        "austral/design-bundle": "^4.0",
         "austral/entity-bundle": "^4.0",
+        "austral/entity-file-bundle": "^4.0",
+        "austral/entity-translate-bundle": "^4.0",
+        "austral/filter-bundle": "^4.0",
         "austral/form-bundle": "^4.0",
-        "symfony/string": "^7.4",
-        "joshtronic/php-loremipsum": "^1.0"
+        "austral/list-bundle": "^4.0",
+        "doctrine/collections": "^2.2 || ^3.1",
+        "doctrine/doctrine-bundle": "^3.2.2",
+        "doctrine/orm": "^3.7",
+        "psr/log": "^2.0 || ^3.0",
+        "ramsey/uuid": "^4.9.1",
+        "symfony/cache-contracts": "^3.5",
+        "symfony/config": "^7.4",
+        "symfony/dependency-injection": "^7.4",
+        "symfony/event-dispatcher-contracts": "^3.5",
+        "symfony/form": "^7.4",
+        "symfony/html-sanitizer": "^7.4",
+        "symfony/http-client": "^7.4",
+        "symfony/http-client-contracts": "^3.5",
+        "symfony/http-foundation": "^7.4",
+        "symfony/http-kernel": "^7.4",
+        "symfony/options-resolver": "^7.4",
+        "symfony/security-core": "^7.4",
+        "symfony/service-contracts": "^3.5",
+        "symfony/translation-contracts": "^3.5",
+        "symfony/twig-bundle": "^7.4",
+        "symfony/validator": "^7.4",
+        "symfony/yaml": "^7.4",
+        "twig/twig": "^3.21"
     },
     "require-dev": {
+        "austral/domain-bundle": "^4.0",
+        "austral/graphic-items-bundle": "^4.0",
         "friendsofphp/php-cs-fixer": "^3.64",
         "phpstan/phpstan": "^2.0",
-        "phpstan/phpstan-symfony": "^2.0"
+        "phpstan/phpstan-symfony": "^2.0",
+        "phpunit/phpunit": "^11.5",
+        "symfony/browser-kit": "^7.4",
+        "symfony/dom-crawler": "^7.4",
+        "symfony/framework-bundle": "^7.4"
+    },
+    "suggest": {
+        "austral/domain-bundle": "Multi-domain libraries, navigations and guidelines (src/Bridge/Domain)",
+        "austral/graphic-items-bundle": "Field type \"graphicItem\": a picto rendered by <twig:Austral:GraphicItem> (src/Bridge/GraphicItems), and the selector of pictos in the admin forms of the blocks",
+        "austral/seo-bundle": "Internal links of the blocks resolved (Austral\\Contracts\\Link\\LinkResolverInterface)"
     },
     "config": {
         "sort-packages": true
     },
     "autoload": {
         "psr-4": {
-            "Austral\\ContentBlockBundle\\": ""
+            "Austral\\ContentBlockBundle\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Austral\\ContentBlockBundle\\Tests\\": "tests/"
         }
     },
     "minimum-stability": "dev",

@@ -6,14 +6,24 @@
 [![Symfony](https://img.shields.io/badge/symfony-7.4-black)](https://symfony.com/releases/7.4)
 [![License](https://img.shields.io/github/license/austral-project/content-block-bundle)](LICENSE)
 
-Create content blocks to add to the website
+Content blocks for the pages of an Austral site. An entity (a page, a service…) carries blocks in named areas (`master`, `description`…). Each area holds containers; a container holds blocks, libraries and layout blocks; a layout block has named slots that hold other blocks. A block is an instance of a component model (`EditorComponent`) with its values. A library is a reusable fragment placed by reference; a navigation is a menu called from the layout. The bundle renders the blocks with the Twig templates of the project, on several channels (website, email…), or as JSON.
 
 > This bundle is part of [Austral](https://github.com/austral-project), a modular back office and CMS for Symfony.
 
+> **Rewrite in progress.** The 4.x branch is rewritten in steps. This version contains the entities, the database schema, the configuration, the rendering engine (Twig functions, field types, data providers, styles, placement rules), the cache of the blocks and the administration. The hookup in website-bundle is not done yet.
+
 ## Requirements
 
-- PHP 8.4 or higher
-- Symfony 7.4
+- PHP 8.4 or higher, with the `filter` extension
+- Symfony 7.4, with TwigBundle
+- Doctrine ORM 3
+- austral/contracts, austral/entity-bundle, austral/entity-file-bundle, austral/entity-translate-bundle and austral/cache-bundle 4 (register `AustralCacheBundle` to use the cache of the blocks)
+- austral/admin-bundle, austral/design-bundle, austral/form-bundle, austral/list-bundle and austral/filter-bundle 4, symfony/form, symfony/security-core and symfony/validator (the administration, `src/Bridge/Admin/`, loaded when `AustralAdminBundle` is registered)
+- Node.js and Webpack Encore to build the administration (see admin-bundle)
+- Optional:
+  - austral/domain-bundle 4: libraries, navigations and guidelines by domain;
+  - austral/graphic-items-bundle 4: the field type `graphicItem`;
+  - austral/seo-bundle 4: the internal links (an implementation of `Austral\Contracts\Link\LinkResolverInterface`).
 
 ## Installation
 
@@ -30,17 +40,607 @@ return [
 ];
 ```
 
+Create the nine entities of the application from the skeletons of `src/Skeleton/Entity/` (namespace `App\Entity\Austral\ContentBlockBundle\`):
+
+| Entity | Table |
+|--------|-------|
+| `Component` | `austral_content_block_component` |
+| `ComponentValue` | `austral_content_block_component_value` |
+| `EditorComponent` | `austral_content_block_editor_component` |
+| `EditorComponentType` | `austral_content_block_editor_component_type` |
+| `Library` | `austral_content_block_library` |
+| `LibraryTranslate` | `austral_content_block_library_translate` |
+| `Navigation` | `austral_content_block_navigation` |
+| `NavigationTranslate` | `austral_content_block_navigation_translate` |
+| `Guideline` | `austral_content_block_guideline` |
+
+Then update the database schema:
+
+```bash
+php bin/console doctrine:migrations:diff
+php bin/console doctrine:migrations:migrate
+```
+
+To upgrade a 3.1 site, do not run these commands first: follow [UPGRADE-4.0](UPGRADE-4.0.md). The data is converted by [austral/upgrade-bundle](https://github.com/austral-project/upgrade-bundle) before the Doctrine migration.
+
 ## Configuration
+
+All the keys are optional. The values below are the defaults, except the `email` channel, the `App` namespace, the `border` axis and the sanitizer, given as examples:
 
 ```yaml
 # config/packages/austral_content_block.yaml
 austral_content_block:
-    # ...
+  entities:                       # classes of the application, by name
+    component: App\Entity\Austral\ContentBlockBundle\Component
+    # component_value, editor_component, editor_component_type, library, library_translate,
+    # navigation, navigation_translate, guideline
+  channels:                       # render channels, by name; "web" is always there
+    web: { format: html, label: content_block.channels.web }
+    email: { format: html, label: Email }
+  template_root: content-block/   # folder of the templates of the components, relative to templates/
+  template_namespaces: [App]      # Twig namespaces allowed in the templates of the components (AustralContentBlock always)
+  breakpoints:                    # mobile first, names used by the CSS classes; the widths stay in the SCSS
+    lg: { label: content_block.breakpoints.lg }
+  style_axes:                     # catalogue of the style axes
+    align: { responsive: true, values: [left, center, right] }
+    border: { responsive: false, values: [none, thin] }
+    visibility: { enabled: false }
+  layout_max_depth: 2             # maximum depth of the layout blocks placed in each other
+  cache:
+    enabled: false                # cache of the blocks (also needs austral_cache.enabled)
+  embed:
+    allowed_hosts:                # hosts of the field types "embed" and "video"
+      - www.youtube.com
+      - vimeo.com
+  wysiwyg:
+    sanitizer: html_sanitizer.sanitizer.app.content   # null: the rule "html" of entity-bundle
 ```
+
+- `entities`: the interfaces of the bundle (`ComponentInterface`, `LibraryInterface`…) are resolved to these classes (`resolve_target_entities`, added by `prepend()`).
+- `channels`: a channel has a format, `html` (the Twig templates of the components) or `json` (no template, the tree is serialised), and a label for the admin (a translation key or a text, the name by default). The default `web` channel is always kept; a project adds its own channels or changes `web`. Names: lowercase letters, digits, `_` and `-`, starting with a letter.
+- `template_root`: a relative folder without `..`; a trailing `/` is added.
+- `template_namespaces`: the Twig namespaces (with or without `@`; letters, digits and `_`) that a template stored in the database may use. `AustralContentBlock` is always allowed. Default: `[AustralContentBlock]`.
+- `breakpoints`: merged with the default `lg` ("Desktop"). A name cannot be `base`: `base` is the key of the value for every width.
+- `style_axes`: merged with the default axes, key by key. A project adds an axis, changes the values of a default axis (the other keys are kept), or removes a default axis with `enabled: false`. An enabled axis without values is refused (`values: []` included). The default axes:
+
+  | Axis | Responsive | Values |
+  |------|------------|--------|
+  | `appearance` | no | `solid`, `outline`, `link` |
+  | `color` | no | `primary`, `secondary`, `tertiary` |
+  | `size` | yes | `xs`, `sm`, `md`, `lg`, `xl` |
+  | `align` | yes | `left`, `center`, `right` |
+  | `spacing` | yes | `none`, `xs`, `sm`, `md`, `lg`, `xl` |
+  | `width` | yes | `content`, `full-content`, `full-screen` |
+  | `background` | no | `transparent`, `color`, `image` |
+  | `ratio` | yes | `square`, `landscape`, `widescreen`, `portrait`, `story` |
+  | `fit` | yes | `cover`, `contain` |
+  | `orientation` | yes | `horizontal`, `vertical` |
+  | `visibility` | yes | `visible`, `hidden` |
+
+- `layout_max_depth`: 1 minimum.
+- `cache.enabled`: the cache of the blocks (see [Cache](#cache)). It is used only when `austral_cache.enabled` is also `true` and `AustralCacheBundle` is registered.
+- `embed.allowed_hosts`: host names only (no scheme, path, port or wildcard). The list replaces the default one: `www.youtube.com`, `youtube.com`, `youtu.be`, `www.youtube-nocookie.com`, `youtube-nocookie.com`, `vimeo.com`, `player.vimeo.com`, `www.google.com`, `www.openstreetmap.org`. It is also the list of the hosts of the HLS streams and video files given by an https URL: add the host of your media or of your CDN.
+- `wysiwyg.sanitizer`: the service id of a `Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface` (for example one of `framework.html_sanitizer.sanitizers`) used to clean the wysiwyg texts at render. Default `null`: the rule `html` of entity-bundle.
+
+The values are exposed as container parameters: `austral_content_block.channels`, `.template_root`, `.template_namespaces`, `.breakpoints`, `.style_axes`, `.layout_max_depth`, `.cache.enabled`, `.embed.allowed_hosts`, and `austral.entity.content_block.<name>.class` for each entity.
+
+The images of the `EditorComponent` and `LibraryTranslate` entities use the upload rule `editor_component` of entity-file-bundle (8M, JPEG, PNG, GIF, SVG): change it in `austral_entity_file.uploads.editor_component`. The image and the file of a value (`ComponentValue`) use the default rules `default_image` and `default_file`.
 
 ## Usage
 
-<!-- Minimal, concrete example. -->
+### An entity with blocks
+
+An entity that carries blocks implements `ComponentsInterface` with `EntityComponentsTrait`. Its blocks are attached by its short class name and its id (no foreign key), grouped by area:
+
+```php
+use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
+use Austral\ContentBlockBundle\Entity\Traits\EntityComponentsTrait;
+
+class Page extends Entity implements ComponentsInterface
+{
+  use EntityComponentsTrait;
+
+  // Optional: the render channel of the entity, "web" by default
+  public function getContentBlockChannel(): string
+  {
+    return 'email';
+  }
+}
+```
+
+The trait adds the column `components_updated`. The blocks are not a Doctrine association of the entity: they are read by the loader of the bundle (`austral.content_block.loader`) when they are rendered.
+
+Three cases:
+
+1. A classic entity implements `ComponentsInterface`: its blocks.
+2. A translation entity (`TranslateChildInterface`) implements it: blocks by language. A translation passed to the render is used as is. A master (`TranslateMasterInterface`) that is not itself an owner renders the blocks of its current translation (`getTranslateCurrent()`; the referent translation when there is no current one, or when the current one is a new translation not saved yet).
+3. The master and its translations both implement it: blocks shared by the languages on the master, blocks by language on the translations. Give them different area names. When both have blocks in the same area, the object passed wins (the master first): its translation is used only when the master has no block in this area.
+
+The blocks are attached to the exact entity, never copied between a master and its translations. Deleting an entity deletes its blocks, and deleting a master deletes the blocks of its translations.
+
+### Rendering
+
+```twig
+{{ austral_content_block(page) }}                              {# area "master" #}
+{{ austral_content_block(page, 'description') }}
+{{ austral_content_block(emailTemplate, 'master', {channel: 'email', locale: 'fr', extra: {recipient: user}}) }}
+{{ austral_library('footer-contact') }}
+{{ austral_navigation('header') }}
+```
+
+- `austral_content_block(object, area = 'master', options = {})`: the blocks of an area of an object, in its containers. Nothing when the object is `null` or has no block in the area.
+- `austral_library(keyname, options = {})` and `austral_navigation(keyname, options = {})`: a library or a navigation called from a layout, loaded on demand. The one of the current domain is chosen (with domain-bundle), then the one shared by all the domains, then the one without domain; then its translation in the language of the render (the referent one without it). Nothing (and a notice in the logs) when it does not exist. A library called from a layout does not need `accessibleInContent` (that flag is for the libraries placed in the content).
+- Options: `channel` (the channel of the owner by default, `web` for a library or a navigation; a channel that is not configured throws an `UnknownChannelException`), `locale` (the one of the request by default, the default locale of the kernel without request), `extra` (values given to the templates and to the data providers: the recipient of an email…), `cache` (`false`: the cache of the blocks is not used, for a preview).
+
+The links of a navigation have `isCurrent` set when their URL is the one of the current request (same host, path without query nor fragment): print `aria-current="page"` in their templates.
+
+From PHP, the public service `austral.content_block.renderer` (`ContentBlockRenderer`) has `renderObject()`, `renderLibrary()` and `renderNavigation()` with the same arguments. `austral.content_block.loader` (`ComponentLoader`) loads the trees of the blocks of several owners in two queries; `austral.content_block.library_loader` (`LibraryLoader`) loads a library or a navigation by keyname.
+
+The other Twig helpers:
+
+| Helper | |
+|--------|---|
+| `austral_content_block_image_url(image, type = 'original', mode = 'resize', width = null, height = null)` | URL of a size of an image (`Image` value): type `original` or the name of a cropper, mode `resize` or `crop`; the URL of the original when the type or the mode is not valid |
+| `austral_content_block_object(reference)` | the entity of a field `object` (`ObjectRef`), `null` when it is not an enabled target |
+| `austral_content_block_objects(references)` | the entities of a field `objects`, in their order |
+| `\|austral_content_block_wysiwyg` | a wysiwyg text cleaned by the HTML sanitizer, its internal links resolved |
+
+### Templates
+
+The template of a component is set on its `EditorComponent`, one by channel:
+
+```php
+$model->setTemplate('web', 'title/title.html.twig');              // templates/content-block/title/title.html.twig
+$model->setTemplate('email', 'title/title.email.html.twig');
+$model->setTemplate('web', '@App/blocks/title.html.twig');        // needs App in template_namespaces
+$model->setTemplate('app', true);                                 // a channel of format json: no template
+```
+
+- A block is rendered on a channel only when its component has a template (or `true`) for this channel: the template is the permission. The blocks of a library or a navigation are filtered the same way.
+- A path without namespace is relative to `template_root` (`templates/content-block/` by default). A path `@Namespace/…` is used as is when its namespace is in `template_namespaces`.
+- Refused before Twig looks for it: a namespace not allowed, `..`, `\`, `:`, a null byte or a control character, an absolute path, an extension other than `.twig`. The template of a `Library` or a `Navigation` (its `templatePath`) follows the same rules; without it, the wrapper of the bundle is used.
+- A missing or refused template renders the fallback template, and the error is logged. The fallback template prints an HTML comment with `kernel.debug`, and nothing otherwise. A container whose template is missing therefore drops its blocks outside debug.
+
+The bundle ships only wrappers and the default container, in `templates/`:
+
+| Template | Variables |
+|----------|-----------|
+| `area/area.html.twig` | `tree`, `area`, `content`, `channel`, `context` |
+| `slot/slot.html.twig` | `block` (the layout block), `slot`, `content`, `channel`, `context` |
+| `library/library.html.twig`, `navigation/navigation.html.twig` | the variables of a block |
+| `container/default.html.twig` | the variables of a block (the default container created by the upgrade from 3.1) |
+| `fallback/fallback.html.twig` | the variables of a block |
+
+For each wrapper, `<name>/<name>.<channel>.html.twig` is used when it exists (a table for an email…), then `<name>/<name>.html.twig`. Override them in `templates/bundles/AustralContentBlockBundle/` (for example `templates/bundles/AustralContentBlockBundle/area/area.email.html.twig`).
+
+Variables of the template of a block:
+
+| Variable | |
+|----------|---|
+| `block` | the block (`Tree\Block`): `id`, `type`, `keyname`, `name`, `variant`, `values`, `styles`, `anchor`, `cssClass`, `block.style('align', 'lg')`… |
+| `values` | the values of its fields, by keyname of the field: every field has its key, `null` without value |
+| `data` | the result of its data provider, `[]` without |
+| `classes` | the classes of its styles and its free CSS class, in one string |
+| `styles` | its style values by axis, then by breakpoint (`{align: {base: 'center', lg: 'left'}}`) |
+| `anchor` | its `id` attribute, or `null` |
+| `content` | the HTML of the blocks it contains (container, library, navigation), safe |
+| `slots` | the HTML of each slot of a layout block, by name of the slot, safe |
+| `channel` | the channel of the render |
+| `context` | the `RenderContext`: `channel`, `format`, `locale`, `owner`, `request` (null for an email), `extra`, `debug`, `getRecipient()` |
+
+```twig
+{# templates/content-block/title/title.html.twig #}
+<div{% if anchor %} id="{{ anchor }}"{% endif %} class="block-title {{ classes }}">
+  {% if values.title %}<{{ values.title.tag }}>{{ values.title.text }}</{{ values.title.tag }}>{% endif %}
+  {{ values.text|austral_content_block_wysiwyg }}
+  {% if values.link and values.link.href %}
+    <a href="{{ values.link.href }}"{% if values.link.target %} target="{{ values.link.target }}" rel="{{ values.link.rel }}"{% endif %}>{{ values.link.label }}</a>
+  {% endif %}
+</div>
+```
+
+```twig
+{# a layout block #}
+<div class="grid {{ classes }}"><div>{{ slots.left ?? '' }}</div><div>{{ slots.right ?? '' }}</div></div>
+```
+
+On a channel of format `json`, the functions return the tree as JSON (safe in an HTML page): for each block `id`, `type`, `keyname`, `variant`, `values` (the wysiwyg texts cleaned), `data`, `styles`, `classes`, `anchor`, `cssClass`, `blocks`, `slots`.
+
+### Field types and values
+
+The type of a field (`EditorComponentType::getType()`) gives the value of `values.<keyname>`:
+
+| Type | Value | Options |
+|------|-------|---------|
+| `title` | `Value\Title` (`text`, `tag`) | `tags` (default `h2` … `h6`, `p`, `span`; a stored tag out of the list becomes the first one) |
+| `text` | string | |
+| `textarea` | string (print it with `\|nl2br` after escaping) | |
+| `wysiwyg` | `Value\RichText` (print it with `\|austral_content_block_wysiwyg`) | |
+| `email` | `Value\Link` of type `email` (`mailto:`), `null` when the address is not valid | |
+| `phone` | `Value\Link` of type `phone` (`tel:`) | |
+| `url` | `Value\Link` of type `external` | |
+| `number` | int or float, `null` out of `min` / `max` | `min`, `max`, `step` |
+| `date`, `time`, `datetime` | `\DateTimeImmutable` | |
+| `period` | `Value\Period` (`start`, `end`) | |
+| `color` | `Value\Color` (`name`, `getClass()`) | `palette` |
+| `choice` | `Value\Choice` (`values`, `labels`, `value`, `label`, `has()`); a value out of the choices is ignored | `choices`, `multiple`, `expanded` |
+| `switch` | bool, `false` without value | |
+| `image` | `Value\Image` (`url`, `alt`, `name`, `extension`, `isSvg()`) | |
+| `file` | `Value\File` (`url`, `name`, `extension`) | |
+| `video` | `Value\Video` (`provider` youtube, vimeo, hls or file, `url`, `id`, `embedUrl`, `thumbnail`, `title`, `ratio`, `isEmbedded()`) | `ratio` |
+| `embed` | `Value\Embed` (`url`, `host`, `title`, `ratio`) | `ratio` |
+| `object` | `Value\ObjectRef` (`class`, `id`): load it with `austral_content_block_object()` | `entityClass` |
+| `objects` | list of `Value\ObjectRef`, each once | `entityClass`, `max` |
+| `button` | `Value\Link` (`type`, `href`, `label`, `target`, `rel`, `title`, `anchor`, `picto`) | |
+| `address` | `Value\Address` (`street`, `complement`, `postcode`, `city`, `country`, `latitude`, `longitude`, `ratio`, `getLines()`, `hasCoordinates()`) | `ratio` |
+| `list` | list of rows, each row the values of the child fields by keyname | `min`, `max` |
+| `group` | the values of the child fields by keyname (its first row) | |
+| `separate` | no value, no key (an element of the admin form) | |
+| `graphicItem` | `Bridge\GraphicItems\GraphicItem` (`keyname`): `<twig:Austral:GraphicItem keyname="{{ values.picto.keyname }}"/>` (with graphic-items-bundle) | |
+
+- A field hidden by the variant of the block, a field of an unknown type, or a field with invalid options gives `null` (logged). Options that a type does not define are ignored.
+- Link types are a closed list: `internal`, `external`, `file`, `phone`, `email`. An unknown type gives no link. An external URL is http(s), protocol relative (made https), a path or an anchor, never `javascript:` or `data:`. `target` is only `_blank`, with `rel="noopener noreferrer"`.
+- `title`, `text` and the other strings are printed with the escaping of Twig. Never use `|raw` on a value.
+
+#### A field type of the application
+
+A field type implements `Austral\ContentBlockBundle\Field\FieldTypeInterface`, or extends `AbstractFieldType`:
+
+```php
+use Austral\ContentBlockBundle\Entity\Interfaces\ComponentValueInterface;
+use Austral\ContentBlockBundle\Field\AbstractFieldType;
+use Austral\ContentBlockBundle\Field\FieldContext;
+use Symfony\Component\OptionsResolver\OptionsResolver;
+
+final class RatingType extends AbstractFieldType
+{
+  public static function getName(): string
+  {
+    return 'rating';                                     // stored in EditorComponentType::type
+  }
+
+  public function configureOptions(OptionsResolver $resolver): void
+  {
+    $resolver->setDefault('max', 5)->setAllowedTypes('max', 'int');
+  }
+
+  protected function resolveValue(ComponentValueInterface $value, FieldContext $context): mixed
+  {
+    return min((int) $value->getContent(), $context->option('max'));
+  }
+}
+```
+
+- With `autoconfigure: true` (the default of the services of Symfony), the class is tagged `austral_content_block.field_type`; otherwise add the tag. A type is found by its name.
+- `resolve()` returns a scalar, a `\DateTimeImmutable`, a value object, an array of them or `null`: never an entity nor a service (the tree is serialisable), no HTTP call, no query.
+- `isDynamic()`: `true` when the value depends on the request; `hasValue()`: `false` for an element of the admin only; `normalize()`: normalises a value before it is saved (called by the admin when the form is submitted), throws `InvalidFieldValueException`. Its admin form is given by a `FieldFormBuilderInterface` (see [Field forms](#field-forms)); without one, the value is edited as a text.
+
+### Data providers
+
+A dynamic block (latest articles, contact form, list of the members…) gets data at each render from a data provider. Its component names it (`EditorComponent::setDataProvider('list-services')`); its values are the parameters of the provider; the result is the variable `data` of its template.
+
+```php
+use Austral\ContentBlockBundle\DataProvider\DataProviderInterface;
+use Austral\ContentBlockBundle\Render\RenderContext;
+use Austral\ContentBlockBundle\Tree\Block;
+
+final class ServicesProvider implements DataProviderInterface
+{
+  public function __construct(private readonly ServiceRepository $services) {}
+
+  public static function getName(): string
+  {
+    return 'list-services';
+  }
+
+  public function provide(Block $block, RenderContext $context): array
+  {
+    return ['services' => $this->services->findLatest((int) ($block->values['nb_element'] ?? 3), $context->owner)];
+  }
+}
+```
+
+- With `autoconfigure: true`, the class is tagged `austral_content_block.data_provider`; otherwise add the tag.
+- It is called at every render, never cached. `RenderContext` gives the channel, the format, the language, the owner of the blocks (`null` for a library or a navigation), the request (`null` for an email or the command line) and the `extra` values of the caller.
+- An unknown data provider gives `data = []` and a warning in the logs.
+
+### Targets: objects and internal links
+
+An entity is chosen in a field `object` / `objects`, loaded by the templates and resolved as an internal link only when it has the attribute `ContentBlockTarget`. Closed by default: without the attribute, nothing.
+
+```php
+use Austral\ContentBlockBundle\Attribute\ContentBlockTarget;
+
+#[ContentBlockTarget(label: 'pages.name', object: true, link: true, orderBy: 'position', orderType: 'ASC', enabledProperty: 'isPublished')]
+class Page extends Entity implements …
+```
+
+| Option | Default | |
+|--------|---------|---|
+| `label` | `null` | translation key (domain `austral`) of the entity in the admin |
+| `object` | `true` | can be chosen in the fields `object` and `objects` |
+| `link` | `true` | can be the target of an internal link |
+| `orderBy` | `null` | property sorting the list of the admin |
+| `orderType` | `ASC` | `ASC` or `DESC` |
+| `repositoryMethod` | `null` | method of the repository giving the list of the admin |
+| `enabledProperty` | `null` | bool property of an entity that can be disabled: a disabled entity is neither loaded nor resolved as a link |
+
+- A translated entity carries the attribute on its **master**; its current translation is used at render.
+- `enabledProperty` is read with `get<Property>()`, `is<Property>()` or `<property>()` on the entity, then on its current or referent translation. When no such method exists on the class nor on its translation class, a `LogicException` is thrown when the targets are read.
+- A field `object` with the option `entityClass` ignores a key of another class.
+
+### Internal links
+
+An internal link is stored unsigned: `link_entity_key` `<Class>:<id>` for a button, and the placeholder `#INTERNAL_LINK_<Class>:<id>#` in a wysiwyg text. When the tree is built, a link to a target with `link: true` becomes a signed placeholder `#INTERNAL_LINK_<ShortClass>:<id>_<signature>#` (HMAC-SHA256 with `kernel.secret`); a link to another class has no URL (`#` in a wysiwyg text). The final HTML or JSON replaces the signed placeholders by the URLs of the `LinkResolverInterface` of the application (seo-bundle), or by `#` when the entity cannot be resolved, is disabled, or there is no resolver.
+
+- The signature is never stored: changing `kernel.secret` or copying the database does not break the links.
+- A placeholder written by an editor or a visitor in a text, or returned by a data provider, is not signed: it stays plain text. A signed placeholder found in a stored text becomes `#`.
+- In a template, print `link.href` with the default escaping of Twig (`{{ link.href }}`): it keeps the placeholder intact. `|url_encode` and the `js` or `url` escaping strategies break it.
+
+### Videos and embeds
+
+- `video`: a YouTube URL (`watch?v=`, `youtu.be/`, `embed/`, `shorts/`, played with youtube-nocookie.com) or a Vimeo URL on a host of `embed.allowed_hosts`; an HLS stream (`.m3u8`) or a video file (`.mp4`, `.webm`, `.ogv`, `.ogg`, `.mov`) given by a path of the site (`/media/movie.mp4`) or by an https URL on a host of `embed.allowed_hosts`, without `.` or `..` segment. The URL is parsed again when the tree is built; no HTTP call is made at render. The title and the thumbnail are read with oEmbed when the value is saved (`Video\OEmbedResolver`: fixed YouTube and Vimeo endpoints, no private network, no redirection, short timeouts), and stored in the data of the value: the admin reads it again when the URL of a video changes.
+- `embed`: an https URL on a host of `embed.allowed_hosts`, without user, password, port, nor `.` or `..` segment (also percent-encoded). `www.google.com` is limited to `/maps/embed` and `/maps/embed/…`. Checked when the value is saved and again when the tree is built. Never raw HTML.
+
+```twig
+{% if values.map %}<iframe src="{{ values.map.url }}" title="{{ values.map.title }}" loading="lazy"></iframe>{% endif %}
+```
+
+### Styles
+
+The styles of a block give CSS classes, mobile first: `align-center` for the base value, `align-lg-left` from the breakpoint `lg` when the value differs from the lower one. The template gets them in `classes`, and the values in `block.style('align')` and `block.style('align', 'lg')` (the value of the lower breakpoints, then the base value).
+
+- The default value of an axis of the component applies when the block has none. A value out of the values of the axis falls back on the default value. A value that cannot be a CSS class (other than lowercase letters, digits, `_` and `-`) is ignored.
+- An axis that is not in `style_axes` (the axes `theme`, `option`, `size`, `layout` imported from 3.1) is kept: its classes are `<axis>-<value>`.
+- No detection of the device on the server: the breakpoints are CSS.
+
+```php
+$block->setStyle('align', 'center');                // every width
+$block->setStyle('align', 'left', 'lg');            // from the breakpoint "lg"
+$block->getStyles();                                // ['align' => ['base' => 'center', 'lg' => 'left']]
+```
+
+### Placement rules
+
+`Placement\PlacementRules::canPlace()` tells whether a component or a library can be placed at a place (`ParentContext`), with a reason. It is used by the admin: the render does not apply the restrictions. A block is placed only when both sides accept it:
+
+1. the component is enabled and has a template for the channel of the owner;
+2. the first level of an area is a container (any block for a `Guideline`), a container is only at the first level, a block goes in a container or in a declared slot;
+3. a library is `accessibleInContent` and does not contain the place;
+4. the `accepts` of the container or of the slot: `{"categories": […], "components": […], "layout": bool, "libraries": bool}`; a slot refuses the layout blocks by default;
+5. at most `layout_max_depth` layout blocks in each other;
+6. the restrictions of the component: `[{"value": "<owner class>:<all|id>", "condition": "include|exclude", "area": "<area|all>", "container": "<container keyname|all>"}]`; the class of a translation also matches its master.
+
+### Cache
+
+The cache of the blocks uses the render pool of [austral/cache-bundle](https://github.com/austral-project/cache-bundle) (`austral_cache.render`). It is used only when:
+
+- `AustralCacheBundle` is registered (without it the bundle renders without cache);
+- `austral_cache.enabled` **and** `austral_content_block.cache.enabled` are `true`:
+
+  ```yaml
+  # config/packages/austral_cache.yaml
+  austral_cache:
+    enabled: true
+  # config/packages/austral_content_block.yaml
+  austral_content_block:
+    cache:
+      enabled: true
+  ```
+
+- `RenderCache::disable()` of cache-bundle was not called, and the render does not have the option `cache: false` (`{{ austral_content_block(page, 'master', {cache: false}) }}`, for a preview).
+
+The pool must be private to the application: the cached trees and HTML contain the signed placeholders of the internal links.
+
+#### What is cached
+
+| Level | What | Key |
+|-------|------|-----|
+| 1, hydration | the tree of an area of an owner (`austral_content_block`), and the library or navigation of a keyname (`austral_library`, `austral_navigation`); a keyname that does not exist is cached too | owner, area, language, and the context of cache-bundle (locale, domain with domain-bundle…) / type, keyname, language and context |
+| 2, render | the HTML of a block whose `Block::isRenderCacheable()` is true: the render cache checkbox of its component (or library) is checked, it is not a navigation, and neither it nor a block it contains is dynamic (data provider, dynamic field type) | block, channel, language and context |
+
+Never cached, at every render:
+
+- the data providers (the tree keeps their parameters, the values of the block);
+- the current link of a navigation, and the blocks under a navigation (level 2 is not used there; the navigation itself is cached at level 1);
+- the replacement of the placeholders of the internal links (the cached trees and HTML keep the signed placeholders: a change of the linked page needs no invalidation);
+- level 2 for a render with `extra` values (the recipient of an email…).
+
+A page with one library: 5 queries without cache (cold), 0 with a warm cache (also after `EntityManager::clear()`), apart from the data providers.
+
+#### Templates of a cached block
+
+A block cached at level 2 is rendered once for every page, visitor and request. Its template receives a reduced context: `context.owner` and `context.request` are `null`. Its template must not use:
+
+- `app.user`, `app.request`, `app.session`, `csrf_token()`, `context.owner`, `context.request`, or anything about the visitor or the page;
+- other entities than its own values and the objects of its fields `object` / `objects`;
+- `austral_content_block()`, `austral_library()` and `austral_navigation()`: in a cached block they render `''` and log a warning (their links and current link would be frozen). Place the navigations outside the cached blocks, in the layout.
+
+Never pass request data (query parameters…) to `austral_library()` or `austral_navigation()`: their trees are cached by keyname.
+
+#### Invalidation
+
+After a flush, `Cache\ContentBlockCacheListener` invalidates the entries by tags:
+
+| Entity saved | Invalidated |
+|--------------|-------------|
+| `Component`, `ComponentValue` | the trees and renders of the owner of the block (tag `austral.content_block.owner.<class>.<id>`) |
+| an owner (page, translation of a library or a navigation…) | its owner tag; for a translation of a `Library` or a `Navigation`, also the tags of its master |
+| `EditorComponent`, `EditorComponentType` | the trees and renders that use the component (`austral.content_block.editor_component.<id>`) |
+| `Library`, `Navigation` | its tag (`austral.content_block.library.<id>`) and the tag of its keyname, the old one and the new one when it changes (`austral.content_block.keyname.<library\|navigation>.<keyname>`): a library created with a keyname that was missing is found |
+| an entity of a field `object` / `objects` | the renders that show it (entity tag of cache-bundle, `EntityCacheListener`) |
+| any translation (`TranslateChildInterface`) | the entity tag of its master |
+
+Not followed:
+
+- the other entities shown by a cached template (relations of an object);
+- a custom picto of graphic-items-bundle changed: the `graphicItem` values are cached by keyname, clear the cache;
+- changes made outside Doctrine (DQL, SQL): clear the cache.
+
+Clear every entry of the bundle with the public service `austral.content_block.cache` (`ContentBlockCache::clear()`, the button "Clear the cache of the blocks" of the admin), or with `php bin/console austral:cache:rebuild` (or `--render`) of cache-bundle.
+
+The keys contain a fingerprint of `kernel.secret`: after a rotation of the secret, the cache is cold (the signed placeholders change), nothing is served from the old entries.
+
+#### Value classes of the application
+
+A cached tree is stored with PHP `serialize()` and read with `unserialize()` limited to a list of classes: the value objects of the bundle and of its bridges, and the classes declared by the application. A field type of the application that returns its own value object declares its class with the tag `austral_content_block.value_class`:
+
+```yaml
+# config/services.yaml
+App\Field\RatingType:
+  tags:
+    - { name: austral_content_block.field_type }
+    - { name: austral_content_block.value_class, class: App\Value\Rating }
+```
+
+- The class must be `final`, immutable (`readonly` recommended), hold no entity and no service, and must not define `__wakeup()`, `__unserialize()` nor `__destruct()` nor implement `Serializable`: otherwise the container is not built (`InvalidArgumentException`). A missing or unknown `class` attribute also stops the build.
+- A tree that holds an object of a class not declared is not cached: it is built at each request and a notice is logged.
+
+### Deletion
+
+- An entity with blocks is deleted: its blocks and their values are deleted in the same flush; a deleted master deletes the blocks of its translations.
+- An `EditorComponent` used by blocks is not deleted: `EditorComponentInUseException`.
+- A `Library` placed as a block is not deleted: `LibraryInUseException`.
+- A field (`EditorComponentType`) is deleted: its values are deleted.
+
+The two exceptions extend `ContentBlockInUseException` (`getName()`, `getCount()`) and are translatable (domain `austral`, keys `content_block.errors.editor_component_in_use` and `content_block.errors.library_in_use`). `ComponentRepository::countByEditorComponent()` and `countByLibrary()` give the number of blocks before a deletion.
+
+### Libraries and navigations by domain
+
+With [austral/domain-bundle](https://github.com/austral-project/domain-bundle), the libraries, navigations and guidelines are filtered by domain (`src/Bridge/Domain/`, nothing to configure): one by domain with the same keyname, and the ones without domain are shared by all the domains. A `DomainFilter` attribute written on the class of the application is kept. The pair (keyname, domain) is unique for the libraries and for the navigations.
+
+## Administration
+
+With [austral/admin-bundle](https://github.com/austral-project/admin-bundle), the modules are added to the back office (`src/Bridge/Admin/`, added by `prepend()`):
+
+| Module | Path | Role | |
+|--------|------|------|---|
+| Navigation | `navigation` | `ROLE_NAVIGATION`… | the menus (`Navigation`), by domain and language, and the editor of their links |
+| **Content Block** (container) | `content-block` | | |
+| Editor Component (sortable) | `content-block/editor` | `ROLE_CONTENT_BLOCK_EDITOR`… | the models of the blocks |
+| Library | `content-block/library` | `ROLE_CONTENT_BLOCK_LIBRARY`… | the reusable fragments, by domain and language, and the editor of their blocks |
+| Guideline (sortable) | `content-block/guideline` | `ROLE_CONTENT_BLOCK_GUIDELINE`… | the demonstration pages of the components |
+| Content Block cache (page module, not in the navigation) | `content-block/cache` | `ROLE_CONTENT_BLOCK_CACHE`… | the button "Clear the cache of the blocks" |
+| Content Block preview (page module, not in the navigation) | `content-block-preview` | `ROLE_CONTENT_BLOCK_PREVIEW`… | the preview of a block in the editor |
+
+The roles follow the paths, as every module of admin-bundle (`ROLE_<PATH>`, then `_CREATE`, `_EDIT`, `_DELETE`… for the actions): `php bin/console austral:admin:roles` creates them. Give the roles of the preview and of the cache to the groups that edit blocks and manage the components. Change or disable a module in the configuration of admin-bundle:
+
+```yaml
+austral_admin:
+  modules:
+    navigation: { enabled: false }
+    content-block:
+      children:
+        guideline: { enabled: false }
+```
+
+The entity managers of the modules are public: `austral.entity_manager.content_block.editor_component`, `.library`, `.navigation`, `.guideline`.
+
+### The editor of the blocks of an entity
+
+The Admin of an entity with blocks adds one editor by area in its `configureFormMapper()`:
+
+```php
+use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockField;
+
+public function configureFormMapper(FormMapper $formMapper): void
+{
+  $formMapper->addFieldset('content', 'fieldset.content')
+    ->add(ContentBlockField::create('master'))
+    ->add(ContentBlockField::create('description', ['label' => 'fields.description.entitled']));
+}
+```
+
+Option `owner`, for the [three cases](#an-entity-with-blocks):
+
+| `owner` | Blocks edited |
+|---------|---------------|
+| `auto` (default) | the object of the form when it carries blocks, else its current translation |
+| `object` | the object (a master that carries the blocks shared by its languages) |
+| `translation` | its current translation (blocks by language), even when the master carries blocks too |
+
+The field is named `contentBlocks_<area>`. The blocks are saved with the entity, in the same POST (CSRF token of the form) and the same transaction, before its flush. The bundle adds its form theme `@AustralContentBlock/admin/form/content-block-editor.html.twig` to `twig.form_themes`.
+
+In the editor:
+
+- each block is collapsed, with its picture or picto, its name and a summary; a click opens it;
+- the panel "Add a container" / "Add a block" (left) lists the components and the libraries (`accessibleInContent`) allowed at the place, by category, with a search: only what the placement rules accept there (parent `accepts`, restrictions, template for the channel of the owner, depth of the layout blocks); click or drag a candidate to its place; the "+" buttons between the blocks insert at a precise position;
+- the toolbar of a block, on hover, on focus and always on a touch screen: move up / down, duplicate, enable / disable, settings, preview, delete (with a confirmation);
+- the settings panel (right): the style axes of the component (one value, and "different on <breakpoint>" for the responsive axes), the anchor, the CSS class, the state. One panel is open at a time; `Escape` closes it;
+- the variants of a component are radio buttons in the block: they show or hide its fields;
+- the slots of a layout block are drop zones: blocks move by drag and drop between containers and slots;
+- keyboard: every action is a button; move up / down crosses to the previous or next container or slot at the ends of a list, when the place accepts the block; each change is announced in a live region;
+- the preview shows the **saved** block (a change of the form is visible after the save), rendered by the engine with its disabled blocks and without cache, in a sandboxed frame with its own Content-Security-Policy. It needs the role of the preview and the right to edit the owner. Add the stylesheets of the site by overriding `templates/bundles/AustralContentBlockBundle/admin/preview/preview.html.twig`.
+
+The server checks every block added or moved with the placement rules again, the anchor and the CSS class, and the required fields visible in the variant. A block that did not move is not checked again. A duplicated block gets a copy of the files of its source, at every depth of its lists and groups.
+
+### The components
+
+The form of an `EditorComponent`:
+
+- name, keyname, category, picture, picto (graphic-items-bundle), container and layout flags;
+- a template by render channel: a path for a channel of format `html`, a switch for a channel of format `json`;
+- the variants, one of them the default;
+- the style axes: the axes of `style_axes`, their allowed values and **one** default value;
+- the slots of a layout block, with what each one accepts, and what a container accepts;
+- the restrictions (include / exclude, by owner class, area, container);
+- the data provider, among the registered ones;
+- the checkbox "Keep the render in cache": only for a template that depends on the values of the block only (see [Templates of a cached block](#templates-of-a-cached-block));
+- the tree of the fields: name, keyname, type among the registered field types and its options, required, variants, the fields of a list or a group; each field shows the number of its values, deleted with it.
+
+"Used by" lists the owners of its blocks, their area and a link to their edit page. A component (or a library) still used is not deleted: a translated message, and the user goes back to the list.
+
+When the cache of the blocks is enabled and the user has the role of the cache module, the list of the components has the button "Clear the cache of the blocks" (POST and CSRF token; a GET is refused with a 405).
+
+### Field forms
+
+Each field type has its admin form, built with the fields of form-bundle by a `FieldFormBuilderInterface`:
+
+| Types | Form |
+|-------|------|
+| `title`, `text`, `email`, `phone`, `url`, `number`, `color`, `embed`, `video` | an input (`title`: also its tag among the `tags` of the field; `embed`, `video`: a URL) |
+| `textarea`, `wysiwyg` | a textarea or the wysiwyg editor; `wysiwyg` with the tool of the internal links |
+| `date`, `time`, `datetime`, `period` | date inputs |
+| `choice`, `switch` | the choices of the field, a switch |
+| `image`, `file` | the upload fields of entity-file-bundle (croppers, alternative text, name) |
+| `object`, `objects` | the enabled entities of the targets with `object: true`; `objects` keeps the order given in the editor (up / down / remove) |
+| `button` | the text, the type among the closed list, and for each type its target (an entity of a target with `link: true`, stored `<Class>:<id>`; a URL; a file; a phone; an email), anchor, title, new window, picto |
+| `address` | the address and its coordinates |
+| `list`, `group` | the rows of the child fields (add, remove, sort with buttons) |
+| `graphicItem` | the selector of graphic-items-bundle (also for the picto of a `button`) |
+
+- Tool of the internal links of a `wysiwyg` field: choose a target, copy its placeholder `#INTERNAL_LINK_<Class>:<id>#` and paste it as the URL of a link of the text. It is stored unsigned and signed at render.
+- The value is normalised by its field type when the form is submitted: an error of `normalize()` is shown on the field. The oEmbed of a video is read again when its URL changes.
+- Only the `wysiwyg` values are cleaned by the HTML sanitizer when they are saved (and again at render). The other values are stored as typed and escaped by Twig.
+
+A field type of the application gets its form from a builder of the application; without one, its value is edited as a text:
+
+```php
+use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormBuilderInterface;
+use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
+use Austral\FormBundle\Field\NumberField;
+use Austral\FormBundle\Mapper\FormMapper;
+
+final class RatingFieldFormBuilder implements FieldFormBuilderInterface
+{
+  public function supports(string $type): bool
+  {
+    return 'rating' === $type;
+  }
+
+  public function build(FormMapper $mapper, FieldFormContext $context): void
+  {
+    // The object of the mapper is the ComponentValue ($context->value): its columns content, date, image, file, link*, data
+    $mapper->add(NumberField::create('content', ['label' => $context->label(), 'required' => $context->isRequired()]));
+  }
+}
+```
+
+With `autoconfigure: true`, the class is tagged `austral_content_block.field_form_builder`; otherwise add the tag. The first builder that supports a type builds its form, by priority of the tag: the builders of the application (priority 0) come before the ones of the bundle (-100).
+
+### Assets
+
+The editor has a script and styles (`assets/components/content-block-editor/`); no compiled file is shipped. The `encore.mjs` of the bundle is detected by the `encore.mjs` of admin-bundle (`vendor/austral/*/encore.mjs`), which adds `assets/admin.js` to the entry of the administration: nothing to add to `webpack.config.mjs`. Run `npm run build` after the installation.
 
 ## Documentation
 

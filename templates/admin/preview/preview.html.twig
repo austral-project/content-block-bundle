@@ -1,0 +1,28 @@
+{#
+ # This file is part of the Austral ContentBlock Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Page of the preview of a block (ContentBlockPreviewAdmin), loaded in a sandboxed frame of the editor: no script. The
+ # application adds the stylesheets of its site by overriding this template
+ # (templates/bundles/AustralContentBlockBundle/admin/preview/preview.html.twig), in the block "stylesheets" (same origin:
+ # the Content-Security-Policy of the page allows the styles of the site only). Variables: content (HTML of the block,
+ # rendered by the engine, a Markup), block (Block, null when it has no template for the channel).
+ #}
+<!DOCTYPE html>
+<html lang="{{ app.request.locale|default('en') }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{ 'content_block.editor.actions.preview'|trans({}, 'austral') }}</title>
+  {%- block stylesheets -%}{%- endblock -%}
+</head>
+<body class="content-block-preview">
+  {%- if content|length > 0 -%}
+    {{- content -}}
+  {%- else -%}
+    <p>{{ 'content_block.editor.preview_empty'|trans({}, 'austral') }}</p>
+  {%- endif -%}
+</body>
+</html>

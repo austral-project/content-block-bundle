@@ -1,0 +1,215 @@
+<?php
+
+/*
+ * This file is part of the Austral ContentBlock Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace Austral\ContentBlockBundle\Tests\Fixtures\Admin;
+
+use Austral\AdminBundle\AustralAdminBundle;
+use Austral\CacheBundle\AustralCacheBundle;
+use Austral\ContentBlockBundle\AustralContentBlockBundle;
+use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\Group;
+use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\Role;
+use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\User;
+use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\WebPage;
+use Austral\ContentBlockBundle\Tests\Fixtures\Entity;
+use Austral\DesignBundle\AustralDesignBundle;
+use Austral\EntityBundle\AustralEntityBundle;
+use Austral\EntityBundle\EntityManager\EntityManager;
+use Austral\EntityFileBundle\AustralEntityFileBundle;
+use Austral\EntityTranslateBundle\AustralEntityTranslateBundle;
+use Austral\FilterBundle\AustralFilterBundle;
+use Austral\FormBundle\AustralFormBundle;
+use Austral\HttpBundle\AustralHttpBundle;
+use Austral\ListBundle\AustralListBundle;
+use Austral\SecurityBundle\AustralSecurityBundle;
+use Austral\SecurityBundle\Entity\Interfaces\GroupInterface;
+use Austral\SecurityBundle\Entity\Interfaces\RoleInterface;
+use Austral\SecurityBundle\Entity\Interfaces\UserInterface;
+use Austral\ToolsBundle\AustralToolsBundle;
+use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
+use Psr\Log\LogLevel;
+use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
+use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
+use Symfony\Bundle\SecurityBundle\SecurityBundle;
+use Symfony\Bundle\TwigBundle\TwigBundle;
+use Symfony\Component\Config\Loader\LoaderInterface;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpKernel\Kernel;
+use Symfony\Component\HttpKernel\Log\Logger;
+use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
+use Symfony\UX\TwigComponent\TwigComponentBundle;
+
+/**
+ * Application of the functional tests of the admin of the content blocks: admin-bundle on SQLite, the module "pages"
+ * (Page, editor of the area "master") and the modules of content-block-bundle, with the cache of cache-bundle
+ * (filesystem pool in the cache directory).
+ */
+final class AdminKernel extends Kernel
+{
+  use MicroKernelTrait;
+
+  /**
+   * {@inheritDoc}
+   */
+  public function registerBundles(): iterable
+  {
+    yield new FrameworkBundle();
+    yield new SecurityBundle();
+    yield new TwigBundle();
+    yield new TwigComponentBundle();
+    yield new DoctrineBundle();
+    yield new AustralToolsBundle();
+    yield new AustralEntityBundle();
+    yield new AustralHttpBundle();
+    yield new AustralEntityFileBundle();
+    yield new AustralEntityTranslateBundle();
+    yield new AustralFormBundle();
+    yield new AustralListBundle();
+    yield new AustralFilterBundle();
+    yield new AustralSecurityBundle();
+    yield new AustralDesignBundle();
+    yield new AustralAdminBundle();
+    yield new AustralCacheBundle();
+    yield new AustralContentBlockBundle();
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getProjectDir(): string
+  {
+    return \dirname(__DIR__, 3);
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getCacheDir(): string
+  {
+    return sys_get_temp_dir().'/austral-content-block-admin-tests/cache';
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getLogDir(): string
+  {
+    return sys_get_temp_dir().'/austral-content-block-admin-tests/logs';
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  protected function configureContainer(ContainerBuilder $container, LoaderInterface $loader): void
+  {
+    $loader->load(function (ContainerBuilder $container): void {
+      $container->loadFromExtension('framework', [
+        'secret' => 'test-secret',
+        'test' => true,
+        'http_method_override' => false,
+        'handle_all_throwables' => true,
+        'php_errors' => ['log' => true],
+        'session' => ['storage_factory_id' => 'session.storage.factory.mock_file'],
+        'csrf_protection' => true,
+        'form' => true,
+        'validation' => ['email_validation_mode' => 'html5'],
+        'translator' => ['default_path' => '%kernel.project_dir%/translations', 'fallbacks' => ['en']],
+        'default_locale' => 'en',
+        'property_access' => true,
+        'router' => ['utf8' => true],
+      ]);
+      $container->loadFromExtension('twig', ['strict_variables' => true]);
+      $container->loadFromExtension('twig_component', ['anonymous_template_directory' => 'components/']);
+      $container->loadFromExtension('doctrine', [
+        'dbal' => ['driver' => 'pdo_sqlite', 'memory' => true],
+        'orm' => [
+          'mappings' => [
+            'ContentBlockTest' => ['type' => 'attribute', 'dir' => \dirname(__DIR__).'/Entity', 'prefix' => 'Austral\ContentBlockBundle\Tests\Fixtures\Entity', 'is_bundle' => false],
+            'AdminTest' => ['type' => 'attribute', 'dir' => __DIR__.'/Entity', 'prefix' => 'Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity', 'is_bundle' => false],
+          ],
+          'resolve_target_entities' => [UserInterface::class => User::class, RoleInterface::class => Role::class, GroupInterface::class => Group::class],
+        ],
+      ]);
+      $container->loadFromExtension('austral_cache', []);
+      $container->loadFromExtension('austral_content_block', [
+        'entities' => [
+          'component' => Entity\Component::class,
+          'component_value' => Entity\ComponentValue::class,
+          'editor_component' => Entity\EditorComponent::class,
+          'editor_component_type' => Entity\EditorComponentType::class,
+          'library' => Entity\Library::class,
+          'library_translate' => Entity\LibraryTranslate::class,
+          'navigation' => Entity\Navigation::class,
+          'navigation_translate' => Entity\NavigationTranslate::class,
+          'guideline' => Entity\Guideline::class,
+        ],
+        'cache' => ['enabled' => true],
+      ]);
+      $container->loadFromExtension('austral_security', [
+        'entities' => ['user' => User::class, 'role' => Role::class, 'group' => Group::class],
+      ]);
+      $container->loadFromExtension('security', [
+        'role_hierarchy' => ['ROLE_ROOT' => ['ROLE_ADMIN_ACCESS', 'ROLE_USER_ACCESS']],
+        'password_hashers' => [UserInterface::class => 'plaintext'],
+        'providers' => ['austral_security_user' => ['id' => 'austral.security.user_provider']],
+        'firewalls' => [
+          'austral_admin' => [
+            'pattern' => '^%austral_admin.path%',
+            'host' => '%austral_admin.host%',
+            'lazy' => true,
+            'provider' => 'austral_security_user',
+            'user_checker' => 'austral.security.user_checker',
+            'form_login' => [
+              'login_path' => 'austral_admin_security_login',
+              'check_path' => 'austral_admin_security_login',
+              'default_target_path' => 'austral_admin_index',
+              'enable_csrf' => true,
+            ],
+            'logout' => ['path' => 'austral_admin_security_logout', 'target' => 'austral_admin_security_login'],
+          ],
+        ],
+        'access_control' => [
+          ['path' => '^%austral_admin.path%/(login|logout|password)', 'host' => '%austral_admin.host%', 'roles' => 'PUBLIC_ACCESS'],
+          ['path' => '^%austral_admin.path%', 'host' => '%austral_admin.host%', 'roles' => 'ROLE_ADMIN_ACCESS'],
+        ],
+      ]);
+      $container->loadFromExtension('austral_admin', [
+        'build' => __DIR__.'/build/entrypoints.json',
+        'languages' => ['content' => []],
+        'modules' => [
+          'pages' => [
+            'name' => 'Pages',
+            'class' => PageAdmin::class,
+            'entity_manager' => 'test.entity_manager.page',
+            'navigation' => ['position' => 10],
+          ],
+        ],
+      ]);
+
+      // The critical errors only (a 500) on the output of the tests
+      $container->register('logger', Logger::class)->setArguments([LogLevel::CRITICAL, 'php://stderr']);
+      $container->register('test.entity_manager.page', EntityManager::class)
+        ->setArguments([new Reference('doctrine.orm.entity_manager'), new Reference('event_dispatcher'), WebPage::class])
+        ->setPublic(true);
+      $container->register(PageAdmin::class, PageAdmin::class)->addTag('austral.admin')->setPublic(true);
+    });
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  protected function configureRoutes(RoutingConfigurator $routes): void
+  {
+    $routes->import('.', 'austral_admin');
+  }
+}
