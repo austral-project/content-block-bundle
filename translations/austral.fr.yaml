@@ -350,6 +350,9 @@ pages:
     navigation:
       singular:                                 Navigation
       plural:                                   Navigations
+    contentBlockEditor:
+      singular:                                 Éditeur de composant
+      plural:                                   Éditeurs de composant
     contentBlock:
       singular:                                 Bloc de contenu
       plural:                                   Blocs de contenu

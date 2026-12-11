@@ -24,8 +24,8 @@ use Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
 use Austral\FilterBundle\Filter\SearchFilter;
+use Austral\FormBundle\Field\ChoiceField;
 use Austral\FormBundle\Field\CollectionEmbedField;
-use Austral\FormBundle\Field\SwitchField;
 use Austral\FormBundle\Field\TemplateField;
 use Austral\FormBundle\Field\TextField;
 use Austral\FormBundle\Layout\Fieldset;
@@ -114,8 +114,39 @@ class LibraryAdmin extends Admin
       ->add(TextField::create('templatePath', ['label' => 'content_block.library.fields.template_path', 'helper' => 'content_block.library.helpers.template_path', 'visible' => $isRoot]));
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
       ->add(self::translatedEnabled())
-      ->add(SwitchField::create('accessibleInContent', ['label' => 'content_block.library.fields.accessible_in_content', 'helper' => 'content_block.library.helpers.accessible_in_content']))
-      ->add(SwitchField::create('renderCache', ['label' => 'content_block.editor_component.fields.render_cache', 'helper' => 'content_block.editor_component.helpers.render_cache']));
+      ->add(ChoiceField::create('accessibleInContent', [
+        'choices.status.no' => ['value' => false, 'colors' => [
+          'backgroundHighlight' => 'var(--color-2-10)',
+          'colorChecked' => 'var(--color-2-md)',
+          'colorHover' => 'var(--color-2-md)',
+        ]],
+        'choices.status.yes' => ['value' => true, 'colors' => [
+          'backgroundHighlight' => 'var(--others-info-succes-lg)',
+          'colorChecked' => 'var(--others-info-succes-sg)',
+          'colorHover' => 'var(--others-info-succes-sg)',
+        ]],
+      ], [
+        'direction' => ChoiceField::DIRECTION_VERTICAL,
+        'label' => 'content_block.library.fields.accessible_in_content',
+        'helper' => 'content_block.library.helpers.accessible_in_content',
+      ]))
+      ->add(ChoiceField::create('renderCache', [
+        'choices.status.no' => ['value' => false, 'colors' => [
+          'backgroundHighlight' => 'var(--color-2-10)',
+          'colorChecked' => 'var(--color-2-md)',
+          'colorHover' => 'var(--color-2-md)',
+        ]],
+        'choices.status.yes' => ['value' => true, 'colors' => [
+          'backgroundHighlight' => 'var(--others-info-succes-lg)',
+          'colorChecked' => 'var(--others-info-succes-sg)',
+          'colorHover' => 'var(--others-info-succes-sg)',
+        ]],
+      ], [
+        'direction' => ChoiceField::DIRECTION_VERTICAL,
+        'label' => 'content_block.editor_component.fields.render_cache',
+        'helper' => 'content_block.editor_component.helpers.render_cache',
+      ]));
+
     $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
       ->add(self::translatedName())
       ->add(TextField::create('cssClass', ['label' => 'content_block.editor.css_class']))

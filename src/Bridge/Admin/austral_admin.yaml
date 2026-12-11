@@ -70,6 +70,8 @@ austral_admin:
           translate:              male_c
           navigation:
             enabled:              false
+          tile:
+            enabled:              false
           actions:
             index:                clear
     # Page module of the preview of a block in the editor (GET, HTML of a sandboxed frame). The user also needs the right

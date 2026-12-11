@@ -38,6 +38,7 @@ use Austral\ContentBlockBundle\Field\FieldTypeRegistry;
 use Austral\Contracts\Action\Action;
 use Austral\FilterBundle\Filter\ChoiceFilter;
 use Austral\FilterBundle\Filter\SearchFilter;
+use Austral\FormBundle\Field\ChoiceField;
 use Austral\FormBundle\Field\CollectionEmbedField;
 use Austral\FormBundle\Field\SelectField;
 use Austral\FormBundle\Field\SwitchField;
@@ -234,9 +235,50 @@ class EditorComponentAdmin extends Admin
   {
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
       ->add(SwitchField::create('isEnabled'))
-      ->add(SwitchField::create('isContainer', ['label' => 'content_block.editor_component.fields.is_container', 'helper' => 'content_block.editor_component.helpers.is_container']))
-      ->add(SwitchField::create('isGuidelineView', ['label' => 'content_block.editor_component.fields.is_guideline_view']))
-      ->add(SwitchField::create('renderCache', ['label' => 'content_block.editor_component.fields.render_cache', 'helper' => 'content_block.editor_component.helpers.render_cache']));
+      ->add(ChoiceField::create('isEnabled', [
+        'choices.status.no' => ['value' => false, 'colors' => [
+          'backgroundHighlight' => 'var(--color-2-10)',
+          'colorChecked' => 'var(--color-2-md)',
+          'colorHover' => 'var(--color-2-md)',
+        ]],
+        'choices.status.yes' => ['value' => true, 'colors' => [
+          'backgroundHighlight' => 'var(--others-info-succes-lg)',
+          'colorChecked' => 'var(--others-info-succes-sg)',
+          'colorHover' => 'var(--others-info-succes-sg)',
+        ]],
+      ], ['direction' => ChoiceField::DIRECTION_VERTICAL]))
+      ->add(ChoiceField::create('isContainer', [
+        'choices.status.no' => ['value' => false, 'colors' => [
+          'backgroundHighlight' => 'var(--color-2-10)',
+          'colorChecked' => 'var(--color-2-md)',
+          'colorHover' => 'var(--color-2-md)',
+        ]],
+        'choices.status.yes' => ['value' => true, 'colors' => [
+          'backgroundHighlight' => 'var(--others-info-succes-lg)',
+          'colorChecked' => 'var(--others-info-succes-sg)',
+          'colorHover' => 'var(--others-info-succes-sg)',
+        ]],
+      ], [
+        'direction' => ChoiceField::DIRECTION_VERTICAL,
+        'label' => 'content_block.editor_component.fields.is_container',
+        'helper' => 'content_block.editor_component.helpers.is_container',
+      ]))
+      ->add(ChoiceField::create('renderCache', [
+        'choices.status.no' => ['value' => false, 'colors' => [
+          'backgroundHighlight' => 'var(--color-2-10)',
+          'colorChecked' => 'var(--color-2-md)',
+          'colorHover' => 'var(--color-2-md)',
+        ]],
+        'choices.status.yes' => ['value' => true, 'colors' => [
+          'backgroundHighlight' => 'var(--others-info-succes-lg)',
+          'colorChecked' => 'var(--others-info-succes-sg)',
+          'colorHover' => 'var(--others-info-succes-sg)',
+        ]],
+      ], [
+        'direction' => ChoiceField::DIRECTION_VERTICAL,
+        'label' => 'content_block.editor_component.fields.render_cache',
+        'helper' => 'content_block.editor_component.helpers.render_cache',
+      ]));
 
     $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
       ->add(TextField::create('name', ['required' => true, 'constraints' => [new NotBlank(message: 'errors.required')]]))
