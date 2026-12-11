@@ -27,7 +27,6 @@ use Doctrine\Common\Collections\Collection;
  *                 channel of format json, no template: the entry is the permission)
  *   variants:     {"simple": {"label": "Simple", "default": true}, "advanced": {"label": "Advanced", "default": false}}
  *   styleAxes:    {"align": {"values": {"left": "Left", "center": "Center"}, "default": "left"}}
- *   slots:        {"left": {"label": "Left", "accepts": {…}}, "right": {"label": "Right", "accepts": {…}}}
  *   accepts:      {"categories": ["default"], "components": ["title", "text"], "layout": false} (empty: all)
  *   restrictions: [{"value": "Page:all", "condition": "include", "area": "all"}]
  *
@@ -307,24 +306,17 @@ interface EditorComponentInterface
 
   /**
    * getSlots
-   * Slots of a layout block, by name.
+   * Slots of a layout block, by keyname: its group fields that can receive blocks (GroupType::OPTION_SLOT, not in a
+   * list), read in the tree of the fields: {"left": {"label": "Left", "accepts": {"categories": [], "components": [],
+   * "layout": false, "libraries": true}}}.
    *
    * @return array<string, array<string, mixed>>
    */
   public function getSlots(): array;
 
   /**
-   * setSlots
-   *
-   * @param array<string, array<string, mixed>> $slots
-   *
-   * @return $this
-   */
-  public function setSlots(array $slots): static;
-
-  /**
    * isLayout
-   * Whether the component is a layout block (it declares slots).
+   * Whether the component is a layout block (it has at least one slot group).
    *
    * @return bool
    */

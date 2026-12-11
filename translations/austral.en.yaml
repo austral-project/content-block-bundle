@@ -246,7 +246,6 @@ content_block:
       dynamic:                                  Dynamic block
       variants:                                 Variants
       styles:                                   Style axes
-      slots:                                    Slots
       accepts:                                  Allowed content
       restrictions:                             Where this component can be placed
       fields:                                   Fields
@@ -260,7 +259,6 @@ content_block:
       no_data_provider:                         No data provider
       label:                                    Label
       default_variant:                          Default variant
-      slots:                                    Slots (layout block)
       accepts_categories:                       Categories accepted
       accepts_components:                       Components accepted
       accepts_layout:                           Accepts the layout blocks
@@ -275,18 +273,29 @@ content_block:
       is_required:                              Required
       field_variants:                           Variants showing the field
       children:                                 Fields of the list / group
+      field_name:                               Label
+      field_keyname:                            Keyname
     options:
-      tags:                                     Tags of the title
-      choices:                                  Choices
-      multiple:                                 Several choices
-      expanded:                                 Buttons instead of a list
+      tags:                                     Heading tags offered
+      choices:                                  Choices offered
+      multiple:                                 Allow several choices
+      expanded:                                 Show the choices as buttons
       min:                                      Minimum
       max:                                      Maximum
-      step:                                     Step
-      ratio:                                    Ratio
-      palette:                                  Palette
-      entity_class:                             Objects of
-      all_targets:                              Every target
+      step:                                     Step between two values
+      ratio:                                    Display proportions
+      palette:                                  Colors offered
+      entity_class:                             Type of the objects to choose
+      all_targets:                              Every type of object
+      direction:                                Layout of the fields of the group
+      slot:                                     Can receive blocks
+      slot_categories:                          Categories of blocks accepted
+      slot_components:                          Blocks accepted
+      slot_layout:                              Accepts layout blocks
+      slot_libraries:                           Accepts blocks of the libraries
+    directions:
+      col:                                      'One below the other (column)'
+      row:                                      'Side by side (row)'
     restrictions:
       include:                                  Only there
       exclude:                                  Never there
@@ -297,7 +306,6 @@ content_block:
       no_default:                               No default value
     actions:
       add_variant:                              Add a variant
-      add_slot:                                 Add a slot
       add_restriction:                          Add a restriction
       add_field:                                Add a field
     helpers:
@@ -311,23 +319,51 @@ content_block:
       template_json:                            'Available on this channel (format json: no template).'
       variants:                                 'Versions of the block showing more or fewer fields (e.g. simple, advanced); one is the default.'
       styles:                                   'Choose the axes used by the component, their values and one default value.'
-      slots:                                    'A layout block declares slots where other blocks go (e.g. left, right).'
-      accepts:                                  'What a container accepts (empty: every block).'
+      accepts:                                  'What a container accepts (empty: every block). A slot of a layout block has its own settings, on its group field.'
       restrictions:                             'Where the block may go: owner class (short name or "all"), owner id ("all"), area and container ("all").'
       restriction_owner:                        'Short classname of the owner (Page, Service…) or "all".'
       field_keyname:                            'Letters, digits, "_", "-": the name of the value in the templates.'
       field_variants:                           'Keynames of the variants separated by commas; empty: always shown.'
-      tags:                                     'Tags allowed separated by commas (h2, h3, p…), the first one by default.'
-      choices:                                  'One choice by line: "value: Label".'
-      ratio:                                    'Name of a ratio of the design system (square, widescreen…).'
-      palette:                                  'Names of the colors of the design system separated by commas; empty: every color.'
+      tags:                                     'HTML tags the editor can choose for the title, separated by commas (e.g. h2, h3, p); the first one is the default.'
+      choices:                                  'One choice per line, written "value: Label" (e.g. "red: Red"); a value alone is also its label.'
+      ratio:                                    'Proportions (width:height) of the video, the embedded page or the map: a value of the style axis "ratio" of the design system (e.g. square, widescreen). Empty: the default proportions.'
+      palette:                                  'Names of the colors of the design system the editor can choose, separated by commas (e.g. primary, secondary). Empty: every color.'
+      field_name:                               'Label of the field shown to the editors in the block editor.'
+      type:                                     'Kind of value entered in the block; only the settings of this type are shown.'
+      is_required:                              'The block cannot be saved while this field is empty.'
+      children:                                 'Fields of the group, or of each row of the list: add one with the button "Add a field".'
+      multiple:                                 'The editor can select several choices instead of one.'
+      expanded:                                 'Radio buttons or checkboxes instead of a drop-down list.'
+      min:                                      'Number: smallest value allowed. List: fewest rows. Empty: no minimum.'
+      max:                                      'Number: largest value allowed. List: most rows. Objects: most objects chosen. Empty: no maximum.'
+      step:                                     'Interval between two values allowed (e.g. 1 for whole numbers, 0.5 for halves). Empty: any value.'
+      entity_class:                             'The editor chooses among the objects of this type only. Empty: the objects of every type.'
+      direction:                                'How the fields of the group are laid out in the block editor of the admin. No effect on the site: the template of the block lays them out.'
+      slot:                                     'The group becomes a slot of a layout block: in the block editor, its fields are followed by a zone where blocks are dropped; the template gets their HTML in slots.<keyname of the group>. The keyname is unique among the slots of the component; not for a group in a list.'
+      slot_categories:                          'Only the blocks of these categories can be dropped in it. Empty: every category.'
+      slot_components:                          'Only these blocks can be dropped in it. Empty: every block of the categories accepted.'
+      slot_layout:                              'Layout blocks (blocks with slots) can be dropped in it.'
+      slot_libraries:                           'Blocks of the libraries can be dropped in it.'
     errors:
       keyname:                                  'The keyname contains only letters, digits, "_" and "-".'
       template:                                 'The template is a path of a Twig file (".twig"), without "..".'
       variant_keyname:                          'The keyname of a variant contains only lowercase letters, digits, "_" and "-".'
-      slot_keyname:                             'The keyname of a slot contains only lowercase letters, digits, "_" and "-".'
       field_keyname:                            'The keyname "%keyname%" of a field contains only letters, digits, "_" and "-".'
       field_keyname_unique:                     'Two fields of the same level have the keyname "%keyname%".'
+      slot_keyname_unique:                      'Two groups that can receive blocks have the keyname "%keyname%": the keyname of a slot is unique in the component.'
+      slot_in_list:                             'The group "%keyname%" is in a list: a group of a list cannot receive blocks.'
+    field_families:
+      text:                                     Texts
+      link:                                     Links and contact
+      media:                                    Media
+      choice:                                   Choices and numbers
+      date:                                     Dates
+      object:                                   Objects
+      structure:                                Structure
+      other:                                    Other
+    field_types_panel:
+      title:                                    Add a field
+      search:                                   Search a field type
   library:
     fields:
       accessible_in_content:                    Accessible in the content

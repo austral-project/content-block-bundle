@@ -503,6 +503,79 @@ final class EditorTest extends AdminTestCase
   }
 
   /**
+   * testASlotGroupShowsItsFieldsThenItsBlocks
+   * "Two columns": the group of the layout block lays out its children in a row; each slot group shows its fields,
+   * then the zone of its blocks (data-slot = keyname of the group), in the prototype too; a save keeps the block in
+   * its slot.
+   *
+   * @return void
+   */
+  public function testASlotGroupShowsItsFieldsThenItsBlocks(): void
+  {
+    $columns = $this->editorComponent('columns');
+    $container = new EditorComponentType();
+    $container->setKeyname('groupContainer')->setName('Container')->setType('group')->setOptions(['direction' => 'row']);
+    $columns->addField($container);
+    $left = new EditorComponentType();
+    $left->setKeyname('colonneGauche')->setName('Left')->setType('group')->setPosition(0)->setOptions(['slot' => true]);
+    $right = new EditorComponentType();
+    $right->setKeyname('colonneDroite')->setName('Right')->setType('group')->setPosition(1)->setOptions(['slot' => true]);
+    $container->addChild($left);
+    $container->addChild($right);
+    $heading = new EditorComponentType();
+    $heading->setKeyname('heading')->setName('Heading')->setType('title');
+    $left->addChild($heading);
+    $page = $this->doctrine()->find(WebPage::class, $this->ids['page']);
+    $root = $this->doctrine()->find(Component::class, $this->ids['root']);
+    $text = $this->doctrine()->find(EditorComponent::class, $this->ids['text']);
+    self::assertNotNull($page);
+    self::assertInstanceOf(Component::class, $root);
+    self::assertInstanceOf(EditorComponent::class, $text);
+    $layout = $this->component($page, $columns, $root, 1);
+    $child = $this->component($page, $text);
+    $layout->addChild($child, 'colonneGauche');
+    $this->save();
+    $this->login('root');
+
+    $response = $this->request('GET', $this->editUrl());
+    self::assertSame(200, $response->getStatusCode());
+    $block = self::html($response)->querySelector('[data-content-block-block="'.$layout->getId().'"]');
+    self::assertNotNull($block);
+    self::assertSame('1', $block->getAttribute('data-layout'));
+    self::assertNull($block->querySelector('.content-block-slots'), 'No list of slots after the values.');
+    $group = $block->querySelector('.content-block-rows.is-group.is-direction-row');
+    self::assertNotNull($group, 'The group lays out its children in a row.');
+    $slot = $group->querySelector('.content-block-rows.is-group.is-slot.is-direction-col');
+    self::assertNotNull($slot, 'The left column: a slot group.');
+    $section = self::child($slot, '.content-block-slot');
+    self::assertNotNull($section, 'The zone of the slot group is its own.');
+    $zone = self::child($section, '[data-content-block-zone]');
+    self::assertNotNull($zone);
+    self::assertSame('colonneGauche', $zone->getAttribute('data-slot'));
+    self::assertSame($layout->getId(), $zone->getAttribute('data-parent'));
+    self::assertNotNull(self::child($zone, '[data-content-block-block="'.$child->getId().'"]'), 'Its block.');
+    $fields = self::child($slot, '[data-content-block-rows-list]');
+    self::assertNotNull($fields);
+    self::assertNotNull($fields->querySelector('[name*="[content]"]'), 'Its fields (the heading).');
+    self::assertTrue((bool) ($fields->compareDocumentPosition($zone) & \Dom\Node::DOCUMENT_POSITION_FOLLOWING), 'The fields, then the zone.');
+    self::assertNull($fields->querySelector('[data-content-block-zone]'));
+    $rightZone = $group->querySelector('[data-content-block-zone][data-slot="colonneDroite"]');
+    self::assertNotNull($rightZone, 'The right column: its zone.');
+    self::assertNotNull($rightZone->parentElement?->querySelector('[data-content-block-add][data-slot="colonneDroite"][data-parent="'.$layout->getId().'"]'));
+    self::assertNull($group->querySelector('[data-content-block-zone][data-slot="groupContainer"]'), 'A group that does not receive blocks has no zone.');
+    $prototype = self::prototype((string) $response->getContent(), 'ec:'.$columns->getId());
+    self::assertNotNull($prototype->querySelector('[data-content-block-zone][data-parent="__block__"][data-slot="colonneGauche"]'), 'The prototype of the layout block.');
+
+    $response = $this->submit();
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    $this->doctrine()->clear();
+    $child = $this->doctrine()->find(Component::class, $child->getId());
+    self::assertInstanceOf(Component::class, $child);
+    self::assertSame('colonneGauche', $child->getSlot());
+    self::assertSame($layout->getId(), $child->getParent()?->getId());
+  }
+
+  /**
    * testTheTokenAndTheRightsOfTheOwnerForm
    * The editor is saved with the CSRF token and the rights of the form of its owner.
    *
@@ -656,6 +729,28 @@ final class EditorTest extends AdminTestCase
     self::assertNotNull($form);
 
     return $form;
+  }
+
+  /**
+   * child
+   * The first child of an element matching a selector (\Dom of PHP 8.4 has no ":scope").
+   *
+   * @param \Dom\Element $element
+   * @param string       $selector
+   *
+   * @return \Dom\Element|null
+   */
+  private static function child(\Dom\Element $element, string $selector): ?\Dom\Element
+  {
+    for ($child = $element->firstElementChild; null !== $child; $child = $child->nextElementSibling)
+    {
+      if ($child->matches($selector))
+      {
+        return $child;
+      }
+    }
+
+    return null;
   }
 
   /**

@@ -275,12 +275,18 @@ $panel-width: 22rem;
   list-style: none;
 }
 
-.content-block-slots {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
+// A group lays out its children in a column (default) or in a row (option "direction" of the group field)
+.content-block-rows.is-direction-row > .content-block-rows-list > .content-block-row > .content-block-row-fields {
+  flex-direction: row;
+  flex-wrap: wrap;
+
+  > * {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
 }
 
+// The zone of the blocks of a slot group, after its fields
 .content-block-slot {
   padding: 0.5rem;
   border: 1px solid var(--color-border, #d1d5db);

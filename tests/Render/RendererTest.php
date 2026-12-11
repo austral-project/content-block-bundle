@@ -21,6 +21,7 @@ use Austral\ContentBlockBundle\Render\ContentBlockRenderer;
 use Austral\ContentBlockBundle\Render\RenderContext;
 use Austral\ContentBlockBundle\Render\RenderContextFactory;
 use Austral\ContentBlockBundle\Target\Target;
+use Austral\ContentBlockBundle\Tests\Fixtures\ContentBlockKit;
 use Austral\ContentBlockBundle\Tests\Fixtures\EngineKit;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponent;
@@ -266,7 +267,7 @@ final class RendererTest extends TestCase
   public function testTheSlotsOfALayout(): void
   {
     $columns = $this->engine->kit->editorComponent('columns');
-    $columns->setSlots(['left' => ['label' => 'Left'], 'right' => ['label' => 'Right']]);
+    ContentBlockKit::slots($columns, ['left' => ['label' => 'Left'], 'right' => ['label' => 'Right']]);
     $layout = $this->block($columns, $this->block($this->section));
     $this->value($this->block($this->text, $layout, 'left'), 'title', 'Left');
 

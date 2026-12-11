@@ -11,6 +11,8 @@
  # - [data-content-block-editor]: the editor, its places (keys of the candidates allowed by place) in
  #   data-content-block-places; [data-content-block-zone]: a place where blocks go (first level, container, slot of a
  #   layout block: data-parent = key of the parent block, data-slot, data-parent-component = id of its EditorComponent);
+ #   the zone of a slot is in the values of its layout block, after the fields of its group (a group that can receive
+ #   blocks, data-slot = keyname of the group); a group lays out its children in a row or a column (is-direction-*);
  # - [data-content-block-block]: a block, its hidden inputs (type, parent, slot, position, enabled, source), its
  #   header (handle, summary, toolbar), its body (variants, values, zones) collapsed, its panel of settings;
  # - [data-content-block-panel="add"]: the panel "add a container / a block" (one by editor), the candidates by category
@@ -77,16 +79,23 @@
 {%- endblock austral_content_block_editor_row -%}
 
 {#- The rows of a list or a group -#}
+{#- content_block_zone: the place of the blocks of the layout block ({key, blocks, tree, state, component}), given to its
+ # groups (not to the rows of a list: a group in a list is never a slot) -#}
 {%- block austral_content_block_rows_row -%}
+  {%- import _self as editor -%}
   {%- set field = form.vars.content_block_field -%}
-  <div class="content-block-rows{{ form.vars.content_block_group ? ' is-group' }}" data-content-block-rows="{{ form.vars.content_block_prototype_name }}" data-max="{{ form.vars.content_block_max }}">
+  {%- set zone = form.vars.content_block_group ? (content_block_zone ?? null) : null -%}
+  <div class="content-block-rows{{ form.vars.content_block_group ? ' is-group is-direction-' ~ form.vars.content_block_direction }}{{ zone is not null and form.vars.content_block_slot ? ' is-slot' }}" data-content-block-rows="{{ form.vars.content_block_prototype_name }}" data-max="{{ form.vars.content_block_max }}">
     <twig:Austral:Title htmlTag="h4" size="xs" value="{{ (field.name)|e }}"/>
     {{- form_errors(form) -}}
     <ol class="content-block-rows-list" data-content-block-rows-list="">
       {%- for row in form -%}
-        {{- form_widget(row, {group: form.vars.content_block_group}) -}}
+        {{- form_widget(row, {group: form.vars.content_block_group, content_block_zone: zone}) -}}
       {%- endfor -%}
     </ol>
+    {%- if zone is not null and form.vars.content_block_slot -%}
+      {{- editor.slot_zone(field, zone) -}}
+    {%- endif -%}
     {%- if form.vars.content_block_prototype is not null -%}
       <twig:Austral:Button htmlTag="button" type="button" theme="link" size="sm" entitled="{{ 'content_block.editor.add_row'|trans({}, 'austral') }}" data-content-block-row-add="">
         <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
@@ -111,7 +120,7 @@
         {%- if child.vars.name != '_position' -%}
           {#- A list or a group: its rows; a value: its Austral form (its fields are rows of the design system) -#}
           {%- if child.vars.content_block_field is defined -%}
-            {{- form_row(child) -}}
+            {{- form_row(child, {content_block_zone: content_block_zone ?? null}) -}}
           {%- else -%}
             {{- form_errors(child) -}}
             {{- form_widget(child) -}}
@@ -261,6 +270,7 @@
         {%- do view.variant.setRendered() -%}
       {%- endif -%}
       {%- if component -%}
+        {%- set zone = {key: key, blocks: blocks, tree: tree, state: state, component: component} -%}
         <div class="content-block-values">
           {%- for field in component.rootFields -%}
             {%- set variants = field.variants|join(' ') -%}
@@ -269,7 +279,7 @@
             {%- elseif view.values[field.id] is defined -%}
               <div class="content-block-value" data-content-block-variants="{{ variants }}" data-field-type="{{ field.type }}">
                 {%- if view.values[field.id].vars.content_block_field is defined -%}
-                  {{- form_row(view.values[field.id]) -}}
+                  {{- form_row(view.values[field.id], {content_block_zone: zone}) -}}
                 {%- else -%}
                   {{- form_errors(view.values[field.id]) -}}
                   {{- form_widget(view.values[field.id]) -}}
@@ -282,23 +292,7 @@
         <twig:Austral:Text class="content-block-library-help" value="{{ ('content_block.editor.library_help'|trans({'%name%': name}, 'austral'))|e }}"/>
       {%- endif -%}
       {%- do view.values.setRendered() -%}
-      {%- if block.isLayout() -%}
-        <div class="content-block-slots">
-          {%- for slot, definition in component.slots -%}
-            <section class="content-block-slot" aria-label="{{ definition.label ?? slot }}">
-              <twig:Austral:Title htmlTag="h4" size="xs" value="{{ (definition.label ?? slot)|e }}"/>
-              <div class="content-block-zone" data-content-block-zone="" data-parent="{{ key }}" data-slot="{{ slot }}" data-parent-component="{{ component.id }}" role="list" aria-label="{{ definition.label ?? slot }}">
-                {%- for child in tree[key][slot]|default([]) -%}
-                  {{- editor.block(blocks[child], blocks, tree, state) -}}
-                {%- endfor -%}
-              </div>
-              <twig:Austral:Button htmlTag="button" type="button" theme="link" size="sm" entitled="{{ 'content_block.editor.add_block'|trans({}, 'austral') }}" data-content-block-add="" data-parent="{{ key }}" data-slot="{{ slot }}">
-                <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
-              </twig:Austral:Button>
-            </section>
-          {%- endfor -%}
-        </div>
-      {%- elseif block.isContainer() -%}
+      {%- if block.isContainer() -%}
         <div class="content-block-zone" data-content-block-zone="" data-parent="{{ key }}" data-slot="" data-parent-component="{{ component.id }}" role="list" aria-label="{{ 'content_block.editor.blocks_of'|trans({'%name%': name}, 'austral') }}">
           {%- for child in tree[key]['']|default([]) -%}
             {{- editor.block(blocks[child], blocks, tree, state) -}}
@@ -323,6 +317,24 @@
       </ul>
     </section>
   </div>
+{%- endmacro %}
+
+{#- The zone of the blocks of a slot (a group that can receive blocks) of a layout block, after the fields of the group.
+ # field: the group; zone: {key, blocks, tree, state, component} of the layout block. -#}
+{% macro slot_zone(field, zone) -%}
+  {%- import _self as editor -%}
+  {%- set slot = field.keyname -%}
+  {%- set label = field.name ?: slot -%}
+  <section class="content-block-slot" aria-label="{{ label }}">
+    <div class="content-block-zone" data-content-block-zone="" data-parent="{{ zone.key }}" data-slot="{{ slot }}" data-parent-component="{{ zone.component.id }}" role="list" aria-label="{{ label }}">
+      {%- for child in zone.tree[zone.key][slot]|default([]) -%}
+        {{- editor.block(zone.blocks[child], zone.blocks, zone.tree, zone.state) -}}
+      {%- endfor -%}
+    </div>
+    <twig:Austral:Button htmlTag="button" type="button" theme="link" size="sm" entitled="{{ 'content_block.editor.add_block'|trans({}, 'austral') }}" data-content-block-add="" data-parent="{{ zone.key }}" data-slot="{{ slot }}">
+      <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
+    </twig:Austral:Button>
+  </section>
 {%- endmacro %}
 
 {#- The summary of a block: the first text of its values -#}

@@ -1,0 +1,37 @@
+{#
+ # This file is part of the Austral ContentBlock Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Panel "add a field" of the tree of the fields of an EditorComponent (TemplateField of the fieldset "fields"): the
+ # field types by family, with a search. Opened by the buttons "add" of the tree (root, children of a group or a list);
+ # a click on a type adds a field of this type there (component editor-component-fields of assets/).
+ # Variables: families (the names of the field types by family).
+ #}
+<li class="content-block-field-types-row">
+  <section class="content-block-field-types" id="content-block-field-types" hidden data-content-block-field-types-panel="" aria-labelledby="content-block-field-types-title">
+    <div class="content-block-field-types-header">
+      <twig:Austral:Title htmlTag="h3" size="sm" id="content-block-field-types-title" value="{{ ('content_block.editor_component.field_types_panel.title'|trans({}, 'austral'))|e }}"/>
+      <button type="button" class="content-block-field-types-close" data-content-block-field-types-close="" aria-label="{{ 'content_block.editor.actions.close'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.close'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/cross"/></button>
+    </div>
+    <label class="content-block-field-types-search">
+      <span class="visually-hidden">{{ 'content_block.editor_component.field_types_panel.search'|trans({}, 'austral') }}</span>
+      <input type="search" data-content-block-field-types-search="" placeholder="{{ 'content_block.editor_component.field_types_panel.search'|trans({}, 'austral') }}" autocomplete="off">
+    </label>
+    {%- for family, types in families -%}
+      {%- set family_label = ('content_block.editor_component.field_families.' ~ family)|trans({}, 'austral') -%}
+      <div class="content-block-field-types-group" data-content-block-field-family="{{ family }}">
+        <twig:Austral:Title htmlTag="h4" size="xs" value="{{ family_label|e }}"/>
+        <ul class="content-block-field-types-list">
+          {%- for type in types -%}
+            {%- set type_label = ('content_block.field_types.' ~ type)|trans({}, 'austral') -%}
+            <li data-content-block-field-type-item="{{ type }}" data-search="{{ (type_label ~ ' ' ~ type ~ ' ' ~ family_label)|lower }}">
+              <button type="button" class="content-block-field-type" data-content-block-field-type-add="{{ type }}">{{ type_label }}</button>
+            </li>
+          {%- endfor -%}
+        </ul>
+      </div>
+    {%- endfor -%}
+    <p class="content-block-field-types-empty" data-content-block-field-types-empty="" hidden>{{ 'content_block.editor.nothing_here'|trans({}, 'austral') }}</p>
+  </section>
+</li>

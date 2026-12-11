@@ -13,12 +13,15 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Tests\Placement;
 
+use Austral\ContentBlockBundle\Field\Type\GroupType;
 use Austral\ContentBlockBundle\Placement\ParentContext;
 use Austral\ContentBlockBundle\Placement\PlacementDecision;
 use Austral\ContentBlockBundle\Placement\PlacementRules;
+use Austral\ContentBlockBundle\Tests\Fixtures\ContentBlockKit;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Article;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\ArticleTranslate;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponent;
+use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponentType;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Library;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\LibraryTranslate;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Page;
@@ -108,6 +111,54 @@ final class PlacementRulesTest extends TestCase
     self::assertSame(PlacementDecision::REASON_SLOT, $this->decide(self::component('text'), $inSection->withParent($columns, 'middle'))->reason);
     self::assertSame(PlacementDecision::REASON_SLOT, $this->decide(self::component('text'), $inSection->withParent($columns))->reason);
     self::assertSame(PlacementDecision::REASON_LAYOUT, $this->decide($columns, $inSection->withParent($columns, 'right'))->reason, 'No layout in a slot by default.');
+  }
+
+  /**
+   * testTheSlotGroupsInAGroup
+   * "Two columns": a group laid out in a row with two slot groups; each slot accepts what its group field says, the
+   * dropped component still says where it can go (its restrictions); a group that does not receive blocks and a group
+   * in a list are not slots.
+   *
+   * @return void
+   */
+  public function testTheSlotGroupsInAGroup(): void
+  {
+    $columns = self::component('columns');
+    $container = new EditorComponentType();
+    $container->setKeyname('groupContainer')->setName('Container')->setType('group')->setOptions([GroupType::OPTION_DIRECTION => GroupType::DIRECTION_ROW]);
+    $columns->addField($container);
+    $left = new EditorComponentType();
+    $left->setKeyname('colonneGauche')->setName('Left')->setType('group')->setPosition(0)
+      ->setOptions([GroupType::OPTION_SLOT => true, GroupType::OPTION_ACCEPTS => ['categories' => ['text']]]);
+    $right = new EditorComponentType();
+    $right->setKeyname('colonneDroite')->setName('Right')->setType('group')->setPosition(1)
+      ->setOptions([GroupType::OPTION_SLOT => true, GroupType::OPTION_ACCEPTS => ['components' => ['quote'], 'libraries' => false]]);
+    $container->addChild($right);
+    $container->addChild($left);
+    $list = new EditorComponentType();
+    $list->setKeyname('items')->setName('Items')->setType('list')->setPosition(1);
+    $columns->addField($list);
+    $inList = new EditorComponentType();
+    $inList->setKeyname('inList')->setName('In list')->setType('group')->setOptions([GroupType::OPTION_SLOT => true]);
+    $list->addChild($inList);
+
+    self::assertTrue($columns->isLayout());
+    self::assertSame(['colonneGauche', 'colonneDroite'], array_keys($columns->getSlots()), 'The slot groups, in the order of the fields; not the group of the list.');
+    self::assertSame(['label' => 'Left', 'accepts' => ['categories' => ['text'], 'components' => [], 'layout' => false, 'libraries' => true]], $columns->getSlots()['colonneGauche']);
+    self::assertFalse(self::component('text')->isLayout(), 'No slot group.');
+
+    $inSection = ParentContext::forOwner($this->page)->withParent(self::component('section', container: true));
+    $leftContext = $inSection->withParent($columns, 'colonneGauche');
+    $rightContext = $inSection->withParent($columns, 'colonneDroite');
+    self::assertTrue($this->decide(self::component('title', category: 'text'), $leftContext)->allowed, 'A category accepted by the slot.');
+    self::assertSame(PlacementDecision::REASON_NOT_ACCEPTED, $this->decide(self::component('picture', category: 'media'), $leftContext)->reason);
+    self::assertTrue($this->decide(self::component('quote'), $rightContext)->allowed, 'A component accepted by the slot.');
+    self::assertSame(PlacementDecision::REASON_NOT_ACCEPTED, $this->decide(self::component('title', category: 'text'), $rightContext)->reason);
+    self::assertSame(PlacementDecision::REASON_NOT_ACCEPTED, $this->decide(self::library(), $rightContext)->reason, 'No library in this slot.');
+    $notInColumns = self::component('title', category: 'text', restrictions: [['value' => 'all:all', 'condition' => 'include', 'area' => 'all', 'container' => 'hero']]);
+    self::assertSame(PlacementDecision::REASON_RESTRICTION, $this->decide($notInColumns, $leftContext)->reason, 'Accepted by the slot, refused by its own restrictions.');
+    self::assertSame(PlacementDecision::REASON_SLOT, $this->decide(self::component('title', category: 'text'), $inSection->withParent($columns, 'groupContainer'))->reason, 'A group that does not receive blocks.');
+    self::assertSame(PlacementDecision::REASON_SLOT, $this->decide(self::component('title', category: 'text'), $inSection->withParent($columns, 'inList'))->reason, 'A group in a list.');
   }
 
   /**
@@ -288,12 +339,12 @@ final class PlacementRulesTest extends TestCase
   /**
    * component
    *
-   * @param string                                                            $keyname
-   * @param bool                                                              $container
-   * @param string                                                            $category
-   * @param array<string, array<string, mixed>>                               $slots
-   * @param array<string, mixed>                                              $accepts
-   * @param array<int, array{value: string, condition: string, area: string}> $restrictions
+   * @param string                                                               $keyname
+   * @param bool                                                                 $container
+   * @param string                                                               $category
+   * @param array<string, array{label?: string, accepts?: array<string, mixed>}> $slots
+   * @param array<string, mixed>                                                 $accepts
+   * @param array<int, array{value: string, condition: string, area: string}>    $restrictions
    *
    * @return EditorComponent
    */
@@ -301,7 +352,9 @@ final class PlacementRulesTest extends TestCase
   {
     $component = new EditorComponent();
     $component->setKeyname($keyname)->setName($keyname)->setIsContainer($container)->setCategory($category)
-      ->setSlots($slots)->setAccepts($accepts)->setRestrictions($restrictions)->setTemplate('web', "{$keyname}.html.twig");
+      ->setAccepts($accepts)->setRestrictions($restrictions)->setTemplate('web', "{$keyname}.html.twig");
+    // The slots: group fields that can receive blocks
+    ContentBlockKit::slots($component, $slots);
 
     return $component;
   }

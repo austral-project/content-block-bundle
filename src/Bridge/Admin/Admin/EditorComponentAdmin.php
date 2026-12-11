@@ -27,7 +27,6 @@ use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\StyleAxesType;
 use Austral\ContentBlockBundle\Bridge\Admin\Model\Keyname;
 use Austral\ContentBlockBundle\Bridge\Admin\Model\RestrictionModel;
-use Austral\ContentBlockBundle\Bridge\Admin\Model\SlotModel;
 use Austral\ContentBlockBundle\Bridge\Admin\Model\VariantModel;
 use Austral\ContentBlockBundle\Bridge\Admin\Module\AdminModules;
 use Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder;
@@ -37,6 +36,8 @@ use Austral\ContentBlockBundle\DependencyInjection\Configuration;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
 use Austral\ContentBlockBundle\Field\FieldTypeRegistry;
+use Austral\ContentBlockBundle\Field\Type\GroupType;
+use Austral\ContentBlockBundle\Field\Type\ListType;
 use Austral\Contracts\Action\Action;
 use Austral\FilterBundle\Filter\ChoiceFilter;
 use Austral\FilterBundle\Filter\SearchFilter;
@@ -72,12 +73,14 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  *   austral_content_block.categories), picture, picto (with graphic-items-bundle), flags, a template by render channel
  *   (austral_content_block.channels: a path for a channel of format html, a switch for a channel of format json),
  *   variants (one default), style axes (the axes of the configuration, their values allowed and ONE default value),
- *   the slots of a layout block (with what they accept), the allowed content (what a container accepts: shown for a
- *   container or a block with slots), the restrictions (where the component can be placed), data provider, render
- *   cache, and the tree of the fields (EditorComponentType: name, keyname, type among the registered field types and
- *   its options, required, variants when the component has some, the fields of a list or a group), each one with the
- *   number of its values (deleted with the field). "Used by": the owners of its blocks, their area and a link to their
- *   edit page.
+ *   the allowed content (what a container accepts: shown for a container), the restrictions (where the component can
+ *   be placed), data provider, render cache, and the tree of the fields (EditorComponentType: name, keyname, type
+ *   among the registered field types and the settings of its type, required, variants when the component has some,
+ *   the fields of a list or a group), each one with the number of its values (deleted with the field). A field is
+ *   added by the panel of the field types (the buttons "add" of the root and of each group or list open it; component
+ *   editor-component-fields of assets/). A group lays out its children in a row or a column (block editor) and can
+ *   receive blocks: it is a slot of a layout block (keyname unique in the component, not in a list), with what it
+ *   accepts. "Used by": the owners of its blocks, their area and a link to their edit page.
  * - A component still used is not deleted (DoctrineListener, message of InUseExceptionListener).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
@@ -107,6 +110,31 @@ class EditorComponentAdmin extends Admin
   public const string ACCEPTS_TOGGLE = 'content-block-accepts';
 
   /**
+   * Prefix of the name of the elements shown by the switch "can receive blocks" of a group (data-toggle of
+   * design-bundle), followed by the depth of the field: the toggle of an entry does not reach the entries of its
+   * children.
+   */
+  public const string SLOT_ACCEPTS_TOGGLE = 'content-block-slot-accepts-';
+
+  /**
+   * Template of the panel of the field types.
+   */
+  public const string FIELD_TYPES_TEMPLATE = '@AustralContentBlock/admin/field-types/field-types.html.twig';
+
+  /**
+   * Families of the field types in the panel "add a field" (the other registered types: family "other").
+   */
+  public const array FIELD_TYPE_FAMILIES = [
+    'text' => ['title', 'text', 'textarea', 'wysiwyg'],
+    'link' => ['button', 'url', 'email', 'phone', 'address'],
+    'media' => ['image', 'file', 'video', 'embed', 'graphicItem'],
+    'choice' => ['choice', 'switch', 'number', 'color'],
+    'date' => ['date', 'time', 'datetime', 'period'],
+    'object' => ['object', 'objects'],
+    'structure' => ['group', 'list', 'separate'],
+  ];
+
+  /**
    * Field types with options, by option of the form (shown by type in the form of a field).
    */
   public const array OPTION_TYPES = [
@@ -120,6 +148,9 @@ class EditorComponentAdmin extends Admin
     'ratio' => ['video', 'embed', 'address'],
     'palette' => ['color'],
     'entityClass' => ['object', 'objects'],
+    'direction' => ['group'],
+    'slot' => ['group'],
+    'accepts' => ['group'],
   ];
 
   /**
@@ -238,10 +269,9 @@ class EditorComponentAdmin extends Admin
     self::addVariants($mapper);
     $this->addStyles($mapper);
     $componentKeynames = $this->componentKeynames();
-    self::addSlots($mapper, $componentKeynames);
-    self::addAccepted($mapper, $component, $componentKeynames);
+    self::addAccepted($mapper, $componentKeynames);
     self::addRestrictions($mapper);
-    $this->addFields($mapper, $component, $event->isCreate());
+    $this->addFields($mapper, $component, $event->isCreate(), $componentKeynames);
     if (!$event->isCreate())
     {
       $mapper->addFieldset('usedBy', 'content_block.editor_component.fieldsets.used_by')->setCollapse(true)
@@ -372,7 +402,7 @@ class EditorComponentAdmin extends Admin
     $choices = [];
     foreach ($categories as $name => $category)
     {
-      $label = \is_array($category) && \is_string($category['label'] ?? null) && '' !== $category['label'] ? $category['label'] : (string) $name;
+      $label = \is_string($category['label'] ?? null) && '' !== $category['label'] ? $category['label'] : (string) $name;
       $choices[$label] = (string) $name;
     }
     if (null !== $current && '' !== $current && !\in_array($current, $choices, true))
@@ -479,47 +509,19 @@ class EditorComponentAdmin extends Admin
   }
 
   /**
-   * addSlots
-   * The slots of a layout block (with what they accept): for every component, a block becomes a layout block by its
-   * slots.
+   * addAccepted
+   * The allowed content: what a container accepts, shown when "isContainer" is "yes" (data-toggle of design-bundle,
+   * ACCEPTS_TOGGLE). A slot of a layout block has its own (settings of its group field).
    *
    * @param FormMapper            $mapper
    * @param array<string, string> $componentKeynames
    *
    * @return void
    */
-  private static function addSlots(FormMapper $mapper, array $componentKeynames): void
+  private static function addAccepted(FormMapper $mapper, array $componentKeynames): void
   {
-    $mapper->addFieldset('slots', 'content_block.editor_component.fieldsets.slots')->setCollapse(true)
-      ->add(self::collection('slots', self::slotMapper($componentKeynames), 'content_block.editor_component.actions.add_slot', [
-        'label' => 'content_block.editor_component.fields.slots',
-        'helper' => 'content_block.editor_component.helpers.slots',
-        'getter' => static fn (EditorComponentInterface $component): array => SlotModel::fromArray($component->getSlots()),
-        'setter' => static function (EditorComponentInterface $component, mixed $models): void {
-          $component->setSlots(SlotModel::toArray(\is_iterable($models) ? $models : []));
-        },
-      ]));
-  }
-
-  /**
-   * addAccepted
-   * The allowed content: what a container (or a layout block) accepts. Shown for a container or a block with slots: a
-   * component saved with slots always shows it, the others show it when "isContainer" is "yes" (data-toggle of
-   * design-bundle, ACCEPTS_TOGGLE).
-   *
-   * @param FormMapper               $mapper
-   * @param EditorComponentInterface $component
-   * @param array<string, string>    $componentKeynames
-   *
-   * @return void
-   */
-  private static function addAccepted(FormMapper $mapper, EditorComponentInterface $component, array $componentKeynames): void
-  {
-    $fieldset = $mapper->addFieldset('accepts', 'content_block.editor_component.fieldsets.accepts')->setCollapse(true);
-    if (!$component->isLayout())
-    {
-      $fieldset->setAttr(['data-toggle-element' => self::ACCEPTS_TOGGLE]);
-    }
+    $fieldset = $mapper->addFieldset('accepts', 'content_block.editor_component.fieldsets.accepts')->setCollapse(true)
+      ->setAttr(['data-toggle-element' => self::ACCEPTS_TOGGLE]);
     self::addAccepts($fieldset, $componentKeynames);
   }
 
@@ -559,17 +561,17 @@ class EditorComponentAdmin extends Admin
       ->add(TextField::create('acceptsCategories', [
         'label' => 'content_block.editor_component.fields.accepts_categories',
         'helper' => 'content_block.editor_component.helpers.accepts',
-        'getter' => static fn (EditorComponentInterface $component): string => implode(', ', SlotModel::names((array) ($component->getAccepts()['categories'] ?? []))),
+        'getter' => static fn (EditorComponentInterface $component): string => implode(', ', GroupType::names((array) ($component->getAccepts()['categories'] ?? []))),
         'setter' => static function (EditorComponentInterface $component, mixed $categories): void {
-          $component->setAccepts(['categories' => SlotModel::names(explode(',', \is_scalar($categories) ? (string) $categories : ''))] + $component->getAccepts());
+          $component->setAccepts(['categories' => GroupType::names(explode(',', \is_scalar($categories) ? (string) $categories : ''))] + $component->getAccepts());
         },
       ]))
       ->add(SelectField::create('acceptsComponents', $componentKeynames, [
         'label' => 'content_block.editor_component.fields.accepts_components',
         'form_options' => ['multiple' => true, 'choice_translation_domain' => false],
-        'getter' => static fn (EditorComponentInterface $component): array => SlotModel::names((array) ($component->getAccepts()['components'] ?? [])),
+        'getter' => static fn (EditorComponentInterface $component): array => GroupType::names((array) ($component->getAccepts()['components'] ?? [])),
         'setter' => static function (EditorComponentInterface $component, mixed $keynames): void {
-          $component->setAccepts(['components' => SlotModel::names(\is_array($keynames) ? $keynames : [])] + $component->getAccepts());
+          $component->setAccepts(['components' => GroupType::names(\is_array($keynames) ? $keynames : [])] + $component->getAccepts());
         },
       ]))
       ->add(SwitchField::create('acceptsLayout', [
@@ -591,26 +593,60 @@ class EditorComponentAdmin extends Admin
   /**
    * addFields
    * The tree of the fields, with the number of values of each field; the variants of a field when the component has
-   * variants (as saved).
+   * variants (as saved); the panel of the field types (component editor-component-fields of assets/, on the fieldset).
    *
    * @param FormMapper               $mapper
    * @param EditorComponentInterface $component
    * @param bool                     $create
+   * @param array<string, string>    $componentKeynames choices of the components accepted by a slot
    *
    * @return void
    */
-  private function addFields(FormMapper $mapper, EditorComponentInterface $component, bool $create): void
+  private function addFields(FormMapper $mapper, EditorComponentInterface $component, bool $create, array $componentKeynames): void
   {
     $valueCounts = $create ? [] : $this->usageFinder->valuesByField($component);
     $hasVariants = [] !== $component->getVariants();
     $mapper->addFieldset('fields', 'content_block.editor_component.fieldsets.fields')
-      ->add($this->fieldsCollection('fields', 1, $valueCounts, $hasVariants, [
+      ->setAttr(['data-content-block-field-tree' => ''])
+      ->add($this->fieldsCollection('fields', 1, $valueCounts, $hasVariants, $componentKeynames, [
         'getter' => static fn (EditorComponentInterface $component): array => $component->getRootFields(),
         'setter' => static function (EditorComponentInterface $component, mixed $fields): void {
           self::setFields($component, null, \is_iterable($fields) ? $fields : []);
         },
-        'constraints' => [new Callback(self::validateFields(...))],
-      ]));
+        'constraints' => [new Callback(self::validateFields(...)), new Callback(self::validateSlots(...))],
+      ]))
+      ->add(TemplateField::create('fieldTypes', self::FIELD_TYPES_TEMPLATE, [], ['families' => self::fieldTypeFamilies($this->fieldTypes->getNames())]));
+  }
+
+  /**
+   * fieldTypeFamilies
+   * The registered field types by family (FIELD_TYPE_FAMILIES), the others in the family "other"; the empty families
+   * are left out.
+   *
+   * @param list<string> $types names of the registered field types
+   *
+   * @return array<string, list<string>>
+   */
+  public static function fieldTypeFamilies(array $types): array
+  {
+    $families = [];
+    $placed = [];
+    foreach (self::FIELD_TYPE_FAMILIES as $family => $members)
+    {
+      $found = array_values(array_intersect($members, $types));
+      if ([] !== $found)
+      {
+        $families[$family] = $found;
+        $placed = array_merge($placed, $found);
+      }
+    }
+    $others = array_values(array_diff($types, $placed));
+    if ([] !== $others)
+    {
+      $families['other'] = $others;
+    }
+
+    return $families;
   }
 
   /**
@@ -657,17 +693,18 @@ class EditorComponentAdmin extends Admin
    * The collection of the fields of a level of the tree (EditorComponentType), with the fields of the lists and
    * groups below it.
    *
-   * @param string               $name
-   * @param int                  $depth       1 for the first level
-   * @param array<string, int>   $valueCounts number of values by field
-   * @param bool                 $hasVariants the component has variants
-   * @param array<string, mixed> $options
+   * @param string                $name
+   * @param int                   $depth             1 for the first level
+   * @param array<string, int>    $valueCounts       number of values by field
+   * @param bool                  $hasVariants       the component has variants
+   * @param array<string, string> $componentKeynames choices of the components accepted by a slot
+   * @param array<string, mixed>  $options
    *
    * @return CollectionEmbedField
    */
-  private function fieldsCollection(string $name, int $depth, array $valueCounts, bool $hasVariants, array $options): CollectionEmbedField
+  private function fieldsCollection(string $name, int $depth, array $valueCounts, bool $hasVariants, array $componentKeynames, array $options): CollectionEmbedField
   {
-    return self::collection($name, $this->fieldMapper($depth, $valueCounts, $hasVariants), 'content_block.editor_component.actions.add_field', $options + [
+    return self::collection($name, $this->fieldMapper($depth, $valueCounts, $hasVariants, $componentKeynames), 'content_block.editor_component.actions.add_field', $options + [
       'label' => 1 === $depth ? false : 'content_block.editor_component.fields.children',
       'prototype' => ['name' => "__field{$depth}__"],
     ]);
@@ -676,27 +713,35 @@ class EditorComponentAdmin extends Admin
   /**
    * fieldMapper
    * The form of a field of an EditorComponent; the variants showing the field only when the component has variants
-   * (without the input, the variants of the field are kept).
+   * (without the input, the variants of the field are kept); the settings of its type only (component
+   * editor-component-fields of assets/).
    *
-   * @param int                $depth
-   * @param array<string, int> $valueCounts
-   * @param bool               $hasVariants
+   * @param int                   $depth
+   * @param array<string, int>    $valueCounts
+   * @param bool                  $hasVariants
+   * @param array<string, string> $componentKeynames
    *
    * @return FormMapper
    */
-  private function fieldMapper(int $depth, array $valueCounts, bool $hasVariants): FormMapper
+  private function fieldMapper(int $depth, array $valueCounts, bool $hasVariants, array $componentKeynames): FormMapper
   {
     $class = $this->entityManager->getClassMetadata(EditorComponentTypeInterface::class)->getName();
     $mapper = new FormMapper('field', $class);
     $mapper->add(self::positionField())
-      ->add(TextField::create('name', ['required' => true, 'constraints' => [new NotBlank(message: 'errors.required')]]))
+      ->add(TextField::create('name', [
+        'required' => true,
+        'label' => 'content_block.editor_component.fields.field_name',
+        'helper' => 'content_block.editor_component.helpers.field_name',
+        'constraints' => [new NotBlank(message: 'errors.required')],
+      ]))
       ->add(TextField::create('keyname', [
         'required' => true,
+        'label' => 'content_block.editor_component.fields.field_keyname',
         'helper' => 'content_block.editor_component.helpers.field_keyname',
         'constraints' => [new NotBlank(message: 'errors.required')],
       ]))
       ->add($this->typeField())
-      ->add(SwitchField::create('isRequired', ['label' => 'content_block.editor_component.fields.is_required']))
+      ->add(SwitchField::create('isRequired', ['label' => 'content_block.editor_component.fields.is_required', 'helper' => 'content_block.editor_component.helpers.is_required']))
       ->add(TextField::create('fieldVariants', [
         'label' => 'content_block.editor_component.fields.field_variants',
         'helper' => 'content_block.editor_component.helpers.field_variants',
@@ -708,9 +753,10 @@ class EditorComponentAdmin extends Admin
       ]))
       ->add(TemplateField::create('valuesCount', '@AustralContentBlock/admin/field-values/field-values.html.twig', [], ['counts' => $valueCounts]));
     $this->addOptionFields($mapper);
+    $this->addGroupFields($mapper, $depth, $componentKeynames);
     if ($depth < self::FIELDS_DEPTH)
     {
-      $mapper->add($this->childrenCollection($depth, $valueCounts, $hasVariants));
+      $mapper->add($this->childrenCollection($depth, $valueCounts, $hasVariants, $componentKeynames));
     }
 
     return $mapper;
@@ -718,7 +764,9 @@ class EditorComponentAdmin extends Admin
 
   /**
    * typeField
-   * The type of a field among the registered field types; it shows the options of its type (view-by-choices).
+   * The type of a field among the registered field types (chosen in the panel of the field types when the field is
+   * added); it shows the settings of its type (data-content-block-field-type, component editor-component-fields: the
+   * settings of the entry only, not those of its children).
    *
    * @return SelectField
    */
@@ -729,21 +777,13 @@ class EditorComponentAdmin extends Admin
     {
       $types["content_block.field_types.{$type}"] = $type;
     }
-    $views = [];
-    foreach ($types as $type)
-    {
-      $views[$type] = "content-block-field-option-{$type}";
-    }
 
     return SelectField::create('type', $types, [
       'label' => 'content_block.editor_component.fields.type',
+      'helper' => 'content_block.editor_component.helpers.type',
       'required' => true,
       'constraints' => [new NotBlank(message: 'errors.required')],
-      'attr' => [
-        'data-view-by-choices-parent' => '.collection-embed-element',
-        'data-view-by-choices-children' => '.content-block-field-option',
-        'data-view-by-choices' => (string) json_encode($views),
-      ],
+      'attr' => ['data-content-block-field-type' => ''],
     ]);
   }
 
@@ -751,28 +791,27 @@ class EditorComponentAdmin extends Admin
    * childrenCollection
    * The fields of a list or a group (next level of the tree).
    *
-   * @param int                $depth       depth of the list or the group
-   * @param array<string, int> $valueCounts
-   * @param bool               $hasVariants
+   * @param int                   $depth             depth of the list or the group
+   * @param array<string, int>    $valueCounts
+   * @param bool                  $hasVariants
+   * @param array<string, string> $componentKeynames
    *
    * @return CollectionEmbedField
    */
-  private function childrenCollection(int $depth, array $valueCounts, bool $hasVariants): CollectionEmbedField
+  private function childrenCollection(int $depth, array $valueCounts, bool $hasVariants, array $componentKeynames): CollectionEmbedField
   {
-    return $this->fieldsCollection('children', $depth + 1, $valueCounts, $hasVariants, [
-      'row_attr' => ['class' => self::optionClass(['list', 'group'])],
+    return $this->fieldsCollection('children', $depth + 1, $valueCounts, $hasVariants, $componentKeynames, [
+      'helper' => 'content_block.editor_component.helpers.children',
+      'row_attr' => self::optionRowAttr(['list', 'group']),
       'getter' => static function (EditorComponentTypeInterface $field): array {
         $children = array_values($field->getChildren()->toArray());
         usort($children, static fn (EditorComponentTypeInterface $a, EditorComponentTypeInterface $b): int => $a->getPosition() <=> $b->getPosition());
 
         return $children;
       },
+      // A new list or group is not in the component yet: its children are added to it with it (setFields())
       'setter' => static function (EditorComponentTypeInterface $field, mixed $children): void {
-        $component = $field->getEditorComponent();
-        if (null !== $component)
-        {
-          self::setFields($component, $field, \is_iterable($children) ? $children : []);
-        }
+        self::setFields($field->getEditorComponent(), $field, \is_iterable($children) ? $children : []);
       },
     ]);
   }
@@ -787,20 +826,97 @@ class EditorComponentAdmin extends Admin
    */
   private function addOptionFields(FormMapper $mapper): void
   {
+    $prefix = 'content_block.editor_component.options.';
+    $helper = 'content_block.editor_component.helpers.';
     $mapper
-      ->add(TextField::create('optionTags', self::option('tags', 'content_block.editor_component.options.tags', 'content_block.editor_component.helpers.tags', static fn (mixed $tags): ?array => [] === ($list = Keyname::list($tags)) ? null : $list, static fn (mixed $tags): string => implode(', ', \is_array($tags) ? array_map('strval', $tags) : []))))
-      ->add(TextareaField::create('optionChoices', TextareaField::HEIGHT_MIDDLE, self::option('choices', 'content_block.editor_component.options.choices', 'content_block.editor_component.helpers.choices', self::parseChoices(...), self::formatChoices(...))))
-      ->add(SwitchField::create('optionMultiple', self::option('multiple', 'content_block.editor_component.options.multiple', null, static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)))
-      ->add(SwitchField::create('optionExpanded', self::option('expanded', 'content_block.editor_component.options.expanded', null, static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)))
-      ->add(TextField::create('optionMin', self::option('min', 'content_block.editor_component.options.min', null, self::parseNumber(...), self::formatNumber(...))))
-      ->add(TextField::create('optionMax', self::option('max', 'content_block.editor_component.options.max', null, self::parseNumber(...), self::formatNumber(...))))
-      ->add(TextField::create('optionStep', self::option('step', 'content_block.editor_component.options.step', null, self::parseNumber(...), self::formatNumber(...))))
-      ->add(TextField::create('optionRatio', self::option('ratio', 'content_block.editor_component.options.ratio', 'content_block.editor_component.helpers.ratio', Keyname::normalize(...), static fn (mixed $value): ?string => \is_string($value) ? $value : null)))
-      ->add(TextField::create('optionPalette', self::option('palette', 'content_block.editor_component.options.palette', 'content_block.editor_component.helpers.palette', static fn (mixed $palette): ?array => [] === ($list = Keyname::list($palette)) ? null : $list, static fn (mixed $palette): string => implode(', ', \is_array($palette) ? array_map('strval', array_is_list($palette) ? $palette : array_keys($palette)) : []))))
-      ->add(SelectField::create('optionEntityClass', array_flip($this->targetChoices->objectTargets()), self::option('entityClass', 'content_block.editor_component.options.entity_class', null, static fn (mixed $class): ?string => \is_string($class) && '' !== $class ? $class : null, static fn (mixed $class): ?string => \is_string($class) ? $class : null) + [
+      ->add(TextField::create('optionTags', self::option('tags', $prefix.'tags', $helper.'tags', static fn (mixed $tags): ?array => [] === ($list = Keyname::list($tags)) ? null : $list, static fn (mixed $tags): string => implode(', ', \is_array($tags) ? array_map('strval', $tags) : []))))
+      ->add(TextareaField::create('optionChoices', TextareaField::HEIGHT_MIDDLE, self::option('choices', $prefix.'choices', $helper.'choices', self::parseChoices(...), self::formatChoices(...))))
+      ->add(SwitchField::create('optionMultiple', self::option('multiple', $prefix.'multiple', $helper.'multiple', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)))
+      ->add(SwitchField::create('optionExpanded', self::option('expanded', $prefix.'expanded', $helper.'expanded', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)))
+      ->add(TextField::create('optionMin', self::option('min', $prefix.'min', $helper.'min', self::parseNumber(...), self::formatNumber(...))))
+      ->add(TextField::create('optionMax', self::option('max', $prefix.'max', $helper.'max', self::parseNumber(...), self::formatNumber(...))))
+      ->add(TextField::create('optionStep', self::option('step', $prefix.'step', $helper.'step', self::parseNumber(...), self::formatNumber(...))))
+      ->add(TextField::create('optionRatio', self::option('ratio', $prefix.'ratio', $helper.'ratio', Keyname::normalize(...), static fn (mixed $value): ?string => \is_string($value) ? $value : null)))
+      ->add(TextField::create('optionPalette', self::option('palette', $prefix.'palette', $helper.'palette', static fn (mixed $palette): ?array => [] === ($list = Keyname::list($palette)) ? null : $list, static fn (mixed $palette): string => implode(', ', \is_array($palette) ? array_map('strval', array_is_list($palette) ? $palette : array_keys($palette)) : []))))
+      ->add(SelectField::create('optionEntityClass', array_flip($this->targetChoices->objectTargets()), self::option('entityClass', $prefix.'entity_class', $helper.'entity_class', static fn (mixed $class): ?string => \is_string($class) && '' !== $class ? $class : null, static fn (mixed $class): ?string => \is_string($class) ? $class : null) + [
         'placeholder' => 'content_block.editor_component.options.all_targets',
         'form_options' => ['choice_translation_domain' => false],
       ]));
+  }
+
+  /**
+   * addGroupFields
+   * The settings of a group: the layout of its children in the block editor, "can receive blocks" (a slot of a layout
+   * block) and, shown when it is on (data-toggle of design-bundle, SLOT_ACCEPTS_TOGGLE + depth), what the slot
+   * accepts: categories, components, layout blocks, libraries (GroupType::OPTION_ACCEPTS).
+   *
+   * @param FormMapper            $mapper
+   * @param int                   $depth
+   * @param array<string, string> $componentKeynames
+   *
+   * @return void
+   */
+  private function addGroupFields(FormMapper $mapper, int $depth, array $componentKeynames): void
+  {
+    $prefix = 'content_block.editor_component.options.';
+    $helper = 'content_block.editor_component.helpers.';
+    $toggle = self::SLOT_ACCEPTS_TOGGLE.$depth;
+    $acceptsRow = ['data-toggle-element' => $toggle];
+    $mapper
+      // Required: no empty choice (column by default)
+      ->add(SelectField::create('optionDirection', [
+        'content_block.editor_component.directions.col' => GroupType::DIRECTION_COL,
+        'content_block.editor_component.directions.row' => GroupType::DIRECTION_ROW,
+      ], array_replace(self::option(GroupType::OPTION_DIRECTION, $prefix.'direction', $helper.'direction', static fn (mixed $direction): ?string => GroupType::DIRECTION_ROW === $direction ? GroupType::DIRECTION_ROW : null, static fn (mixed $direction): string => GroupType::DIRECTION_ROW === $direction ? GroupType::DIRECTION_ROW : GroupType::DIRECTION_COL), ['required' => true])))
+      ->add(SwitchField::create('optionSlot', self::option(GroupType::OPTION_SLOT, $prefix.'slot', $helper.'slot', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value) + [
+        'attr' => ['data-toggle' => (string) json_encode(['name' => $toggle, 'view' => '1', 'hide' => '0'])],
+      ]))
+      ->add(SelectField::create('optionAcceptsCategories', self::categoryChoices($this->categories), self::acceptsOption('categories', $prefix.'slot_categories', $helper.'slot_categories', static fn (mixed $names): array => GroupType::names($names), $acceptsRow) + [
+        'form_options' => ['multiple' => true],
+      ]))
+      ->add(SelectField::create('optionAcceptsComponents', $componentKeynames, self::acceptsOption('components', $prefix.'slot_components', $helper.'slot_components', static fn (mixed $names): array => GroupType::names($names), $acceptsRow) + [
+        'form_options' => ['multiple' => true, 'choice_translation_domain' => false],
+      ]))
+      ->add(SwitchField::create('optionAcceptsLayout', self::acceptsOption('layout', $prefix.'slot_layout', $helper.'slot_layout', static fn (mixed $value): bool => (bool) $value, $acceptsRow)))
+      ->add(SwitchField::create('optionAcceptsLibraries', self::acceptsOption('libraries', $prefix.'slot_libraries', $helper.'slot_libraries', static fn (mixed $value): bool => (bool) $value, $acceptsRow)));
+  }
+
+  /**
+   * acceptsOption
+   * The options of the input of a key of what a slot group accepts (GroupType::OPTION_ACCEPTS), read normalised by
+   * GroupType::slotAccepts(); removed when the group is not a slot.
+   *
+   * @param string                $key    categories, components, layout or libraries
+   * @param string                $label
+   * @param string                $helper
+   * @param callable              $parse  value of the input => value of the key
+   * @param array<string, string> $rowAttr
+   *
+   * @return array<string, mixed>
+   */
+  private static function acceptsOption(string $key, string $label, string $helper, callable $parse, array $rowAttr): array
+  {
+    return [
+      'label' => $label,
+      'helper' => $helper,
+      'required' => false,
+      'auto_constraints' => false,
+      'row_attr' => self::optionRowAttr(self::OPTION_TYPES[GroupType::OPTION_ACCEPTS]) + $rowAttr,
+      'getter' => static fn (EditorComponentTypeInterface $field): mixed => GroupType::slotAccepts($field)[$key],
+      // Written for a slot group only (its switch "slot" is written before): no option "accepts" for the other fields
+      'setter' => static function (EditorComponentTypeInterface $field, mixed $value) use ($key, $parse): void {
+        $options = $field->getOptions();
+        if (GroupType::isSlot($field))
+        {
+          $options[GroupType::OPTION_ACCEPTS] = [$key => $parse($value)] + GroupType::slotAccepts($field);
+        }
+        else
+        {
+          unset($options[GroupType::OPTION_ACCEPTS]);
+        }
+        $field->setOptions($options);
+      },
+    ];
   }
 
   /**
@@ -823,7 +939,7 @@ class EditorComponentAdmin extends Admin
       'helper' => $helper,
       'required' => false,
       'auto_constraints' => false,
-      'row_attr' => ['class' => self::optionClass(self::OPTION_TYPES[$option])],
+      'row_attr' => self::optionRowAttr(self::OPTION_TYPES[$option]),
       'getter' => static fn (EditorComponentTypeInterface $field): mixed => $format($field->getOption($option)),
       'setter' => static function (EditorComponentTypeInterface $field, mixed $value) use ($option, $parse): void {
         $options = $field->getOptions();
@@ -842,16 +958,16 @@ class EditorComponentAdmin extends Admin
   }
 
   /**
-   * optionClass
-   * The classes of the row of an option shown for some types (view-by-choices of design-bundle).
+   * optionRowAttr
+   * The attributes of the row of a setting shown for some types only (component editor-component-fields of assets/).
    *
    * @param list<string> $types
    *
-   * @return string
+   * @return array<string, string>
    */
-  private static function optionClass(array $types): string
+  private static function optionRowAttr(array $types): array
   {
-    return 'view-element-by-choices content-block-field-option '.implode(' ', array_map(static fn (string $type): string => "content-block-field-option-{$type}", $types));
+    return ['class' => 'content-block-field-option', 'data-content-block-field-types' => implode(' ', $types)];
   }
 
   /**
@@ -927,27 +1043,33 @@ class EditorComponentAdmin extends Admin
 
   /**
    * setFields
-   * The fields of a level of the tree, as submitted: added, kept (positions) and removed (their values and children
-   * are deleted with them, orphanRemoval / cascade).
+   * The fields of a level of the tree, as submitted, in the order of their positions (written by the page): added,
+   * kept (positions) and removed (their values and children are deleted with them, orphanRemoval / cascade). A new
+   * list or group is not in the component yet ($component null): its children are added to the component with it.
    *
-   * @param EditorComponentInterface          $component
+   * @param EditorComponentInterface|null     $component
    * @param EditorComponentTypeInterface|null $parent    null for the first level
    * @param iterable<mixed>                   $fields
    *
    * @return void
    */
-  private static function setFields(EditorComponentInterface $component, ?EditorComponentTypeInterface $parent, iterable $fields): void
+  private static function setFields(?EditorComponentInterface $component, ?EditorComponentTypeInterface $parent, iterable $fields): void
   {
-    $kept = [];
-    $position = 0;
+    $submitted = [];
     foreach ($fields as $field)
     {
-      if (!$field instanceof EditorComponentTypeInterface)
+      if ($field instanceof EditorComponentTypeInterface)
       {
-        continue;
+        $submitted[] = $field;
       }
+    }
+    // Stable: the fields without position keep their order
+    usort($submitted, static fn (EditorComponentTypeInterface $a, EditorComponentTypeInterface $b): int => $a->getPosition() <=> $b->getPosition());
+    $kept = [];
+    $position = 0;
+    foreach ($submitted as $field)
+    {
       $field->setPosition($position++);
-      $component->addField($field);
       if (null !== $parent)
       {
         $parent->addChild($field);
@@ -956,16 +1078,38 @@ class EditorComponentAdmin extends Admin
       {
         $field->setParent(null);
       }
+      if (null !== $component)
+      {
+        self::attach($component, $field);
+      }
       $kept[spl_object_id($field)] = true;
     }
-    $current = null !== $parent ? $parent->getChildren()->toArray() : $component->getRootFields();
+    $current = null !== $parent ? $parent->getChildren()->toArray() : ($component?->getRootFields() ?? []);
     foreach ($current as $field)
     {
       if (!isset($kept[spl_object_id($field)]))
       {
         $parent?->removeChild($field);
-        $component->removeField($field);
+        $component?->removeField($field);
       }
+    }
+  }
+
+  /**
+   * attach
+   * A field and the fields below it in the component.
+   *
+   * @param EditorComponentInterface     $component
+   * @param EditorComponentTypeInterface $field
+   *
+   * @return void
+   */
+  private static function attach(EditorComponentInterface $component, EditorComponentTypeInterface $field): void
+  {
+    $component->addField($field);
+    foreach ($field->getChildren() as $child)
+    {
+      self::attach($component, $child);
     }
   }
 
@@ -999,6 +1143,46 @@ class EditorComponentAdmin extends Admin
       $keynames[$keyname] = true;
       self::validateFields($field->getChildren()->toArray(), $context);
     }
+  }
+
+  /**
+   * validateSlots
+   * The groups that can receive blocks (slots of a layout block): their keynames are unique in the component (the
+   * blocks of a slot are placed by its keyname, Component::slot) and none is in a list (a list repeats its rows). The
+   * messages are translated in the domain of the bundle.
+   *
+   * @param mixed                     $fields the fields of the first level
+   * @param ExecutionContextInterface $context
+   *
+   * @return void
+   */
+  public static function validateSlots(mixed $fields, ExecutionContextInterface $context): void
+  {
+    $keynames = [];
+    $walk = static function (iterable $fields, bool $inList) use (&$walk, &$keynames, $context): void {
+      foreach ($fields as $field)
+      {
+        if (!$field instanceof EditorComponentTypeInterface)
+        {
+          continue;
+        }
+        if (GroupType::isSlot($field))
+        {
+          $keyname = (string) $field->getKeyname();
+          if ($inList)
+          {
+            $context->buildViolation('content_block.editor_component.errors.slot_in_list', ['%keyname%' => $keyname])->setTranslationDomain('austral')->addViolation();
+          }
+          elseif (isset($keynames[$keyname]))
+          {
+            $context->buildViolation('content_block.editor_component.errors.slot_keyname_unique', ['%keyname%' => $keyname])->setTranslationDomain('austral')->addViolation();
+          }
+          $keynames[$keyname] = true;
+        }
+        $walk($field->getChildren()->toArray(), $inList || ListType::getName() === $field->getType());
+      }
+    };
+    $walk(\is_iterable($fields) ? $fields : [], false);
   }
 
   /**
@@ -1085,25 +1269,6 @@ class EditorComponentAdmin extends Admin
       ->add(TextField::create('keyname', ['required' => true, 'constraints' => [new Regex(pattern: Keyname::PATTERN, message: 'content_block.editor_component.errors.variant_keyname')]]))
       ->add(TextField::create('label', ['label' => 'content_block.editor_component.fields.label']))
       ->add(SwitchField::create('default', ['label' => 'content_block.editor_component.fields.default_variant']));
-  }
-
-  /**
-   * slotMapper
-   *
-   * @param array<string, string> $componentKeynames
-   *
-   * @return FormMapper
-   */
-  private static function slotMapper(array $componentKeynames): FormMapper
-  {
-    return new FormMapper('slot', SlotModel::class)
-      ->add(self::positionField())
-      ->add(TextField::create('keyname', ['required' => true, 'constraints' => [new Regex(pattern: Keyname::PATTERN, message: 'content_block.editor_component.errors.slot_keyname')]]))
-      ->add(TextField::create('label', ['label' => 'content_block.editor_component.fields.label']))
-      ->add(TextField::create('categories', ['label' => 'content_block.editor_component.fields.accepts_categories']))
-      ->add(SelectField::create('components', $componentKeynames, ['label' => 'content_block.editor_component.fields.accepts_components', 'form_options' => ['multiple' => true, 'choice_translation_domain' => false]]))
-      ->add(SwitchField::create('layout', ['label' => 'content_block.editor_component.fields.accepts_layout']))
-      ->add(SwitchField::create('libraries', ['label' => 'content_block.editor_component.fields.accepts_libraries']));
   }
 
   /**

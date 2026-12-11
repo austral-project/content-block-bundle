@@ -237,7 +237,7 @@ final class EntityTest extends TestCase
     $kit->doctrine->persist($page);
     $section = $kit->component($page, $kit->editorComponent('section', true));
     $columns = $kit->editorComponent('columns');
-    $columns->setSlots(['left' => ['label' => 'Left'], 'right' => ['label' => 'Right']]);
+    ContentBlockKit::slots($columns, ['left' => ['label' => 'Left'], 'right' => ['label' => 'Right']]);
     $layout = $kit->component($page, $columns);
     $section->addChild($layout);
     $text = $kit->editorComponent('text');

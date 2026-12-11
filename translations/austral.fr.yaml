@@ -246,7 +246,6 @@ content_block:
       dynamic:                                  Bloc dynamique
       variants:                                 Variantes
       styles:                                   Axes de style
-      slots:                                    Emplacements
       accepts:                                  Contenu autorisé
       restrictions:                             Où placer ce composant
       fields:                                   Champs
@@ -260,7 +259,6 @@ content_block:
       no_data_provider:                         Aucun fournisseur de données
       label:                                    Libellé
       default_variant:                          Variante par défaut
-      slots:                                    Emplacements (bloc de mise en page)
       accepts_categories:                       Catégories acceptées
       accepts_components:                       Composants acceptés
       accepts_layout:                           Accepte les blocs de mise en page
@@ -275,18 +273,29 @@ content_block:
       is_required:                              Obligatoire
       field_variants:                           Variantes qui affichent le champ
       children:                                 Champs de la liste / du groupe
+      field_name:                               Libellé
+      field_keyname:                            Clé
     options:
-      tags:                                     Balises du titre
-      choices:                                  Choix
-      multiple:                                 Plusieurs choix
-      expanded:                                 Boutons au lieu d'une liste
+      tags:                                     Balises de titre proposées
+      choices:                                  Choix proposés
+      multiple:                                 Autoriser plusieurs choix
+      expanded:                                 Afficher les choix en boutons
       min:                                      Minimum
       max:                                      Maximum
-      step:                                     Pas
-      ratio:                                    Proportions
-      palette:                                  Palette
-      entity_class:                             Objets de
-      all_targets:                              Toutes les cibles
+      step:                                     Écart entre deux valeurs
+      ratio:                                    "Proportions d'affichage"
+      palette:                                  Couleurs proposées
+      entity_class:                             Type des objets à choisir
+      all_targets:                              "Tous les types d'objets"
+      direction:                                Disposition des champs du groupe
+      slot:                                     Peut recevoir des blocs
+      slot_categories:                          Catégories de blocs acceptées
+      slot_components:                          Blocs acceptés
+      slot_layout:                              Accepte les blocs de mise en page
+      slot_libraries:                           Accepte les blocs des bibliothèques
+    directions:
+      col:                                      "L'un sous l'autre (colonne)"
+      row:                                      'Côte à côte (ligne)'
     restrictions:
       include:                                  Seulement là
       exclude:                                  Jamais là
@@ -297,7 +306,6 @@ content_block:
       no_default:                               Pas de valeur par défaut
     actions:
       add_variant:                              Ajouter une variante
-      add_slot:                                 Ajouter un emplacement
       add_restriction:                          Ajouter une restriction
       add_field:                                Ajouter un champ
     helpers:
@@ -311,23 +319,51 @@ content_block:
       template_json:                            'Disponible sur ce canal (format json : pas de template).'
       variants:                                 'Versions du bloc qui affichent plus ou moins de champs (ex. simple, avancé) ; une est la valeur par défaut.'
       styles:                                   'Choisissez les axes utilisés par le composant, leurs valeurs et une valeur par défaut.'
-      slots:                                    "Un bloc de mise en page déclare des emplacements où l'on dépose d'autres blocs (ex. gauche, droite)."
-      accepts:                                  "Ce qu'un conteneur accepte (vide : tous les blocs)."
+      accepts:                                  "Ce qu'un conteneur accepte (vide : tous les blocs). Un emplacement d'un bloc de mise en page a ses propres réglages, sur son champ groupe."
       restrictions:                             'Où le bloc peut aller : classe de l''objet porteur (nom court ou « all »), id (« all »), zone et conteneur (« all »).'
       restriction_owner:                        "Nom court de la classe de l'objet porteur (Page, Service…) ou « all »."
       field_keyname:                            'Lettres, chiffres, « _ », « - » : le nom de la valeur dans les templates.'
       field_variants:                           'Clés des variantes séparées par des virgules ; vide : toujours affiché.'
-      tags:                                     'Balises autorisées séparées par des virgules (h2, h3, p…), la première par défaut.'
-      choices:                                  'Un choix par ligne : « valeur: Libellé ».'
-      ratio:                                    "Nom d'une proportion du design system (square, widescreen…)."
-      palette:                                  'Noms des couleurs du design system séparés par des virgules ; vide : toutes les couleurs.'
+      tags:                                     'Balises HTML que le contributeur peut choisir pour le titre, séparées par des virgules (ex. h2, h3, p) ; la première est celle par défaut.'
+      choices:                                  'Un choix par ligne, écrit « valeur: Libellé » (ex. « rouge: Rouge ») ; une valeur seule est aussi son libellé.'
+      ratio:                                    "Proportions (largeur:hauteur) de la vidéo, de la page intégrée ou de la carte : une valeur de l'axe de style « ratio » du design system (ex. square, widescreen). Vide : les proportions par défaut."
+      palette:                                  'Noms des couleurs du design system que le contributeur peut choisir, séparés par des virgules (ex. primary, secondary). Vide : toutes les couleurs.'
+      field_name:                               "Libellé du champ affiché aux contributeurs dans l'éditeur de blocs."
+      type:                                     'Nature de la valeur saisie dans le bloc ; seuls les réglages de ce type sont affichés.'
+      is_required:                              'Le bloc ne peut pas être enregistré tant que ce champ est vide.'
+      children:                                 'Champs du groupe, ou de chaque ligne de la liste : ajoutez-en un avec le bouton « Ajouter un champ ».'
+      multiple:                                 "Le contributeur peut sélectionner plusieurs choix au lieu d'un seul."
+      expanded:                                 "Boutons radio ou cases à cocher au lieu d'une liste déroulante."
+      min:                                      'Nombre : plus petite valeur autorisée. Liste : nombre minimum de lignes. Vide : pas de minimum.'
+      max:                                      "Nombre : plus grande valeur autorisée. Liste : nombre maximum de lignes. Objets : nombre maximum d'objets choisis. Vide : pas de maximum."
+      step:                                     'Écart entre deux valeurs autorisées (ex. 1 pour des nombres entiers, 0.5 pour des demis). Vide : toute valeur.'
+      entity_class:                             'Le contributeur choisit parmi les objets de ce type seulement. Vide : les objets de tous les types.'
+      direction:                                "Disposition des champs du groupe dans l'éditeur de blocs de l'admin. Sans effet sur le site : le template du bloc les dispose."
+      slot:                                     "Le groupe devient un emplacement d'un bloc de mise en page : dans l'éditeur de blocs, ses champs sont suivis d'une zone où l'on dépose des blocs ; le template reçoit leur HTML dans slots.<clé du groupe>. La clé est unique parmi les emplacements du composant ; pas pour un groupe dans une liste."
+      slot_categories:                          'Seuls les blocs de ces catégories peuvent y être déposés. Vide : toutes les catégories.'
+      slot_components:                          'Seuls ces blocs peuvent y être déposés. Vide : tous les blocs des catégories acceptées.'
+      slot_layout:                              'Les blocs de mise en page (blocs avec des emplacements) peuvent y être déposés.'
+      slot_libraries:                           'Les blocs des bibliothèques peuvent y être déposés.'
     errors:
       keyname:                                  'La clé ne contient que des lettres, chiffres, « _ » et « - ».'
       template:                                 "Le template est le chemin d'un fichier Twig (« .twig »), sans « .. »."
       variant_keyname:                          "La clé d'une variante ne contient que des minuscules, chiffres, « _ » et « - »."
-      slot_keyname:                             "La clé d'un emplacement ne contient que des minuscules, chiffres, « _ » et « - »."
       field_keyname:                            "La clé « %keyname% » d'un champ ne contient que des lettres, chiffres, « _ » et « - »."
       field_keyname_unique:                     'Deux champs du même niveau ont la clé « %keyname% ».'
+      slot_keyname_unique:                      "Deux groupes qui peuvent recevoir des blocs ont la clé « %keyname% » : la clé d'un emplacement est unique dans le composant."
+      slot_in_list:                             "Le groupe « %keyname% » est dans une liste : un groupe d'une liste ne peut pas recevoir de blocs."
+    field_families:
+      text:                                     Textes
+      link:                                     Liens et contact
+      media:                                    Médias
+      choice:                                   Choix et nombres
+      date:                                     Dates
+      object:                                   Objets
+      structure:                                Structure
+      other:                                    Autres
+    field_types_panel:
+      title:                                    Ajouter un champ
+      search:                                   Rechercher un type de champ
   library:
     fields:
       accessible_in_content:                    Accessible dans le contenu

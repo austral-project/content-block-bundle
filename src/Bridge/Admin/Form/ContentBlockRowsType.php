@@ -34,7 +34,8 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
  * The rows of a field "list" (added, removed and sorted in the editor) or "group" (one row). A row loaded is named
  * "r<row>", a row added by the editor "n…" (prototype named by prototypeName()); the rows are numbered again in the
  * order of their positions when the block is saved. The value of the list itself (option list_value) is the parent of
- * the values of its rows.
+ * the values of its rows. The view of a group gives its direction (layout of its children in the editor) and whether it
+ * is a slot (the editor shows the drop zone of its blocks after its fields).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  *
@@ -149,6 +150,8 @@ final class ContentBlockRowsType extends AbstractType
     $view->vars['content_block_max'] = self::isGroup($field) ? 1 : self::max($field);
     $view->vars['content_block_prototype_name'] = self::prototypeName($field);
     $view->vars['content_block_prototype'] = null;
+    $view->vars['content_block_direction'] = self::isGroup($field) ? GroupType::direction($field) : null;
+    $view->vars['content_block_slot'] = GroupType::isSlot($field);
     if (!self::isGroup($field))
     {
       $prototype = $this->formFactory->createNamed(self::prototypeName($field), ContentBlockRowType::class, null, FormMapperFields::options(self::rowField(self::prototypeName($field), $options, null)) + ['csrf_protection' => false]);

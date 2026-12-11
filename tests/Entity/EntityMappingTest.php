@@ -117,7 +117,7 @@ final class EntityMappingTest extends TestCase
   {
     yield 'component' => ['component', ['object_classname', 'object_id', 'area', 'parent_id', 'slot', 'position', 'editor_component_id', 'library_id', 'variant', 'styles', 'anchor', 'css_class', 'is_enabled', 'created', 'updated']];
     yield 'component_value' => ['component_value', ['component_id', 'parent_id', 'row_index', 'position', 'editor_component_type_id', 'content', 'date', 'image', 'file', 'link_type', 'link_url', 'link_email', 'link_phone', 'link_picto', 'link_entity_key', 'data']];
-    yield 'editor_component' => ['editor_component', ['keyname', 'name', 'category', 'image', 'graphicitem', 'is_container', 'is_enabled', 'position', 'templates', 'variants', 'style_axes', 'slots', 'accepts', 'restrictions', 'data_provider', 'render_cache']];
+    yield 'editor_component' => ['editor_component', ['keyname', 'name', 'category', 'image', 'graphicitem', 'is_container', 'is_enabled', 'position', 'templates', 'variants', 'style_axes', 'accepts', 'restrictions', 'data_provider', 'render_cache']];
     yield 'editor_component_type' => ['editor_component_type', ['editor_component_id', 'parent_id', 'keyname', 'name', 'type', 'options', 'variants', 'position', 'is_required']];
     yield 'library' => ['library', ['keyname', 'graphicitem', 'accessible_in_content', 'template_path', 'restrictions', 'css_class', 'render_cache', 'domain_id']];
     yield 'library_translate' => ['library_translate', ['master_id', 'name', 'is_enabled', 'image', 'language', 'is_referent', 'components_updated']];
@@ -274,11 +274,12 @@ final class EntityMappingTest extends TestCase
       ->setTemplates(['web' => 'hero.html.twig', 'email' => 'email/hero.html.twig'])
       ->setVariants(['big' => ['label' => 'Big', 'default' => true]])
       ->setStyleAxes(['align' => ['values' => ['left' => 'Left', 'center' => 'Center'], 'default' => 'center']])
-      ->setSlots(['left' => ['label' => 'Left', 'accepts' => ['text']]])
       ->setAccepts(['blocks' => ['text']])
       ->setRestrictions([['value' => 'Page:all', 'condition' => 'include', 'area' => 'master']]);
     $field = $this->kit->field($editorComponent, 'title', 'title');
     $field->setOptions(['tags' => ['h2', 'h3']])->setVariants(['big', 'big']);
+    // A slot: a group field that can receive blocks (no column "slots")
+    ContentBlockKit::slots($editorComponent, ['left' => ['label' => 'Left', 'accepts' => ['categories' => ['text']]]]);
     $page = new Page('Home');
     $this->kit->doctrine->persist($page);
     $component = $this->kit->component($page, $editorComponent);
@@ -292,10 +293,11 @@ final class EntityMappingTest extends TestCase
     self::assertSame(['web' => 'hero.html.twig', 'email' => 'email/hero.html.twig'], $editorComponent->getTemplates());
     self::assertSame(['big' => ['label' => 'Big', 'default' => true]], $editorComponent->getVariants());
     self::assertSame(['align' => ['values' => ['left' => 'Left', 'center' => 'Center'], 'default' => 'center']], $editorComponent->getStyleAxes());
-    self::assertSame(['left' => ['label' => 'Left', 'accepts' => ['text']]], $editorComponent->getSlots());
+    self::assertSame(['left' => ['label' => 'Left', 'accepts' => ['categories' => ['text'], 'components' => [], 'layout' => false, 'libraries' => true]]], $editorComponent->getSlots(), 'Read in the group fields.');
+    self::assertTrue($editorComponent->isLayout());
     self::assertSame(['blocks' => ['text']], $editorComponent->getAccepts());
     self::assertSame([['value' => 'Page:all', 'condition' => 'include', 'area' => 'master']], $editorComponent->getRestrictions());
-    $field = $editorComponent->getFields()->first();
+    $field = $editorComponent->getFields()->filter(static fn ($field): bool => 'title' === $field->getKeyname())->first();
     self::assertNotFalse($field);
     self::assertSame(['tags' => ['h2', 'h3']], $field->getOptions());
     self::assertSame(['big'], $field->getVariants());
@@ -323,9 +325,9 @@ final class EntityMappingTest extends TestCase
     $this->kit->doctrine->persist($editorComponent);
     $this->kit->save();
 
-    $row = $this->kit->connection->fetchAssociative('SELECT templates, variants, style_axes, slots, accepts, restrictions, render_cache FROM '.self::TABLES['editor_component']);
+    $row = $this->kit->connection->fetchAssociative('SELECT templates, variants, style_axes, accepts, restrictions, render_cache FROM '.self::TABLES['editor_component']);
     self::assertIsArray($row);
-    foreach (['templates', 'variants', 'style_axes', 'slots', 'accepts', 'restrictions'] as $column)
+    foreach (['templates', 'variants', 'style_axes', 'accepts', 'restrictions'] as $column)
     {
       self::assertSame('[]', $row[$column], $column);
     }

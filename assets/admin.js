@@ -10,3 +10,4 @@
 // Scripts of content-block-bundle in the administration: added to the entry of admin-bundle by its encore.mjs
 // (detection of the encore.mjs of the Austral bundles, see encore.mjs of this bundle).
 import "./components/content-block-editor";
+import "./components/editor-component-fields";

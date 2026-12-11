@@ -18,6 +18,7 @@ use Austral\ContentBlockBundle\Loader\ComponentLoader;
 use Austral\ContentBlockBundle\Loader\LoadedComponents;
 use Austral\ContentBlockBundle\Repository\ComponentRepository;
 use Austral\ContentBlockBundle\Repository\ComponentValueRepository;
+use Austral\ContentBlockBundle\Tests\Fixtures\ContentBlockKit;
 use Austral\ContentBlockBundle\Tests\Fixtures\EngineKit;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\ComponentValue;
@@ -209,7 +210,7 @@ final class ComponentLoaderTest extends TestCase
   {
     $kit = $this->engine->kit;
     $columns = $kit->editorComponent('columns');
-    $columns->setSlots(['left' => ['label' => 'Left'], 'right' => ['label' => 'Right']]);
+    ContentBlockKit::slots($columns, ['left' => ['label' => 'Left'], 'right' => ['label' => 'Right']]);
     $section = $this->block($this->section);
     $this->block($this->text);
     $this->block($this->section, $section);
@@ -246,7 +247,7 @@ final class ComponentLoaderTest extends TestCase
   {
     $kit = $this->engine->kit;
     $columns = $kit->editorComponent('columns');
-    $columns->setSlots(['main' => ['label' => 'Main']]);
+    ContentBlockKit::slots($columns, ['main' => ['label' => 'Main']]);
     $section = $this->block($this->section);
     $level1 = $this->block($columns, $section);
     $level2 = $this->block($columns, $level1, 'main');

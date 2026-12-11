@@ -15,7 +15,9 @@ namespace Austral\ContentBlockBundle\Tests\Fixtures;
 
 use Austral\ContentBlockBundle\Entity\ContentBlockEntities;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
+use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
+use Austral\ContentBlockBundle\Field\Type\GroupType;
 use Austral\ContentBlockBundle\Listener\DoctrineListener;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\ComponentValue;
@@ -146,6 +148,36 @@ final class ContentBlockKit
     $this->doctrine->persist($field);
 
     return $field;
+  }
+
+  /**
+   * slots
+   * The slots of a layout block: a group field that can receive blocks by slot, at the first level, after the fields
+   * of the component (saved with the component: cascade persist).
+   *
+   * @param EditorComponentInterface                                              $editorComponent
+   * @param array<string, array{label?: string, accepts?: array<string, mixed>}> $slots           by keyname
+   *
+   * @return list<EditorComponentType>
+   */
+  public static function slots(EditorComponentInterface $editorComponent, array $slots): array
+  {
+    $groups = [];
+    $position = \count($editorComponent->getFields());
+    foreach ($slots as $keyname => $slot)
+    {
+      $options = [GroupType::OPTION_SLOT => true];
+      if (isset($slot['accepts']))
+      {
+        $options[GroupType::OPTION_ACCEPTS] = $slot['accepts'];
+      }
+      $group = new EditorComponentType();
+      $group->setKeyname($keyname)->setName($slot['label'] ?? ucfirst($keyname))->setType(GroupType::getName())->setOptions($options)->setPosition($position++);
+      $editorComponent->addField($group);
+      $groups[] = $group;
+    }
+
+    return $groups;
   }
 
   /**

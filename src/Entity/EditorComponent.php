@@ -15,6 +15,7 @@ namespace Austral\ContentBlockBundle\Entity;
 
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
+use Austral\ContentBlockBundle\Field\Type\GroupType;
 use Austral\Contracts\File\FileInterface;
 use Austral\EntityBundle\Entity\Entity;
 use Austral\EntityBundle\Entity\Traits\EntityTimestampableTrait;
@@ -29,7 +30,8 @@ use Ramsey\Uuid\Uuid;
  * Austral EditorComponent Entity.
  *
  * The JSON columns replace the PHP objects serialised by 3.x (themes, options, layouts, sizes, restrictions): see
- * EditorComponentInterface for their shapes. Deleting a component still used by blocks is refused
+ * EditorComponentInterface for their shapes. The slots of a layout block are its group fields that can receive blocks
+ * (getSlots() reads them in the tree of the fields; no column). Deleting a component still used by blocks is refused
  * (DoctrineListener, foreign key ON DELETE RESTRICT).
  *
  * @template T of object
@@ -132,12 +134,6 @@ abstract class EditorComponent extends Entity implements EditorComponentInterfac
    */
   #[ORM\Column(name: 'style_axes', type: 'json', nullable: false)]
   protected array $styleAxes = [];
-
-  /**
-   * @var array<string, array<string, mixed>>
-   */
-  #[ORM\Column(name: 'slots', type: 'json', nullable: false)]
-  protected array $slots = [];
 
   /**
    * @var array<string, mixed>
@@ -488,17 +484,10 @@ abstract class EditorComponent extends Entity implements EditorComponentInterfac
    */
   public function getSlots(): array
   {
-    return $this->slots;
-  }
+    $slots = [];
+    self::collectSlots($this->getRootFields(), $slots);
 
-  /**
-   * {@inheritDoc}
-   */
-  public function setSlots(array $slots): static
-  {
-    $this->slots = $slots;
-
-    return $this;
+    return $slots;
   }
 
   /**
@@ -506,7 +495,36 @@ abstract class EditorComponent extends Entity implements EditorComponentInterfac
    */
   public function isLayout(): bool
   {
-    return [] !== $this->slots;
+    return [] !== $this->getSlots();
+  }
+
+  /**
+   * collectSlots
+   * The slot groups of a level of the tree of the fields and of the groups below it (not in a list: a list repeats
+   * its rows), in the order of the fields; the first group of a keyname wins (the admin refuses two).
+   *
+   * @param list<EditorComponentTypeInterface>  $fields
+   * @param array<string, array<string, mixed>> $slots
+   *
+   * @return void
+   */
+  private static function collectSlots(array $fields, array &$slots): void
+  {
+    foreach ($fields as $field)
+    {
+      if (GroupType::getName() !== $field->getType())
+      {
+        continue;
+      }
+      $keyname = (string) $field->getKeyname();
+      if ('' !== $keyname && GroupType::isSlot($field) && !isset($slots[$keyname]))
+      {
+        $slots[$keyname] = ['label' => '' !== (string) $field->getName() ? (string) $field->getName() : $keyname, 'accepts' => GroupType::slotAccepts($field)];
+      }
+      $children = array_values($field->getChildren()->toArray());
+      usort($children, static fn (EditorComponentTypeInterface $a, EditorComponentTypeInterface $b): int => $a->getPosition() <=> $b->getPosition());
+      self::collectSlots($children, $slots);
+    }
   }
 
   /**
