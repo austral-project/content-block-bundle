@@ -17,10 +17,12 @@ use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockObjectsType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockStylesType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\FormMapperFields;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\StyleAxesType;
+use Austral\FormBundle\Constraint\DoctrineConstraintGuesser;
 use Austral\FormBundle\Field\SwitchField;
 use Austral\FormBundle\Field\SymfonyField;
 use Austral\FormBundle\Field\TextField;
 use Austral\FormBundle\Form\Extension\PresentationTypeExtension;
+use Austral\FormBundle\Form\Type\AustralFormType;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
@@ -38,7 +40,8 @@ use Symfony\Contracts\Translation\TranslatorTrait;
 
 /**
  * The form types of the editor that do not need the admin: the objects in their order, the styles by breakpoint, the
- * style axes of an EditorComponent; their inputs are form-bundle fields (form.vars.austral).
+ * style axes of an EditorComponent; their inputs are form-bundle fields (form.vars.austral), the style axes an Austral
+ * form (form.vars.austral_layout).
  */
 #[CoversClass(ContentBlockObjectsType::class)]
 #[CoversClass(ContentBlockStylesType::class)]
@@ -64,6 +67,7 @@ final class FormTypesTest extends TestCase
     $this->factory = Forms::createFormFactoryBuilder()
       ->addType(new ContentBlockObjectsType())
       ->addType(new StyleAxesType(['align' => ['values' => ['left', 'right']], 'color' => ['values' => ['red']]], $translator))
+      ->addType(new AustralFormType(new DoctrineConstraintGuesser()))
       ->addTypeExtension(new PresentationTypeExtension())
       ->getFormFactory();
   }
@@ -187,6 +191,8 @@ final class FormTypesTest extends TestCase
     $view = $form->createView();
 
     self::assertSame(['align', 'color'], array_keys($view->children));
+    self::assertSame(['align', 'color'], $view->vars['austral_layout'][0]['children'], 'Rendered by the layout of its mapper.');
+    self::assertSame(['enabled', 'values', 'default'], $view['align']->vars['austral_layout'][0]['children']);
     foreach ($view as $axis)
     {
       self::assertSame('symfonyField', $axis->vars['austral']['field_class'], $axis->vars['name']);

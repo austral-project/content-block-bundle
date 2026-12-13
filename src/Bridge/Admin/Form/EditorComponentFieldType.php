@@ -16,7 +16,9 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\Form;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
 use Austral\ContentBlockBundle\Field\Type\GroupType;
 use Austral\ContentBlockBundle\Field\Type\ListType;
+use Austral\FormBundle\Form\Type\AustralFormType;
 use Austral\FormBundle\Mapper\FormMapper;
+use Austral\FormBundle\View\LayoutViewBuilder;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormEvent;
@@ -24,6 +26,7 @@ use Symfony\Component\Form\FormEvents;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormView;
+use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
@@ -32,7 +35,12 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
  * An entry of the tree of the fields of an EditorComponent (a field, EditorComponentType): its inputs are the
  * form-bundle fields of the FormMapper of ITS type (option field_mapper: type => FormMapper, built by the admin), added
  * as AustralFormType adds them (FormMapperFields): the type is fixed (a hidden input), only the settings of the type
- * are in the form.
+ * are in the form. The entry is an Austral form (parent AustralFormType): its view has the layout of the mapper of its
+ * type (form.vars.austral_layout: groups, fieldsets, order, attributes of the admin), rendered by form_widget(); the
+ * form theme of the bundle renders only the frame of the entry (header, place of its children, button "add").
+ * The mapper of an entry depends on its data (the type of an existing field, known after its options): the option
+ * "mapper" of AustralFormType is an empty FormMapper and the layout is built in finishView() from the mapper of the
+ * type.
  * - An existing field: the fields of its type (PRE_SET_DATA).
  * - A field added in the page: the fields of the type submitted (PRE_SUBMIT), from the prototype of its type.
  * - The prototype of the collection (Symfony): gives the prototypes of every type (option field_type), in
@@ -58,6 +66,14 @@ final class EditorComponentFieldType extends AbstractType
    */
   public function __construct(private readonly FormFactoryInterface $formFactory)
   {
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getParent(): string
+  {
+    return AustralFormType::class;
   }
 
   /**
@@ -112,6 +128,8 @@ final class EditorComponentFieldType extends AbstractType
     // The reference of the field for the parent of its children: its id, the key of a field added in the page
     $view->vars['content_block_field_ref'] = !is_numeric($form->getName()) || !$data instanceof EditorComponentTypeInterface ? $form->getName() : $data->getId();
     $view->vars['content_block_field_parent'] = \in_array($type, [GroupType::getName(), ListType::getName()], true);
+    // The layout of the mapper of its type (the mapper of AustralFormType is empty: see the class)
+    $view->vars['austral_layout'] = null !== $type && \in_array($type, $options['field_types'], true) ? LayoutViewBuilder::build(self::mapper($options, $type), $view, $data instanceof EditorComponentTypeInterface ? $data : null) : [];
     $view->vars['content_block_type_prototypes'] = [];
     $parent = $form->getParent();
     if (null !== $options['field_type'] || null === $parent || null !== $data || $form->getName() !== $parent->getConfig()->getOption('prototype_name'))
@@ -146,6 +164,8 @@ final class EditorComponentFieldType extends AbstractType
         'default_picto' => 'austral-picto/file',
         'value_counts' => [],
         'label' => false,
+        // The fields of an entry are the fields of the mapper of its type (buildForm()), not of this mapper
+        'mapper' => static fn (Options $options): FormMapper => new FormMapper('field'),
       ])
       ->setAllowedTypes('field_mapper', \Closure::class)
       ->setAllowedTypes('field_types', 'string[]')

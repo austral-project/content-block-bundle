@@ -22,7 +22,7 @@ Content blocks for the pages of an Austral site. An entity (a page, a service…
 - Node.js and Webpack Encore to build the administration (see admin-bundle)
 - Optional:
   - austral/domain-bundle 4: libraries and navigations by domain;
-  - austral/graphic-items-bundle 4: the field type `graphicItem`;
+  - austral/graphic-items-bundle 4: the field type `graphicItem` and the picto of a component;
   - austral/seo-bundle 4: the internal links (an implementation of `Austral\Contracts\Link\LinkResolverInterface`).
 
 ## Installation
@@ -80,6 +80,9 @@ austral_content_block:
   template_namespaces: [App]      # Twig namespaces allowed in the templates of the components (AustralContentBlock always)
   breakpoints:                    # mobile first, names used by the CSS classes; the widths stay in the SCSS
     lg: { label: content_block.breakpoints.lg }
+  categories:                     # categories of the EditorComponents, by name
+    container: { label: content_block.categories.container }
+    slider: { label: Sliders }    # (example) a category of the project
   style_axes:                     # catalogue of the style axes
     align: { responsive: true, values: [left, center, right] }
     border: { responsive: false, values: [none, thin] }
@@ -100,6 +103,7 @@ austral_content_block:
 - `template_root`: a relative folder without `..`; a trailing `/` is added.
 - `template_namespaces`: the Twig namespaces (with or without `@`; letters, digits and `_`) that a template stored in the database may use. `AustralContentBlock` is always allowed. Default: `[AustralContentBlock]`.
 - `breakpoints`: merged with the default `lg` ("Desktop"). A name cannot be `base`: `base` is the key of the value for every width.
+- `categories`: the categories of the components (lowercase letters, digits, `_` and `-`), with a label for the admin (a translation key of the domain `austral` or a text, the name by default). Merged with the defaults `container`, `text`, `media`, `layout`, `other` (labels `content_block.categories.<name>`): a project adds a category or changes a label. They are the choices of the category of a component, the groups of the panel "add a block" of the editor and the choices of the categories accepted by a slot.
 - `style_axes`: merged with the default axes, key by key. A project adds an axis, changes the values of a default axis (the other keys are kept), or removes a default axis with `enabled: false`. An enabled axis without values is refused (`values: []` included). The default axes:
 
   | Axis | Responsive | Values |
@@ -121,7 +125,7 @@ austral_content_block:
 - `embed.allowed_hosts`: host names only (no scheme, path, port or wildcard). The list replaces the default one: `www.youtube.com`, `youtube.com`, `youtu.be`, `www.youtube-nocookie.com`, `youtube-nocookie.com`, `vimeo.com`, `player.vimeo.com`, `www.google.com`, `www.openstreetmap.org`. It is also the list of the hosts of the HLS streams and video files given by an https URL: add the host of your media or of your CDN.
 - `wysiwyg.sanitizer`: the service id of a `Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface` (for example one of `framework.html_sanitizer.sanitizers`) used to clean the wysiwyg texts at render. Default `null`: the rule `html` of entity-bundle.
 
-The values are exposed as container parameters: `austral_content_block.channels`, `.template_root`, `.template_namespaces`, `.breakpoints`, `.style_axes`, `.layout_max_depth`, `.cache.enabled`, `.embed.allowed_hosts`, and `austral.entity.content_block.<name>.class` for each entity.
+The values are exposed as container parameters: `austral_content_block.channels`, `.template_root`, `.template_namespaces`, `.breakpoints`, `.categories`, `.style_axes`, `.layout_max_depth`, `.cache.enabled`, `.embed.allowed_hosts`, and `austral.entity.content_block.<name>.class` for each entity.
 
 The images of the `EditorComponent` and `LibraryTranslate` entities use the upload rule `editor_component` of entity-file-bundle (8M, JPEG, PNG, GIF, SVG): change it in `austral_entity_file.uploads.editor_component`. The image and the file of a value (`ComponentValue`) use the default rules `default_image` and `default_file`.
 
@@ -273,8 +277,8 @@ The type of a field (`EditorComponentType::getType()`) gives the value of `value
 | `button` | `Value\Link` (`type`, `href`, `label`, `target`, `rel`, `title`, `anchor`, `picto`) | |
 | `address` | `Value\Address` (`street`, `complement`, `postcode`, `city`, `country`, `latitude`, `longitude`, `ratio`, `getLines()`, `hasCoordinates()`) | `ratio` |
 | `list` | list of rows, each row the values of the child fields by keyname | `min`, `max` |
-| `group` | the values of the child fields by keyname (its first row) | |
-| `separate` | no value, no key (an element of the admin form) | |
+| `group` | the values of the child fields by keyname (its first row) | `direction` (`row` or `col`: the layout of its children in the editor of the admin), `slot`, `accepts` (a slot of a layout block, see [Placement rules](#placement-rules)) |
+| `separate` | no value, no key (a title in the editor of the admin) | |
 | `graphicItem` | `Bridge\GraphicItems\GraphicItem` (`keyname`): `<twig:Austral:GraphicItem keyname="{{ values.picto.keyname }}"/>` (with graphic-items-bundle) | |
 
 - A field hidden by the variant of the block, a field of an unknown type, or a field with invalid options gives `null` (logged). Options that a type does not define are ignored.
@@ -404,7 +408,7 @@ $block->getStyles();                                // ['align' => ['base' => 'c
 `Placement\PlacementRules::canPlace()` tells whether a component or a library can be placed at a place (`ParentContext`), with a reason. It is used by the admin: the render does not apply the restrictions. A block is placed only when both sides accept it:
 
 1. the component is enabled and has a template for the channel of the owner;
-2. the first level of an area is a container, a container is only at the first level, a block goes in a container or in a declared slot;
+2. the first level of an area is a container, a container is only at the first level, a block goes in a container or in a slot of a layout block. A slot is a field of type `group` of the layout component with the option `slot` (not in a list): its keyname is the name of the slot, its option `accepts` what it accepts (`EditorComponent::getSlots()`); a block in a slot that no group declares is not rendered;
 3. a library is `accessibleInContent` and does not contain the place;
 4. the `accepts` of the container or of the slot: `{"categories": […], "components": […], "layout": bool, "libraries": bool}`; a slot refuses the layout blocks by default;
 5. at most `layout_max_depth` layout blocks in each other;
@@ -534,6 +538,10 @@ austral_admin:
 
 The entity managers of the modules are public: `austral.entity_manager.content_block.editor_component`, `.library`, `.navigation`.
 
+The keyname of a library or a navigation (fieldset "Developer configuration", root users only) is optional: without
+keyname, it is made from the name of its translation when it is saved, unique among the libraries or the navigations
+(`-2`, `-3`…). A new library or navigation gets its translation in the language of the form.
+
 ### The editor of the blocks of an entity
 
 The Admin of an entity with blocks adds one editor by area in its `configureFormMapper()`:
@@ -561,12 +569,13 @@ The field is named `contentBlocks_<area>`. The blocks are saved with the entity,
 
 In the editor:
 
-- each block is collapsed, with its picture or picto, its name and a summary; a click opens it;
-- the panel "Add a container" / "Add a block" (left) lists the components and the libraries (`accessibleInContent`) allowed at the place, by category, with a search: only what the placement rules accept there (parent `accepts`, restrictions, template for the channel of the owner, depth of the layout blocks); click or drag a candidate to its place; the "+" buttons between the blocks insert at a precise position;
+- each block is a collapsible card (`Austral:Card` of design-bundle), closed unless it has an error, with its picture or picto, its name, a summary and its state; a click opens it;
+- the panel "Add a container" / "Add a block" (an `Austral:Aside` on the left) lists the components and the libraries (`accessibleInContent`) allowed at the place, under the label of their category (`categories`), as tiles (`Austral:Tiles` buttons), with a search: only what the placement rules accept there (parent `accepts`, restrictions, template for the channel of the owner, depth of the layout blocks); click or drag a candidate to its place; the "+" buttons between the blocks insert at a precise position;
 - the toolbar of a block, on hover, on focus and always on a touch screen: move up / down, duplicate, enable / disable, settings, preview, delete (with a confirmation);
-- the settings panel (right): the style axes of the component (one value, and "different on <breakpoint>" for the responsive axes), the anchor, the CSS class, the state. One panel is open at a time; `Escape` closes it;
-- the variants of a component are radio buttons in the block: they show or hide its fields;
-- the slots of a layout block are drop zones: blocks move by drag and drop between containers and slots;
+- the settings panel (an `Austral:Aside` on the right): the style axes of the component (one value, and "different on <breakpoint>" for the responsive axes), the anchor, the CSS class, the state. One panel is open at a time; `Escape` closes it;
+- the variants of a component are a choice in the block: they show or hide its fields;
+- the fields of a group are side by side or one below the other (option `direction` of the group); a field `separate` is a title;
+- the slots of a layout block are drop zones, after the fields of their group: blocks move by drag and drop between containers and slots;
 - keyboard: every action is a button; move up / down crosses to the previous or next container or slot at the ends of a list, when the place accepts the block; each change is announced in a live region;
 - the preview shows the **saved** block (a change of the form is visible after the save), rendered by the engine with its disabled blocks and without cache, in a sandboxed frame with its own Content-Security-Policy. It needs the role of the preview and the right to edit the owner. Add the stylesheets of the site by overriding `templates/bundles/AustralContentBlockBundle/admin/preview/preview.html.twig`.
 
@@ -576,15 +585,17 @@ The server checks every block added or moved with the placement rules again, the
 
 The form of an `EditorComponent`:
 
-- name, keyname, category, picture, picto (graphic-items-bundle), container and layout flags;
+- name; keyname (optional: made from the name when saved, unique among the components, `-2`, `-3`…); category (required, among `categories`; the category of an existing component that is not configured stays a choice); picture; picto (a `GraphicItemField` of graphic-items-bundle, only when it is enabled);
+- on the right: the state, "Container" and "Keep the render in cache";
 - a template by render channel: a path for a channel of format `html`, a switch for a channel of format `json`;
 - the variants, one of them the default;
 - the style axes: the axes of `style_axes`, their allowed values and **one** default value;
-- the slots of a layout block, with what each one accepts, and what a container accepts;
-- the restrictions (include / exclude, by owner class, area, container);
+- "Allowed content", what a container accepts (shown when "Container" is "yes");
+- "Where this component can be placed": the restrictions (include / exclude, by owner class, area, container);
 - the data provider, among the registered ones;
 - the checkbox "Keep the render in cache": only for a template that depends on the values of the block only (see [Templates of a cached block](#templates-of-a-cached-block));
-- the tree of the fields: name, keyname, type among the registered field types and its options, required, variants, the fields of a list or a group; each field shows the number of its values, deleted with it.
+- the tree of the fields (one flat collection shown as a tree, 3 levels, sorted by drag and drop): a field is added by the aside of the field types (by family, with a search), opened by the "add" button of the root or of a group or a list; its type is fixed and only the settings of its type are shown: keyname, name, required, variants (only when the saved component has variants), the options of its type; each field shows the number of its values, deleted with it;
+- the slots: a group field with the switch "slot" (not in a list, keyname unique in the component) receives blocks; what it accepts (categories, components, layout blocks, libraries) is shown when the switch is on. A component with a slot is a layout block.
 
 "Used by" lists the owners of its blocks, their area and a link to their edit page. A component (or a library) still used is not deleted: a translated message, and the user goes back to the list.
 
@@ -605,7 +616,7 @@ Each field type has its admin form, built with the fields of form-bundle by a `F
 | `button` | the text, the type among the closed list, and for each type its target (an entity of a target with `link: true`, stored `<Class>:<id>`; a URL; a file; a phone; an email), anchor, title, new window, picto |
 | `address` | the address and its coordinates |
 | `list`, `group` | the rows of the child fields (add, remove, sort with buttons) |
-| `graphicItem` | the selector of graphic-items-bundle (also for the picto of a `button`) |
+| `graphicItem` | the field of a picto of design-bundle (`GraphicItemField` of graphic-items-bundle; also for the picto of a `button`) |
 
 - Tool of the internal links of a `wysiwyg` field: choose a target, copy its placeholder `#INTERNAL_LINK_<Class>:<id>#` and paste it as the URL of a link of the text. It is stored unsigned and signed at render.
 - The value is normalised by its field type when the form is submitted: an error of `normalize()` is shown on the field. The oEmbed of a video is read again when its URL changes.
@@ -638,7 +649,7 @@ With `autoconfigure: true`, the class is tagged `austral_content_block.field_for
 
 ### Assets
 
-The editor has a script and styles (`assets/components/content-block-editor/`); no compiled file is shipped. The `encore.mjs` of the bundle is detected by the `encore.mjs` of admin-bundle (`vendor/austral/*/encore.mjs`), which adds `assets/admin.js` to the entry of the administration: nothing to add to `webpack.config.mjs`. Run `npm run build` after the installation.
+The editor of the blocks and the tree of the fields of a component have a script and styles (`assets/components/content-block-editor/`, `assets/components/editor-component-fields/`), which lay out the components of design-bundle; no compiled file is shipped. The `encore.mjs` of the bundle is detected by the `encore.mjs` of admin-bundle (`vendor/austral/*/encore.mjs`), which adds `assets/admin.js` to the entry of the administration: nothing to add to `webpack.config.mjs`. Run `npm run build` after the installation.
 
 ## Documentation
 

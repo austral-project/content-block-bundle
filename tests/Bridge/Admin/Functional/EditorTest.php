@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Tests\Bridge\Admin\Functional;
 
+use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockBlockType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockEditorType;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\WebPage;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
@@ -96,6 +97,10 @@ final class EditorTest extends AdminTestCase
       self::assertTrue($script->hasAttribute('src'), 'No inline script in the editor.');
     }
     self::assertSame(0, $editor->querySelectorAll('[style]')->length, 'No inline style in the editor.');
+    // Every picto of the editor is the one asked (not the default picto of design-bundle: a picto not found, or a
+    // block reading a prop of its component in place of a variable of the template)
+    self::assertGreaterThan(0, $editor->querySelectorAll('.content-block-block-toolbar .picto svg')->length);
+    self::assertStringNotContainsString('<title>circle-help</title>', (string) $response->getContent(), 'No default picto.');
     foreach (['section', 'text'] as $editorComponent)
     {
       $prototype = self::prototype((string) $response->getContent(), 'ec:'.$this->ids[$editorComponent]);
@@ -433,8 +438,12 @@ final class EditorTest extends AdminTestCase
     $label->setKeyname('label')->setName('Label')->setType('text')->setPosition(1);
     $items->addChild($label);
     $text->addField($label);
+    $separate = new EditorComponentType();
+    $separate->setKeyname('section')->setName('Section')->setType('separate')->setPosition(8)->setVariants(['small']);
+    $text->addField($separate);
     $this->doctrine()->persist($items);
     $this->doctrine()->persist($label);
+    $this->doctrine()->persist($separate);
     $this->save();
     $page = $this->doctrine()->find(WebPage::class, $this->ids['page']);
     self::assertInstanceOf(WebPage::class, $page);
@@ -444,8 +453,15 @@ final class EditorTest extends AdminTestCase
     $view = $factory->createNamed('contentBlocks_master', ContentBlockEditorType::class, $page, ['area' => 'master', 'csrf_protection' => false])->createView();
 
     $block = $view[ContentBlockEditorType::BLOCKS][$this->ids['block']];
-    $inputs = ['type', 'parent', 'slot', 'position', 'enabled', 'source', 'variant', 'anchor', 'cssClass', 'styles', 'values'];
+    $inputs = ['type', 'parent', 'slot', 'position', 'enabled', 'source', 'variant', 'values', 'styles', 'anchor', 'cssClass'];
     self::assertSame($inputs, array_keys($block->children), 'The names of the inputs read by the editor.');
+    // The layout of the block: its inputs and values, its settings in the fieldset "settings" (position right)
+    $layout = array_column($block->vars['austral_layout'], null, 'name');
+    self::assertSame(['type', 'parent', 'slot', 'position', 'enabled', 'source', 'variant', 'values'], $layout['default']['children']);
+    self::assertSame('right', $layout[ContentBlockBlockType::SETTINGS]['position']);
+    self::assertSame(['styles', 'anchor', 'cssClass'], $layout[ContentBlockBlockType::SETTINGS]['children']);
+    self::assertContains($this->ids['title'], $block['values']->vars['austral_layout'][0]['children'], 'The values: the layout of their mapper.');
+    self::assertContains($items->getId(), $block['values']->vars['austral_layout'][0]['children']);
     $checked = self::assertAustral($block);
     self::assertContains('values.'.$items->getId(), $checked, 'The rows of a list (no row yet: see its prototype).');
     self::assertContains('values.'.$this->ids['title'], $checked, 'The form of a value.');
@@ -468,8 +484,20 @@ final class EditorTest extends AdminTestCase
     $settings = $html->querySelector('[data-content-block-block="'.$this->ids['block'].'"] [data-content-block-settings]');
     self::assertNotNull($settings);
     self::assertNotNull($settings->querySelector('ul.fields-rows-container .field-row-anchor input[name="'.self::PREFIX.'['.$this->ids['block'].'][anchor]"]'));
-    self::assertNotNull($settings->querySelector('ul.content-block-styles [data-content-block-style-breakpoint="align__lg"]'), 'The row of a breakpoint, hidden by its toggle.');
+    self::assertNotNull($settings->querySelector('.content-block-styles [data-content-block-style-breakpoint="align__lg"]'), 'The row of a breakpoint, hidden by its toggle.');
     self::assertNotNull($settings->querySelector('input[data-content-block-style-toggle="align__lg"][name="'.self::PREFIX.'['.$this->ids['block'].'][styles][align__lg__on]"]'));
+    // The body of the block (the body of its Austral:Card): the layout of its form (its inputs, its variant, its
+    // values), the settings only in their panel
+    $body = $html->querySelector('[data-content-block-block="'.$this->ids['block'].'"] > .card-area > .card-body');
+    self::assertNotNull($body);
+    self::assertNotNull($body->querySelector('.fields-container [data-content-block-input="parent"]'));
+    self::assertNotNull($body->querySelector('li[data-content-block-variant] input[type="radio"][name="'.self::PREFIX.'['.$this->ids['block'].'][variant]"]'), 'The variant: a row of the layout.');
+    self::assertNotNull($body->querySelector('.content-block-values .content-block-value[data-content-block-variants][data-field-type="title"]'), 'A value: its row with the variants of its field.');
+    self::assertNotNull($body->querySelector('.content-block-values .content-block-rows[data-content-block-variants][data-field-type="list"]'), 'A list: its rows with the variants of its field.');
+    self::assertNull($body->querySelector('[name="'.self::PREFIX.'['.$this->ids['block'].'][anchor]"]'), 'The settings are not in the body.');
+    $separator = $body->querySelector('.content-block-values li.content-block-separate[data-field-type="separate"][data-content-block-variants="small"]');
+    self::assertNotNull($separator, 'A separator: a node of the layout of the values, with the variants of its field.');
+    self::assertStringContainsString('Section', (string) $separator->textContent);
   }
 
   /**
@@ -573,6 +601,97 @@ final class EditorTest extends AdminTestCase
     self::assertInstanceOf(Component::class, $child);
     self::assertSame('colonneGauche', $child->getSlot());
     self::assertSame($layout->getId(), $child->getParent()?->getId());
+  }
+
+  /**
+   * testThePanelsAreAsidesOfTheDesignSystem
+   * The panel "add a block" (left) and the settings of a block (right) are Asides of design-bundle: hidden until opened
+   * (no attribute hidden: the aside hides itself), closed by their button; the buttons that open them are wired to
+   * their id; the inputs of the settings stay in the form.
+   *
+   * @return void
+   */
+  public function testThePanelsAreAsidesOfTheDesignSystem(): void
+  {
+    $this->login('root');
+    $html = self::html($this->request('GET', $this->editUrl()));
+    $editor = $html->querySelector('[data-content-block-editor]');
+    self::assertNotNull($editor);
+
+    $add = $editor->querySelector('[data-content-block-panel="add"]');
+    self::assertNotNull($add);
+    self::assertTrue($add->hasAttribute('data-aside'), 'The Aside of design-bundle.');
+    self::assertContains('aside-container', explode(' ', (string) $add->getAttribute('class')));
+    self::assertNotContains('right', explode(' ', (string) $add->getAttribute('class')), 'On the left.');
+    self::assertFalse($add->hasAttribute('hidden'), 'Hidden by the aside until opened.');
+    self::assertNotEmpty($add->getAttribute('id'));
+    self::assertNotNull($add->querySelector('[data-aside-close]'));
+    self::assertNull($html->querySelector('[data-content-block-panel-close]'), 'No close of the former panels.');
+    $search = $add->querySelector('input[type="search"][data-content-block-search]');
+    self::assertNotNull($search, 'The search: Austral:Form:Fields:Input.');
+    self::assertNotNull($add->querySelector('.field-row.content-block-panel-search label[for="'.$search->getAttribute('id').'"]'), 'In an Austral:Form:Row, with its Austral:Form:Label.');
+    self::assertNotNull($add->querySelector('[data-content-block-panel-empty][hidden]'));
+    self::assertSame('dialog', $add->getAttribute('role'));
+    self::assertTrue((bool) $html->getElementById((string) $add->getAttribute('aria-labelledby'))?->hasAttribute('data-aside-title'), 'Labelled by its title (Austral:Title, read by the component).');
+    $candidate = $add->querySelector('[data-content-block-candidate]');
+    self::assertNotNull($candidate);
+    self::assertSame('BUTTON', strtoupper($candidate->tagName), 'A candidate: a tile of Austral:Tiles that is a button.');
+    self::assertSame('button', $candidate->getAttribute('type'));
+    self::assertSame('true', $candidate->getAttribute('draggable'));
+    self::assertTrue($candidate->hasAttribute('data-content-block-candidate-add'));
+    self::assertNotNull($candidate->closest('.tiles-area > .tile'));
+    self::assertFalse($candidate->hasAttribute('data-reload-trigger'), 'Not a link of the ReloadTrigger module.');
+    self::assertNotNull($editor->querySelector('button[data-content-block-add][data-parent=""][data-slot=""]'), 'The button "add a container".');
+    self::assertNotNull($editor->querySelector('button[data-content-block-add][data-parent="'.$this->ids['root'].'"][data-slot=""]'), 'The button "add a block" of the container.');
+
+    $block = $editor->querySelector('[data-content-block-block="'.$this->ids['block'].'"]');
+    self::assertNotNull($block);
+    $open = $block->querySelector('[data-content-block-settings-open]');
+    self::assertNotNull($open);
+    $settings = $html->getElementById((string) $open->getAttribute('aria-controls'));
+    self::assertNotNull($settings, 'The settings opened by the button.');
+    self::assertTrue($settings->hasAttribute('data-aside'));
+    self::assertContains('right', explode(' ', (string) $settings->getAttribute('class')), 'On the right.');
+    self::assertFalse($settings->hasAttribute('hidden'));
+    self::assertNotNull($settings->querySelector('[data-aside-close]'));
+    self::assertNotNull($settings->closest('form#austral-admin-form'), 'Its inputs are sent with the form.');
+    self::assertSame($block, $settings->parentElement, 'In the block, out of the body of its card.');
+
+    // The block: a collapsible Austral:Card, closed; its toggle an icon-only Austral:Button (component collapse), its
+    // title the name and the status, its toolbar of icon-only Austral:Buttons in its actions
+    $card = self::child($block, '.card-area');
+    self::assertNotNull($card);
+    self::assertStringContainsString('is-collapsible', (string) $card->getAttribute('class'));
+    self::assertStringNotContainsString('is-open', (string) $card->getAttribute('class'), 'Closed.');
+    $header = self::child($card, '.card-header');
+    self::assertNotNull($header);
+    $toggle = self::child($header, 'button.card-toggle');
+    self::assertNotNull($toggle);
+    self::assertSame($card->getAttribute('data-collapse'), $toggle->getAttribute('data-collapse-trigger'));
+    self::assertStringContainsString('hide-entitled', (string) $toggle->getAttribute('class'), 'An icon-only Austral:Button.');
+    self::assertSame('false', $toggle->getAttribute('aria-expanded'));
+    self::assertNotNull($html->getElementById((string) $toggle->getAttribute('aria-controls')), 'It controls the body.');
+    $title = self::child($header, '.card-title');
+    self::assertNotNull($title);
+    self::assertNotSame('', trim((string) $title->querySelector('.content-block-block-name')?->textContent), 'Its name in its title.');
+    self::assertNotNull($title->querySelector('[data-content-block-status][hidden]'), 'Enabled: the status is hidden.');
+    $toolbar = self::child($header, '.card-actions')?->querySelector('[role="toolbar"]');
+    self::assertNotNull($toolbar);
+    foreach (['data-content-block-handle', 'data-content-block-move', 'data-content-block-duplicate', 'data-content-block-enable', 'data-content-block-settings-open', 'data-content-block-delete'] as $attribute)
+    {
+      $button = $toolbar->querySelector('button['.$attribute.']');
+      self::assertNotNull($button, $attribute);
+      self::assertStringContainsString('hide-entitled', (string) $button->getAttribute('class'), 'An icon-only Austral:Button.');
+      self::assertNotEmpty($button->getAttribute('aria-label'));
+      self::assertFalse($button->hasAttribute('data-reload-trigger'));
+    }
+    self::assertSame('true', $toolbar->querySelector('[data-content-block-handle]')?->getAttribute('draggable'));
+    self::assertSame('true', $toolbar->querySelector('[data-content-block-enable]')?->getAttribute('aria-pressed'));
+    self::assertNull($html->querySelector('.content-block-icon-button'), 'No button of its own.');
+    // The button "+" between two blocks and the close button of the preview: Austral:Buttons of the page
+    self::assertNotNull(self::child($editor, 'template[data-content-block-insert-prototype]'));
+    self::assertNotNull(self::child($editor, 'template[data-content-block-preview-close]'));
+    self::assertNotNull($settings->querySelector('input[name="'.self::PREFIX.'['.$this->ids['block'].'][anchor]"]'));
   }
 
   /**

@@ -22,7 +22,8 @@
         </optgroup>
       {%- endfor -%}
     </select>
-    <button type="button" class="content-block-icon-button" data-content-block-internal-link-copy="" aria-label="{{ 'content_block.editor.internal_links.copy'|trans({}, 'austral') }}" title="{{ 'content_block.editor.internal_links.copy'|trans({}, 'austral') }}"><twig:Austral:Picto name="austral-picto/link"/></button>
-    <span class="content-block-internal-links-help">{{ 'content_block.editor.internal_links.help'|trans({}, 'austral') }}</span>
+    {%- import '@AustralContentBlock/admin/form/content-block-editor.html.twig' as editor -%}
+    {{- editor.icon_button('content_block.editor.internal_links.copy'|trans({}, 'austral'), 'austral-picto/link', {'data-content-block-internal-link-copy': ''}) -}}
+    <twig:Austral:Text class="content-block-internal-links-help" size="sm" value="{{ ('content_block.editor.internal_links.help'|trans({}, 'austral'))|e }}"/>
   </li>
 {%- endif -%}

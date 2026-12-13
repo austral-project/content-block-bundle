@@ -25,7 +25,9 @@ use Austral\ContentBlockBundle\Field\FieldTypeInterface;
 use Austral\ContentBlockBundle\Field\FieldTypeRegistry;
 use Austral\ContentBlockBundle\Field\Type\GroupType;
 use Austral\ContentBlockBundle\Field\Type\ListType;
+use Austral\ContentBlockBundle\Field\Type\SeparateType;
 use Austral\FormBundle\Field\SymfonyField;
+use Austral\FormBundle\Field\TemplateField;
 use Austral\FormBundle\Form\Type\AustralFormType;
 use Austral\FormBundle\Mapper\FormMapper;
 use Austral\FormBundle\Mapper\FormMapperFactory;
@@ -43,11 +45,14 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * stores a value, an Austral form (form-bundle) whose object is the ComponentValue of the field (loaded, or a new one),
  * built by the FieldFormBuilder of its type through the FormMapperFactory (the other bundles complete it:
  * entity-file-bundle configures and uploads the files of the value); a list or a group is a ContentBlockRowsType. Each
- * form is added as a form-bundle field (FormMapperFields): it gets the presentation of the Austral fields.
+ * form is a form-bundle field added to the FormMapper of its parent (the values of a block, a row: an AustralFormType),
+ * so that it is rendered by the layout of the mapper (form_widget() of the parent). The values of the first level of a
+ * block also get the separators of the component (TemplateField) and the variants of their field (data attributes of
+ * their row, read by the editor).
  *
- * When the form is submitted, the field type normalises the value (FieldTypeInterface::normalize()): an invalid value
- * is an error of its form, translated. The name of the form of a field is its id: the fields keep their values when
- * they are renamed.
+ * When the form is submitted, the field type normalises the value (FieldTypeInterface::normalize(), listener added by
+ * listen() once the parent is built): an invalid value is an error of its form, translated. The name of the form of a
+ * field is its id: the fields keep their values when they are renamed.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -57,6 +62,16 @@ class ValueFormFactory
    * Name of the forms of the values (prefix of the names of their inputs).
    */
   public const string MAPPER_NAME = 'value';
+
+  /**
+   * Block prefix of the form of a value (its row in the form theme of the bundle).
+   */
+  public const string BLOCK_PREFIX = 'austral_content_block_value';
+
+  /**
+   * Template of a separator in the values of a block.
+   */
+  public const string SEPARATE_TEMPLATE = '@AustralContentBlock/admin/form/separate.html.twig';
 
   /**
    * ValueFormFactory constructor
@@ -77,22 +92,30 @@ class ValueFormFactory
   }
 
   /**
-   * addForms
-   * Adds the forms of the values of $fields to $builder.
+   * addFields
+   * Adds the fields of the values of $fields to $mapper (the mapper of the values of a block or of a row).
    *
-   * @param FormBuilderInterface<mixed>        $builder
+   * @param FormMapper                         $mapper
    * @param list<EditorComponentTypeInterface> $fields
    * @param EditorBlock                        $block
    * @param EditorState                        $state
-   * @param ComponentValueInterface|null       $parent  value of the list or the group of the row
-   * @param int|null                           $row     row of the list or the group, null for a new row
+   * @param ComponentValueInterface|null       $parent value of the list or the group of the row, null for the block
+   * @param int|null                           $row    row of the list or the group, null for a new row
    *
    * @return void
    */
-  public function addForms(FormBuilderInterface $builder, array $fields, EditorBlock $block, EditorState $state, ?ComponentValueInterface $parent = null, ?int $row = null): void
+  public function addFields(FormMapper $mapper, array $fields, EditorBlock $block, EditorState $state, ?ComponentValueInterface $parent = null, ?int $row = null): void
   {
+    $root = null === $parent;
     foreach ($fields as $field)
     {
+      // The variants of the field: the editor shows the values of the variant chosen (first level only)
+      $rowAttr = $root ? ['data-content-block-variants' => implode(' ', array_map('strval', $field->getVariants())), 'data-field-type' => (string) $field->getType()] : [];
+      if ($root && SeparateType::getName() === $field->getType())
+      {
+        $mapper->add(TemplateField::create(SeparateType::getName().'_'.$field->getId(), self::SEPARATE_TEMPLATE, [], ['field' => $field, 'row_attr' => $rowAttr]));
+        continue;
+      }
       $type = $this->fieldType($field);
       if (null === $type || !$type->hasValue())
       {
@@ -102,9 +125,10 @@ class ValueFormFactory
       $value = $existing ?? self::newValue($state, $field);
       if (\in_array($type::getName(), [ListType::getName(), GroupType::getName()], true))
       {
-        FormMapperFields::addField($builder, SymfonyField::create($field->getId(), ContentBlockRowsType::class, [
+        $mapper->add(SymfonyField::create($field->getId(), ContentBlockRowsType::class, [
           'label' => false,
           'mapped' => false,
+          'row_attr' => $rowAttr,
           'form_options' => [
             'field' => $field,
             'block' => $block,
@@ -114,7 +138,46 @@ class ValueFormFactory
         ]));
         continue;
       }
-      $this->create($builder, $field, $type, $value);
+      $mapper->add($this->valueField($field, $type, $value, $rowAttr));
+    }
+  }
+
+  /**
+   * listen
+   * Adds to the forms of the values of $fields, children of $builder (built from the mapper of addFields()), the
+   * normalisation of the value by its type when it is submitted.
+   *
+   * @param FormBuilderInterface<mixed>        $builder
+   * @param list<EditorComponentTypeInterface> $fields
+   *
+   * @return void
+   */
+  public function listen(FormBuilderInterface $builder, array $fields): void
+  {
+    $translator = $this->translator;
+    foreach ($fields as $field)
+    {
+      $type = $this->fieldType($field);
+      if (null === $type || !$type->hasValue() || \in_array($type::getName(), [ListType::getName(), GroupType::getName()], true) || !$builder->has($field->getId()))
+      {
+        continue;
+      }
+      $options = $this->options($type, $field);
+      $builder->get($field->getId())->addEventListener(FormEvents::POST_SUBMIT, static function (FormEvent $event) use ($type, $field, $options, $translator): void {
+        $value = $event->getForm()->getData();
+        if (!$value instanceof ComponentValueInterface)
+        {
+          return;
+        }
+        try
+        {
+          $type->normalize($value, new FieldContext($field, $options));
+        }
+        catch (InvalidFieldValueException $exception)
+        {
+          $event->getForm()->addError(new FormError($exception->trans($translator), $exception->getMessageKey(), $exception->getParameters()));
+        }
+      });
     }
   }
 
@@ -174,45 +237,36 @@ class ValueFormFactory
   }
 
   /**
-   * create
-   * Adds the Austral form of one value to $builder, normalised by its type when it is submitted.
+   * valueField
+   * The field of the Austral form of one value (its object: the value), built by the FieldFormBuilder of its type.
    *
-   * @param FormBuilderInterface<mixed>  $builder parent of the form
    * @param EditorComponentTypeInterface $field
    * @param FieldTypeInterface           $type
    * @param ComponentValueInterface      $value
+   * @param array<string, string>        $rowAttr attributes of its row
    *
-   * @return void
+   * @return SymfonyField
    */
-  private function create(FormBuilderInterface $builder, EditorComponentTypeInterface $field, FieldTypeInterface $type, ComponentValueInterface $value): void
+  private function valueField(EditorComponentTypeInterface $field, FieldTypeInterface $type, ComponentValueInterface $value, array $rowAttr): SymfonyField
   {
-    $options = $this->options($type, $field);
-    $context = new FieldFormContext($field, $type, $options, $value);
+    $context = new FieldFormContext($field, $type, $this->options($type, $field), $value);
     $fieldBuilder = $this->builders->get($type::getName());
     $mapper = $this->mapperFactory->create(self::MAPPER_NAME, $value::class, $value, static function (FormMapper $mapper) use ($fieldBuilder, $context): void {
       $mapper->setTranslationDomain('austral');
       $fieldBuilder->build($mapper, $context);
     });
-    FormMapperFields::addField($builder, SymfonyField::create($field->getId(), AustralFormType::class, [
+
+    return SymfonyField::create($field->getId(), AustralFormType::class, [
       'label' => false,
       'mapped' => false,
+      'row_attr' => $rowAttr,
       'form_options' => [
         'mapper' => $mapper,
         'data' => $value,
         'error_bubbling' => false,
+        // Its row: the frame of a value in the editor (form theme of the bundle), its content the layout of its mapper
+        'block_prefix' => self::BLOCK_PREFIX,
       ],
-    ]));
-    $form = $builder->get($field->getId());
-    $translator = $this->translator;
-    $form->addEventListener(FormEvents::POST_SUBMIT, static function (FormEvent $event) use ($type, $field, $options, $value, $translator): void {
-      try
-      {
-        $type->normalize($value, new FieldContext($field, $options));
-      }
-      catch (InvalidFieldValueException $exception)
-      {
-        $event->getForm()->addError(new FormError($exception->trans($translator), $exception->getMessageKey(), $exception->getParameters()));
-      }
-    });
+    ]);
   }
 }

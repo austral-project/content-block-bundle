@@ -317,6 +317,41 @@ final class ModulesTest extends AdminTestCase
   }
 
   /**
+   * testANewLibraryGetsItsTranslationAndItsKeyname
+   * A new library (one language): its first translation is in the language of the form, and its keyname is made from
+   * the name when it is left empty.
+   *
+   * @return void
+   */
+  public function testANewLibraryGetsItsTranslationAndItsKeyname(): void
+  {
+    $this->login('root');
+    $url = '/austral-admin/content-block/library/new';
+    $form = self::html($this->request('GET', $url))->querySelector('form#austral-admin-form');
+    self::assertNotNull($form);
+    $values = [];
+    foreach (self::formValues($form) as [$input, $value])
+    {
+      $values[] = [$input, match ($input)
+      {
+        'form[name]' => 'Pied de page',
+        'form[keyname]' => '',
+        default => $value,
+      }];
+    }
+    $values[] = ['_save', ''];
+    self::assertSame(302, $this->request('POST', $url, self::parameters($values))->getStatusCode());
+
+    $libraries = $this->doctrine()->getRepository(Library::class)->findAll();
+    self::assertCount(1, $libraries);
+    self::assertSame('pied-de-page', $libraries[0]->getKeyname());
+    $translations = $this->doctrine()->getRepository(LibraryTranslate::class)->findAll();
+    self::assertCount(1, $translations);
+    self::assertNotNull($translations[0]->getLanguage(), 'The language of the form.');
+    self::assertSame('Pied de page', $translations[0]->getName());
+  }
+
+  /**
    * testTheKeynameIsMadeFromTheName
    * A component saved without keyname gets the slug of its name, unique among the components; a keyname typed is
    * kept; the category is required.
@@ -398,7 +433,10 @@ final class ModulesTest extends AdminTestCase
     self::assertStringContainsString('aside-container', (string) $aside->getAttribute('class'), 'Hidden until opened (styles of design-bundle).');
     self::assertNotNull($aside->querySelector('[data-aside-close]'));
     self::assertNotNull($aside->querySelector('[data-content-block-field-types-search]'));
-    self::assertNotNull($aside->querySelector('[data-content-block-field-family="structure"] [data-content-block-field-type-add="group"] .content-block-candidate-picture'));
+    self::assertNotNull($aside->querySelector('[data-content-block-field-family="structure"] .tiles-area > .tile > button[type="button"][data-content-block-field-type-add="group"] .tile-picto'), 'A type: a tile of Austral:Tiles that is a button, with its picto.');
+    self::assertNotNull($aside->querySelector('input[type="search"][data-content-block-field-types-search]'), 'The search: Austral:Form:Fields:Input.');
+    self::assertNotNull($aside->querySelector('.field-row.content-block-panel-search label[for="content-block-field-types-search"]'), 'In an Austral:Form:Row, with its Austral:Form:Label.');
+    self::assertSame('', (string) $aside->querySelector('[data-content-block-field-types-search]')->getAttribute('name'), 'Not sent with the form.');
     self::assertNotNull($aside->querySelector('[data-content-block-field-family="text"] [data-content-block-field-type-add="title"]'));
     self::assertSame(['text' => ['title'], 'structure' => ['group'], 'other' => ['custom']], EditorComponentAdmin::fieldTypeFamilies(['custom', 'group', 'title']), 'A type of the project: family "other".');
 
@@ -413,10 +451,29 @@ final class ModulesTest extends AdminTestCase
     self::assertNotNull($entry);
     self::assertSame('title', $entry->getAttribute('data-content-block-field-entry'));
     self::assertStringContainsString('Title', (string) $entry->querySelector('.content-block-field-entry-type')?->textContent, 'The type in its header.');
-    self::assertNotNull($entry->querySelector('[data-content-block-field-handle][draggable="true"]'));
-    self::assertSame(['position', 'parent', 'type', 'name', 'keyname', 'isRequired', 'optionTags'], self::inputs($tree, 'form[fields][0]'));
+    // The entry: a collapsible Austral:Card, open; its type an Austral:Tag in its title; moved by the sortable handle of
+    // the collection of design-bundle (no handle of its own)
+    self::assertStringContainsString('card-area', (string) $entry->getAttribute('class'));
+    self::assertStringContainsString('is-open', (string) $entry->getAttribute('class'));
+    $header = $entry->firstElementChild;
+    self::assertNotNull($header);
+    self::assertTrue($header->matches('.card-header'));
+    self::assertNotNull($header->querySelector('.card-title .tag-area.content-block-field-entry-type'));
+    self::assertSame($entry->getAttribute('data-collapse'), $header->querySelector('button.card-toggle')?->getAttribute('data-collapse-trigger'), 'Its toggle: an Austral:Button.');
+    self::assertNull($entry->querySelector('[data-content-block-field-handle]'));
+    self::assertSame(['position', 'parent', 'type', 'keyname', 'name', 'isRequired', 'optionTags'], self::inputs($tree, 'form[fields][0]'));
     self::assertSame('', $tree->querySelector('input[name="form[fields][0][parent]"]')?->getAttribute('value'), 'At the first level.');
-    self::assertSame(['position', 'parent', 'type', 'name', 'keyname', 'isRequired', 'optionDirection', 'optionSlot', 'optionAcceptsCategories', 'optionAcceptsComponents', 'optionAcceptsLayout', 'optionAcceptsLibraries'], self::inputs($tree, 'form[fields][1]'));
+    // The content of an entry: the layout of the FormMapper of its type (its group "name_keyname", with its class)
+    $nameGroup = $entry->querySelector('li.groups-fields.name_keyname');
+    self::assertNotNull($nameGroup, 'The group of the keyname and the name.');
+    self::assertMatchesRegularExpression('#<li id="[^"]+-group-name-keyname"[^>]*group-editor-component#', $html, 'The attributes of the group (setAttr()).');
+    self::assertSame(['keyname', 'name'], self::inputs($nameGroup, 'form[fields][0]'), 'The keyname, then the name, in the group.');
+    self::assertTrue((bool) $header->nextElementSibling?->matches('.card-body'), 'The frame of the entry (its header), then its body.');
+    self::assertNotNull($header->nextElementSibling->querySelector('.card-content > .fields-container'), 'Its form.');
+    $prototypeGroup = self::fieldPrototype($html, 'title')->querySelector('li.groups-fields.name_keyname');
+    self::assertNotNull($prototypeGroup, 'The group in the prototype of a type.');
+    self::assertSame(['keyname', 'name'], self::inputs($prototypeGroup, 'form[fields][__field__]'));
+    self::assertSame(['position', 'parent', 'type', 'keyname', 'name', 'isRequired', 'optionDirection', 'optionSlot', 'optionAcceptsCategories', 'optionAcceptsComponents', 'optionAcceptsLayout', 'optionAcceptsLibraries'], self::inputs($tree, 'form[fields][1]'));
     self::assertSame($group->getId(), $tree->querySelector('input[name="form[fields][2][parent]"]')?->getAttribute('value'), 'The field of the group: the id of its parent.');
     $groupEntry = $tree->querySelector('[data-content-block-field-ref="'.$group->getId().'"]');
     self::assertNotNull($groupEntry, 'The reference of the group: its id.');
@@ -425,7 +482,8 @@ final class ModulesTest extends AdminTestCase
     self::assertNull($entry->querySelector('[data-content-block-field-children]'), 'A title has no children.');
     self::assertNotNull($tree->querySelector('[data-content-block-field-add=""]'), 'The button "add a field" of the first level.');
     self::assertNull($tree->querySelector('[data-collection-add]'), 'No button of the collection of design-bundle.');
-    self::assertSame(['col', 'row'], array_map(static fn (\Dom\Element $option): string => (string) $option->getAttribute('value'), iterator_to_array($tree->querySelectorAll('select[name="form[fields][1][optionDirection]"] option'))));
+    self::assertSame(['col', 'row'], array_map(static fn (\Dom\Element $radio): string => (string) $radio->getAttribute('value'), iterator_to_array($tree->querySelectorAll('input[type="radio"][name="form[fields][1][optionDirection]"]'))), 'The direction: two buttons, column and row.');
+    self::assertTrue((bool) $tree->querySelector('input[type="radio"][name="form[fields][1][optionDirection]"][value="col"]')?->hasAttribute('checked'), 'Column by default.');
     self::assertNotNull($tree->querySelector('input[name="form[fields][1][optionSlot]"][data-content-block-slot-switch]'));
     self::assertTrue((bool) $tree->querySelector('[name="form[fields][1][optionAcceptsLayout]"]')?->closest('li')?->hasAttribute('data-content-block-slot-accepts'), 'What a slot accepts: shown by its switch.');
     self::assertSame(['container', 'text', 'media', 'layout', 'other'], array_map(static fn (\Dom\Element $option): string => (string) $option->getAttribute('value'), iterator_to_array($tree->querySelectorAll('select[name="form[fields][1][optionAcceptsCategories][]"] option'))), 'The configured categories.');
@@ -436,12 +494,12 @@ final class ModulesTest extends AdminTestCase
     self::assertSame(1, substr_count($html, '<template data-content-block-field-prototype="group">'));
     $title = self::fieldPrototype($html, 'title');
     self::assertSame('title', $title->querySelector('input[type="hidden"][name="form[fields][__field__][type]"]')?->getAttribute('value'), 'Its type, hidden.');
-    self::assertSame(['position', 'parent', 'type', 'name', 'keyname', 'isRequired', 'optionTags'], self::inputs($title, 'form[fields][__field__]'));
-    self::assertSame(['position', 'parent', 'type', 'name', 'keyname', 'isRequired', 'optionMin', 'optionMax', 'optionStep'], self::inputs(self::fieldPrototype($html, 'number'), 'form[fields][__field__]'));
+    self::assertSame(['position', 'parent', 'type', 'keyname', 'name', 'isRequired', 'optionTags'], self::inputs($title, 'form[fields][__field__]'));
+    self::assertSame(['position', 'parent', 'type', 'keyname', 'name', 'isRequired', 'optionMin', 'optionMax', 'optionStep'], self::inputs(self::fieldPrototype($html, 'number'), 'form[fields][__field__]'));
     $prototype = self::fieldPrototype($html, 'group');
     self::assertNotNull($prototype->querySelector('[data-content-block-field-children="__field__"]'), 'The place of the children of a new group: its key.');
     self::assertNotNull($prototype->querySelector('[data-content-block-field-add="__field__"]'));
-    self::assertLessThan(500000, \strlen($html), 'The page stays small.');
+    self::assertLessThan(600000, \strlen($html), 'The page stays small: one prototype by type, no nesting.');
   }
 
   /**

@@ -21,9 +21,14 @@ import abstractComponent from "@austral/design/core/abstract/abstractComponent";
  * Key of a place: "root" for the first level, else "<keyname of the container above>|<id of the EditorComponent of the
  * parent block>|<slot>|<number of layout blocks above, the parent included>" (EditorState::placeKey()).
  *
- * Keyboard: every action is a button (move up / down, duplicate, enable, settings, preview, delete); Escape closes the
- * panel open; the changes are announced in a live region. Drag and drop (pointer) moves the blocks and adds the
- * candidates of the panel. One panel (add, settings) is open at a time.
+ * The panels are Asides of design-bundle: "add a container / a block" on the left (moved to the end of the page),
+ * the settings of a block on the right (in the block: its inputs stay in the form); opened by their events, closed by
+ * their button, Escape or a click outside (the focus goes back to the button that opened them). One is open at a time.
+ * A block is an Austral:Card of design-bundle (component collapse: its title opens and closes its body, class
+ * is-open); the candidates of the aside "add" are Austral:Tiles buttons.
+ *
+ * Keyboard: every action is a button (move up / down, duplicate, enable, settings, preview, delete); the changes are
+ * announced in a live region. Drag and drop (pointer) moves the blocks and adds the candidates of the aside.
  */
 export default class ContentBlockEditor extends abstractComponent {
 
@@ -36,8 +41,12 @@ export default class ContentBlockEditor extends abstractComponent {
     this.labels = ContentBlockEditor.json(this.element.getAttribute("data-content-block-labels"), {});
     this.live = this.element.querySelector("[data-content-block-live]");
     this.addPanel = this.element.querySelector("[data-content-block-panel='add']");
+    // The aside "add" at the end of the page: fixed on the left over the layout of the admin, whatever the containers
+    // of the editor (its events are listened to below)
+    if (this.addPanel) {
+      document.body.append(this.addPanel);
+    }
     this.target = null;
-    this.opener = null;
     this.dragged = null;
     this.form = this.element.closest("form");
     this.element.querySelectorAll("[data-content-block-block]").forEach((block) => this.initBlock(block));
@@ -49,30 +58,49 @@ export default class ContentBlockEditor extends abstractComponent {
     super.addEventListener();
     DomEventManager.addListener("click", (event) => this.onClick(event), this.element);
     DomEventManager.addListener("change", (event) => this.onChange(event), this.element);
-    DomEventManager.addListener("keydown", (event) => this.onKeydown(event), this.element);
     DomEventManager.addListener("input", (event) => this.onSearch(event), this.element);
     DomEventManager.addListener("dragstart", (event) => this.onDragStart(event), this.element);
     DomEventManager.addListener("dragover", (event) => this.onDragOver(event), this.element);
     DomEventManager.addListener("drop", (event) => this.onDrop(event), this.element);
     DomEventManager.addListener("dragend", () => this.onDragEnd(), this.element);
+    if (this.addPanel) {
+      this.addExternalListener("click", (event) => this.onClick(event), this.addPanel);
+      this.addExternalListener("input", (event) => this.onSearch(event), this.addPanel);
+      this.addExternalListener("dragstart", (event) => this.onDragStart(event), this.addPanel);
+      this.addExternalListener("dragend", () => this.onDragEnd(), this.addPanel);
+    }
+    // An aside closed by its button, Escape or a click outside (Aside of design-bundle): no place chosen any more
+    this.addExternalListener("component::close.finish", (event) => {
+      if (event.detail?.component?.element === this.addPanel) {
+        this.target = null;
+      }
+    }, document);
     if (this.form) {
       // The structure is written again just before the form is sent (also by the ReloadTrigger module)
       this.addExternalListener("submit", () => this.writeStructure(), this.form, true);
     }
   }
 
+  /**
+   * The aside "add" was moved to the end of the page: removed with the editor (reload of the content).
+   */
+  destroy() {
+    this.addPanel?.remove();
+    super.destroy();
+  }
+
   /* ---------- Events ---------- */
 
   onClick(event) {
     const button = event.target.closest("button");
-    if (!button || !this.element.contains(button)) {
+    if (!button || !(this.element.contains(button) || this.addPanel?.contains(button))) {
       return;
     }
     const block = button.closest("[data-content-block-block]");
-    if (button.hasAttribute("data-content-block-toggle")) {
-      this.expand(block, button.getAttribute("aria-expanded") !== "true");
-    }
-    else if (button.hasAttribute("data-content-block-add")) {
+    // The title of the card of a block opens and closes it: the component collapse of design-bundle
+    if (button.hasAttribute("data-content-block-add")) {
+      // Not to the document: the Aside would close at once (click outside)
+      event.stopPropagation();
       this.openAdd(this.zoneOf(button), parseInt(button.getAttribute("data-index") ?? "-1", 10), button);
     }
     else if (button.hasAttribute("data-content-block-candidate-add")) {
@@ -88,10 +116,8 @@ export default class ContentBlockEditor extends abstractComponent {
       this.toggleEnabled(block, button);
     }
     else if (button.hasAttribute("data-content-block-settings-open")) {
-      this.openSettings(block, button);
-    }
-    else if (button.hasAttribute("data-content-block-panel-close")) {
-      this.closePanels();
+      event.stopPropagation();
+      this.openSettings(button);
     }
     else if (button.hasAttribute("data-content-block-preview")) {
       this.preview(block, button.getAttribute("data-content-block-preview"));
@@ -128,18 +154,11 @@ export default class ContentBlockEditor extends abstractComponent {
 
   onChange(event) {
     const input = event.target;
-    if (input.closest("[data-content-block-variants]") && input.type === "radio") {
+    if (input.closest("[data-content-block-variant]") && input.type === "radio") {
       this.applyVariant(input.closest("[data-content-block-block]"));
     }
     if (input.hasAttribute("data-content-block-style-toggle")) {
       this.applyStyleToggle(input);
-    }
-  }
-
-  onKeydown(event) {
-    if (event.key === "Escape" && this.openedPanel()) {
-      event.preventDefault();
-      this.closePanels();
     }
   }
 
@@ -157,14 +176,18 @@ export default class ContentBlockEditor extends abstractComponent {
     block.querySelectorAll("[data-content-block-style-toggle]").forEach((input) => this.applyStyleToggle(input));
   }
 
+  /**
+   * Opens or closes the card of a block (the state of the component collapse of design-bundle: class is-open of the
+   * card, aria-expanded of its toggle button).
+   */
   expand(block, expanded) {
-    const toggle = block ? block.querySelector(":scope > .content-block-block-header [data-content-block-toggle]") : null;
-    const body = toggle ? document.getElementById(toggle.getAttribute("aria-controls")) : null;
-    if (!toggle || !body) {
+    const card = ContentBlockEditor.cardOf(block);
+    const toggle = ContentBlockEditor.toggleOf(block);
+    if (!card || !toggle) {
       return;
     }
     toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
-    body.hidden = !expanded;
+    card.classList.toggle("is-open", expanded);
     block.classList.toggle("is-open", expanded);
   }
 
@@ -172,9 +195,12 @@ export default class ContentBlockEditor extends abstractComponent {
     if (!block) {
       return;
     }
-    const checked = block.querySelector(":scope > .content-block-block-body > [data-content-block-variants] input:checked");
+    // The variant chosen and the values of the first level of the block (rows of the layout of its form), not those of
+    // the blocks inside it
+    const own = ContentBlockEditor.ownPart(block);
+    const checked = own.querySelector("[data-content-block-variant] input:checked");
     const variant = checked ? checked.value : null;
-    block.querySelectorAll(":scope > .content-block-block-body > .content-block-values > [data-content-block-variants]").forEach((value) => {
+    own.querySelectorAll("[data-content-block-variants]").forEach((value) => {
       const variants = (value.getAttribute("data-content-block-variants") || "").split(" ").filter((name) => name !== "");
       value.hidden = variant !== null && variants.length > 0 && !variants.includes(variant);
     });
@@ -248,7 +274,7 @@ export default class ContentBlockEditor extends abstractComponent {
     input.value = enabled ? "1" : "0";
     button.setAttribute("aria-pressed", enabled ? "true" : "false");
     block.classList.toggle("is-disabled", !enabled);
-    const status = block.querySelector(":scope > .content-block-block-header [data-content-block-status]");
+    const status = block.querySelector(":scope > .card-area > .card-header [data-content-block-status]");
     if (status) {
       status.hidden = enabled;
     }
@@ -264,14 +290,14 @@ export default class ContentBlockEditor extends abstractComponent {
     block.remove();
     this.refresh();
     if (focus) {
-      focus.querySelector("[data-content-block-toggle]")?.focus();
+      ContentBlockEditor.toggleOf(focus)?.focus();
     }
   }
 
   /**
    * Creates a block of a candidate from its prototype, in a zone at an index (-1: at the end).
    */
-  create(type, zone, index) {
+  createBlock(type, zone, index) {
     const template = this.element.querySelector("template[data-content-block-prototype='" + CSS.escape(type) + "']");
     if (!template || !zone) {
       return null;
@@ -295,7 +321,7 @@ export default class ContentBlockEditor extends abstractComponent {
     if (!this.target) {
       return;
     }
-    const block = this.create(type, this.target.zone, this.target.index);
+    const block = this.createBlock(type, this.target.zone, this.target.index);
     this.closePanels();
     if (!block) {
       return;
@@ -303,7 +329,7 @@ export default class ContentBlockEditor extends abstractComponent {
     this.refresh();
     this.loadComponents();
     this.expand(block, true);
-    block.querySelector("[data-content-block-toggle]")?.focus();
+    ContentBlockEditor.toggleOf(block)?.focus();
     this.announce("added", block);
   }
 
@@ -320,12 +346,12 @@ export default class ContentBlockEditor extends abstractComponent {
     }
     this.refresh();
     this.loadComponents();
-    copy.querySelector("[data-content-block-toggle]")?.focus();
+    ContentBlockEditor.toggleOf(copy)?.focus();
     this.announce("duplicated", block);
   }
 
   copyBlock(block, zone, index) {
-    const copy = this.create(block.getAttribute("data-type"), zone, index);
+    const copy = this.createBlock(block.getAttribute("data-type"), zone, index);
     if (!copy) {
       return null;
     }
@@ -483,7 +509,8 @@ export default class ContentBlockEditor extends abstractComponent {
     }
     const list = rows.querySelector(":scope > [data-content-block-rows-list]");
     Array.from(list ? list.children : []).forEach((row, index) => {
-      const position = row.querySelector(":scope > [data-content-block-row-position], :scope > input[name$='[_position]']");
+      // Its own input (in the row of a form-bundle field), not those of the rows of its lists
+      const position = Array.from(row.querySelectorAll("[data-content-block-row-position]")).find((input) => input.closest("[data-content-block-row]") === row);
       if (position) {
         position.value = String(index);
       }
@@ -547,13 +574,13 @@ export default class ContentBlockEditor extends abstractComponent {
     }
     this.closePanels();
     this.target = {zone, index};
-    this.opener = opener;
     const key = this.placeKey(zone);
     const allowed = this.places[key] || [];
     this.addPanel.querySelectorAll("[data-content-block-candidate]").forEach((item) => {
       item.toggleAttribute("data-allowed", allowed.includes(item.getAttribute("data-content-block-candidate")));
     });
-    const title = this.addPanel.querySelector("[data-content-block-panel-title]");
+    // The title of the Austral:Aside (Austral:Title: its text)
+    const title = this.addPanel.querySelector("[data-aside-title] .value");
     if (title) {
       title.textContent = key === "root" ? this.labels.add_container : this.labels.add_block;
     }
@@ -562,8 +589,8 @@ export default class ContentBlockEditor extends abstractComponent {
       search.value = "";
     }
     this.filterCandidates();
-    this.addPanel.hidden = false;
-    this.element.classList.add("has-panel-add");
+    // Opened by the Aside of design-bundle: the focus goes back to the button when it closes
+    DomEventManager.dispatch("component::action.open", {button: opener}, this.addPanel);
     (search || this.addPanel.querySelector("button"))?.focus();
   }
 
@@ -575,7 +602,8 @@ export default class ContentBlockEditor extends abstractComponent {
       let groupVisible = 0;
       group.querySelectorAll("[data-content-block-candidate]").forEach((item) => {
         const match = item.hasAttribute("data-allowed") && words.every((word) => (item.getAttribute("data-search") || "").includes(word));
-        item.hidden = !match;
+        // The tile of the candidate (Austral:Tiles: the button in its item)
+        (item.closest(".tile") || item).hidden = !match;
         groupVisible += match ? 1 : 0;
       });
       group.hidden = groupVisible === 0;
@@ -587,39 +615,28 @@ export default class ContentBlockEditor extends abstractComponent {
     }
   }
 
-  openSettings(block, opener) {
+  /**
+   * The settings of a block (an Aside of design-bundle on the right): opened, or closed when it is open.
+   */
+  openSettings(opener) {
     const panel = document.getElementById(opener.getAttribute("aria-controls"));
-    const wasOpen = panel && !panel.hidden;
+    const wasOpen = panel && panel.classList.contains("open");
     this.closePanels();
-    if (!panel || wasOpen) {
-      return;
+    if (panel && !wasOpen) {
+      DomEventManager.dispatch("component::action.open", {button: opener}, panel);
     }
-    panel.hidden = false;
-    opener.setAttribute("aria-expanded", "true");
-    this.opener = opener;
-    this.element.classList.add("has-panel-settings");
-    panel.querySelector("input, select, textarea, button")?.focus();
   }
 
-  openedPanel() {
-    return (this.addPanel && !this.addPanel.hidden) || this.element.querySelector("[data-content-block-settings]:not([hidden])");
-  }
-
+  /**
+   * Closes the asides of the editor (Aside of design-bundle: the focus goes back to the button that opened them).
+   */
   closePanels() {
-    if (this.addPanel) {
-      this.addPanel.hidden = true;
-    }
-    this.element.querySelectorAll("[data-content-block-settings]").forEach((panel) => {
-      panel.hidden = true;
+    [this.addPanel, ...this.element.querySelectorAll("[data-content-block-settings]")].forEach((panel) => {
+      if (panel && panel.classList.contains("open")) {
+        DomEventManager.dispatch("component::action.close", {}, panel);
+      }
     });
-    this.element.querySelectorAll("[data-content-block-settings-open]").forEach((button) => button.setAttribute("aria-expanded", "false"));
-    this.element.classList.remove("has-panel-add", "has-panel-settings");
-    const opener = this.opener;
-    this.opener = null;
     this.target = null;
-    if (opener && document.contains(opener)) {
-      opener.focus();
-    }
   }
 
   /* ---------- Preview ---------- */
@@ -628,11 +645,11 @@ export default class ContentBlockEditor extends abstractComponent {
     const dialog = document.createElement("dialog");
     dialog.className = "content-block-preview-dialog";
     dialog.setAttribute("aria-label", block.getAttribute("data-name") || "");
-    const close = document.createElement("button");
-    close.type = "button";
-    close.className = "content-block-icon-button content-block-preview-close";
-    close.textContent = "×";
-    close.setAttribute("aria-label", this.labels.close || "Close");
+    // Its close button: an Austral:Button of the page (template [data-content-block-preview-close])
+    const close = ContentBlockEditor.fromTemplate(this.element.querySelector(":scope > template[data-content-block-preview-close]"));
+    if (!close) {
+      return;
+    }
     const frame = document.createElement("iframe");
     // No script, no form, no navigation of the admin in the preview
     frame.setAttribute("sandbox", "");
@@ -766,8 +783,9 @@ export default class ContentBlockEditor extends abstractComponent {
     this.element.querySelectorAll("[data-content-block-zone]").forEach((zone) => {
       zone.querySelectorAll(":scope > .content-block-insert").forEach((button) => button.remove());
       ContentBlockEditor.blocksOf(zone).forEach((block, index) => {
-        if (index > 0) {
-          block.before(this.insertButton(zone, index));
+        const button = index > 0 ? this.insertButton(zone, index) : null;
+        if (button) {
+          block.before(button);
         }
       });
       zone.classList.toggle("is-empty", ContentBlockEditor.blocksOf(zone).length === 0);
@@ -788,18 +806,18 @@ export default class ContentBlockEditor extends abstractComponent {
   }
 
   /**
-   * The button "+" between two blocks: adds a block at this place.
+   * The button "+" between two blocks: adds a block at this place (an Austral:Button of the page, template
+   * [data-content-block-insert-prototype], class content-block-insert).
    */
   insertButton(zone, index) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "content-block-insert";
-    button.setAttribute("data-content-block-add", "");
+    const button = ContentBlockEditor.fromTemplate(this.element.querySelector(":scope > template[data-content-block-insert-prototype]"));
+    if (!button) {
+      return null;
+    }
     button.setAttribute("data-index", String(index));
     const label = zone.getAttribute("data-parent") === "" ? this.labels.add_container : this.labels.add_block;
     button.setAttribute("aria-label", label);
     button.title = label;
-    button.textContent = "+";
     return button;
   }
 
@@ -844,8 +862,31 @@ export default class ContentBlockEditor extends abstractComponent {
     return "n" + Array.from(values).map((value) => value.toString(36)).join("").slice(0, 16).padEnd(8, "0");
   }
 
+  /**
+   * A hidden input of a block (type, parent, slot, position, enabled, source): its own, not those of the blocks inside it
+   * (the inputs are in the rows of form-bundle fields, not children of the block).
+   */
   static input(block, name) {
-    return block.querySelector(":scope > [data-content-block-input='" + name + "']") || {value: ""};
+    return Array.from(block.querySelectorAll("[data-content-block-input='" + name + "']")).find((input) => input.closest("[data-content-block-block]") === block) || {value: ""};
+  }
+
+  /**
+   * The first element of a template (a button rendered by the server), a copy.
+   */
+  static fromTemplate(template) {
+    return template ? template.content.firstElementChild?.cloneNode(true) || null : null;
+  }
+
+  /**
+   * The card of a block (Austral:Card) and its toggle button (component collapse of design-bundle).
+   */
+  static cardOf(block) {
+    return block ? block.querySelector(":scope > .card-area") : null;
+  }
+
+  static toggleOf(block) {
+    const card = ContentBlockEditor.cardOf(block);
+    return card ? card.querySelector(":scope > .card-header > .card-toggle") : null;
   }
 
   static blocksOf(zone) {

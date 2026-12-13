@@ -371,6 +371,7 @@ content_block:
     helpers:
       accessible_in_content:                    'The library can be placed as a block in the content; otherwise it is only called by the layout.'
       template_path:                            'Template of the wrapper of the library (optional).'
+      keyname:                                  'Letters, digits, "_", "-". Used in the templates (austral_library, austral_navigation). Empty: made from the name when saved.'
   navigation:
     fieldset:                                   Links of the navigation
   used_by:

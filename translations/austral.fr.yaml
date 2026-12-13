@@ -371,6 +371,7 @@ content_block:
     helpers:
       accessible_in_content:                    "La bibliothèque peut être placée comme un bloc dans le contenu ; sinon elle n'est appelée que par le gabarit."
       template_path:                            'Template du conteneur de la bibliothèque (facultatif).'
+      keyname:                                  'Lettres, chiffres, « _ », « - ». Utilisée dans les templates (austral_library, austral_navigation). Vide : créée à partir du nom à l’enregistrement.'
   navigation:
     fieldset:                                   Liens de la navigation
   used_by:

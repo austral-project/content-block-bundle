@@ -152,11 +152,44 @@ final class ContentBlockRowsType extends AbstractType
     $view->vars['content_block_prototype'] = null;
     $view->vars['content_block_direction'] = self::isGroup($field) ? GroupType::direction($field) : null;
     $view->vars['content_block_slot'] = GroupType::isSlot($field);
+    $blockView = GroupType::isSlot($field) ? self::slotBlock($view, $form) : null;
+    // The zone of the blocks of a slot: the views of its block, of the blocks of the editor and of the editor (its tree
+    // of the blocks); in Twig, view.parent of a block would be its input "parent"
+    $view->vars['content_block_slot_zone'] = null !== $blockView ? ['block' => $blockView, 'blocks' => $blockView->parent, 'editor' => $blockView->parent?->parent] : null;
     if (!self::isGroup($field))
     {
       $prototype = $this->formFactory->createNamed(self::prototypeName($field), ContentBlockRowType::class, null, FormMapperFields::options(self::rowField(self::prototypeName($field), $options, null)) + ['csrf_protection' => false]);
       $view->vars['content_block_prototype'] = $prototype->setParent($form)->createView($view);
     }
+  }
+
+  /**
+   * slotBlock
+   * The view of the block of a group that is a slot: the group is a value of the block or of a group of the block (a
+   * group in a list is never a slot); null otherwise. The form theme renders the zone of the blocks of the slot after
+   * the rows of the group.
+   *
+   * @param FormView             $view view of the rows of the group
+   * @param FormInterface<mixed> $form
+   *
+   * @return FormView|null
+   */
+  private static function slotBlock(FormView $view, FormInterface $form): ?FormView
+  {
+    for ($parent = $form->getParent(), $parentView = $view->parent; null !== $parent && null !== $parentView; $parent = $parent->getParent(), $parentView = $parentView->parent)
+    {
+      $type = $parent->getConfig()->getType()->getInnerType();
+      if ($type instanceof ContentBlockBlockType)
+      {
+        return $parentView;
+      }
+      if ($type instanceof self && !self::isGroup($parent->getConfig()->getOption('field')))
+      {
+        return null;
+      }
+    }
+
+    return null;
   }
 
   /**
@@ -195,6 +228,7 @@ final class ContentBlockRowsType extends AbstractType
     return SymfonyField::create($name, ContentBlockRowType::class, [
       'label' => false,
       'mapped' => false,
+      'attr' => ['class' => 'content-block-row-fields'],
       'form_options' => self::rowOptions($options, $row),
     ]);
   }

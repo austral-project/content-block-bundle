@@ -14,11 +14,13 @@ declare(strict_types=1);
 namespace Austral\ContentBlockBundle\Bridge\Admin\Admin;
 
 use Austral\AdminBundle\Admin\Admin;
+use Austral\AdminBundle\Event\AdminEvents;
 use Austral\AdminBundle\Event\FilterAdminEvent;
 use Austral\AdminBundle\Event\FormAdminEvent;
 use Austral\AdminBundle\Event\ListAdminEvent;
 use Austral\AdminBundle\Event\QueryAdminEvent;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockField;
+use Austral\ContentBlockBundle\Bridge\Admin\Model\KeynameGenerator;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\NavigationInterface;
 use Austral\FilterBundle\Filter\SearchFilter;
@@ -27,7 +29,6 @@ use Austral\FormBundle\Layout\Fieldset;
 use Austral\ListBundle\Column\DateColumn;
 use Austral\ListBundle\Column\ValueColumn;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
-use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * Austral Navigation Admin.
@@ -46,9 +47,39 @@ class NavigationAdmin extends Admin
    * NavigationAdmin constructor
    *
    * @param AuthorizationCheckerInterface $authorizationChecker
+   * @param KeynameGenerator              $keynames
    */
-  public function __construct(private readonly AuthorizationCheckerInterface $authorizationChecker)
+  public function __construct(
+    private readonly AuthorizationCheckerInterface $authorizationChecker,
+    private readonly KeynameGenerator $keynames,
+  ) {
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getEvents(): array
   {
+    return [AdminEvents::FORM_SAVE_BEFORE => 'generateKeyname'];
+  }
+
+  /**
+   * generateKeyname
+   * The keyname of a navigation saved without keyname: made from the name of its translation, unique among the
+   * navigations (AdminEvents::FORM_SAVE_BEFORE).
+   *
+   * @param FormAdminEvent $event
+   *
+   * @return void
+   */
+  protected function generateKeyname(FormAdminEvent $event): void
+  {
+    $navigation = $event->getObject();
+    if (!$navigation instanceof NavigationInterface || (null !== $navigation->getKeyname() && '' !== $navigation->getKeyname()))
+    {
+      return;
+    }
+    $navigation->setKeyname($this->keynames->generate(NavigationInterface::class, (string) self::translation($navigation)?->getName(), (string) $navigation->getId()));
   }
 
   /**
@@ -95,7 +126,7 @@ class NavigationAdmin extends Admin
     $mapper->addFieldset('devConfig', 'fieldset.dev.config')
       ->setCollapse(true)
       ->setVisible($isRoot)
-      ->add(TextField::create('keyname', ['visible' => $isRoot, 'constraints' => [new NotBlank(message: 'errors.required')]]))
+      ->add(TextField::create('keyname', ['visible' => $isRoot, 'required' => false, 'auto_constraints' => false, 'helper' => 'content_block.library.helpers.keyname']))
       ->add(TextField::create('templatePath', ['label' => 'content_block.library.fields.template_path', 'helper' => 'content_block.library.helpers.template_path', 'visible' => $isRoot]));
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
       ->add(self::translatedEnabled());

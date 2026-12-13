@@ -45,16 +45,22 @@ services:
     tags:
       - { name: austral.admin }
 
+  Austral\ContentBlockBundle\Bridge\Admin\Model\KeynameGenerator:
+    arguments:
+      $entityManager: '@doctrine.orm.entity_manager'
+
   Austral\ContentBlockBundle\Bridge\Admin\Admin\LibraryAdmin:
     arguments:
       $authorizationChecker: '@security.authorization_checker'
       $usageFinder:          '@Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder'
+      $keynames:             '@Austral\ContentBlockBundle\Bridge\Admin\Model\KeynameGenerator'
     tags:
       - { name: austral.admin }
 
   Austral\ContentBlockBundle\Bridge\Admin\Admin\NavigationAdmin:
     arguments:
       $authorizationChecker: '@security.authorization_checker'
+      $keynames:             '@Austral\ContentBlockBundle\Bridge\Admin\Model\KeynameGenerator'
     tags:
       - { name: austral.admin }
 

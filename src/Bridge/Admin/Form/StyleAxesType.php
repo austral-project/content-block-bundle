@@ -16,9 +16,10 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\Form;
 use Austral\FormBundle\Field\ChoiceField;
 use Austral\FormBundle\Field\SwitchField;
 use Austral\FormBundle\Field\SymfonyField;
+use Austral\FormBundle\Form\Type\AustralFormType;
+use Austral\FormBundle\Mapper\FormMapper;
 use Symfony\Component\Form\AbstractType;
-use Symfony\Component\Form\Extension\Core\Type\FormType;
-use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -29,7 +30,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * the component uses it, its values allowed among the values of the axis, and ONE default value (radio buttons).
  * Data: {axis: {enabled: bool, values: list<string>, default: string|null}}; toStored() gives the JSON of
  * EditorComponent::styleAxes ({"align": {"values": {"left": "Left"}, "default": "left"}}), the labels translated in the
- * language of the admin. Each axis and its inputs are form-bundle fields of a FormMapper (FormMapperFields).
+ * language of the admin. The axes are an Austral form (AustralFormType, option mapper, default mapper()): each axis is
+ * an Austral form of its inputs, rendered by the layout of the mappers (form_widget()).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  *
@@ -52,8 +54,21 @@ final class StyleAxesType extends AbstractType
   /**
    * {@inheritDoc}
    */
-  public function buildForm(FormBuilderInterface $builder, array $options): void
+  public function getParent(): string
   {
+    return AustralFormType::class;
+  }
+
+  /**
+   * mapper
+   * The FormMapper of the axes: for each axis of the catalogue, an Austral form of whether it is used, its values and
+   * its default value.
+   *
+   * @return FormMapper
+   */
+  private function mapper(): FormMapper
+  {
+    $mapper = FormMapperFields::mapper('styleAxes');
     foreach ($this->styleAxes as $axis => $definition)
     {
       $choices = [];
@@ -61,14 +76,7 @@ final class StyleAxesType extends AbstractType
       {
         $choices["content_block.style_axes.{$axis}.values.{$value}"] = (string) $value;
       }
-      $axisField = SymfonyField::create((string) $axis, FormType::class, [
-        'label' => "content_block.style_axes.{$axis}.label",
-        'required' => false,
-        'attr' => ['class' => 'content-block-style-axis'],
-        'form_options' => ['property_path' => "[{$axis}]"],
-      ]);
-      FormMapperFields::addField($builder, $axisField);
-      FormMapperFields::add($builder->get((string) $axis), FormMapperFields::mapper((string) $axis)
+      $axisMapper = FormMapperFields::mapper((string) $axis)
         ->add(SwitchField::create('enabled', [
           'label' => 'content_block.editor_component.styles.enabled',
           'required' => false,
@@ -84,8 +92,16 @@ final class StyleAxesType extends AbstractType
           'label' => 'content_block.editor_component.styles.default',
           'required' => false,
           'form_options' => ['property_path' => '[default]', 'placeholder' => 'content_block.editor_component.styles.no_default'],
-        ])));
+        ]));
+      $mapper->add(SymfonyField::create((string) $axis, AustralFormType::class, [
+        'label' => "content_block.style_axes.{$axis}.label",
+        'required' => false,
+        'attr' => ['class' => 'content-block-style-axis'],
+        'form_options' => ['property_path' => "[{$axis}]", 'mapper' => $axisMapper],
+      ]));
     }
+
+    return $mapper;
   }
 
   /**
@@ -93,7 +109,8 @@ final class StyleAxesType extends AbstractType
    */
   public function configureOptions(OptionsResolver $resolver): void
   {
-    $resolver->setDefaults(['label' => false, 'required' => false]);
+    $resolver->setDefaults(['label' => false, 'required' => false])
+      ->setDefault('mapper', fn (Options $options): FormMapper => $this->mapper());
   }
 
   /**

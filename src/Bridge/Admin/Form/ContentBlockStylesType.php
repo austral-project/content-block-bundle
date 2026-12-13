@@ -18,10 +18,11 @@ use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorState;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentInterface;
 use Austral\FormBundle\Field\SelectField;
 use Austral\FormBundle\Field\SwitchField;
+use Austral\FormBundle\Form\Type\AustralFormType;
 use Austral\FormBundle\Mapper\FormMapper;
 use Symfony\Component\Form\AbstractType;
-use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormInterface;
+use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -34,7 +35,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * first: the base value applies to every width, the value of a breakpoint from its width).
  *
  * The values are read back by styles(): the axes of the EditorComponent are replaced, the other axes stored on the
- * block (imported from 3.x) are kept. The inputs are form-bundle fields of a FormMapper (FormMapperFields).
+ * block (imported from 3.x) are kept. The styles are an Austral form (AustralFormType) whose FormMapper is built from
+ * the block (option mapper, default mapper()): its inputs are rendered by the layout of the mapper (form_widget()).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  *
@@ -64,12 +66,23 @@ final class ContentBlockStylesType extends AbstractType
   /**
    * {@inheritDoc}
    */
-  public function buildForm(FormBuilderInterface $builder, array $options): void
+  public function getParent(): string
   {
-    /** @var EditorBlock $block */
-    $block = $options['block'];
-    /** @var EditorState $state */
-    $state = $options['state'];
+    return AustralFormType::class;
+  }
+
+  /**
+   * mapper
+   * The FormMapper of the styles of a block: for each axis, its value and, for a responsive axis, its values by
+   * breakpoint.
+   *
+   * @param EditorBlock $block
+   * @param EditorState $state
+   *
+   * @return FormMapper
+   */
+  private function mapper(EditorBlock $block, EditorState $state): FormMapper
+  {
     $component = $block->component;
     $mapper = FormMapperFields::mapper('styles');
     foreach ($block->editorComponent?->getStyleAxes() ?? [] as $axis => $definition)
@@ -96,7 +109,8 @@ final class ContentBlockStylesType extends AbstractType
         $this->addBreakpoints($mapper, $axis, $choices, $default, $component, $state);
       }
     }
-    FormMapperFields::add($builder, $mapper);
+
+    return $mapper;
   }
 
   /**
@@ -148,6 +162,7 @@ final class ContentBlockStylesType extends AbstractType
   {
     $resolver->setRequired(['block', 'state'])
       ->setDefaults(['mapped' => false, 'label' => false, 'required' => false])
+      ->setDefault('mapper', fn (Options $options): FormMapper => $this->mapper($options['block'], $options['state']))
       ->setAllowedTypes('block', EditorBlock::class)
       ->setAllowedTypes('state', EditorState::class);
   }

@@ -161,7 +161,7 @@ After step 5, the schema of 4.0:
 |-------|-------|---------|
 | `austral_content_block_component` | `area`, `parent_id`, `slot`, `variant`, `styles`, `anchor`, `css_class`, `is_enabled`; index `austral_content_block_component_owner` (`object_classname`, `object_id`, `area`) | `object_container_name`, `container_id`, `theme_id`, `option_id`, `layout_id`, `size_id` |
 | `austral_content_block_component_value` | `row_index`, `data` | `options` |
-| `austral_content_block_editor_component` | `templates`, `variants`, `style_axes`, `slots`, `accepts`, `data_provider`, `render_cache` | `template_path`, `themes`, `options`, `layouts`, `sizes`, `layout_view_choice`, `auto_hydrate`, `is_guideline_view` |
+| `austral_content_block_editor_component` | `templates`, `variants`, `style_axes`, `accepts`, `data_provider`, `render_cache` | `template_path`, `themes`, `options`, `layouts`, `sizes`, `layout_view_choice`, `auto_hydrate`, `is_guideline_view` |
 | `austral_content_block_editor_component_type` | `name`, `options`, `variants`, `is_required` | `entitled`, `parameters`, `css_class`, `block_direction`, `can_has_link` |
 | `austral_content_block_library` | `render_cache`; unique `austral_content_block_library_keyname` (`keyname`, `domain_id`) | `is_navigation_menu`, `navigation_theme`, `container_id` |
 | `austral_content_block_navigation`, `austral_content_block_navigation_translate` | new tables | |
@@ -297,7 +297,7 @@ The keys of the internal links are `<Class>:<id>` (`UrlParameter::<id>` in some 
 | `getRestrictions()`: `Restriction` objects | `getRestrictions()`: `[{value, condition, area}]` |
 | `getEditorComponentTypes()`, `addEditorComponentType()`, `removeEditorComponentType()` | `getFields()`, `addField()`, `removeField()`, `getRootFields()` |
 | `getComponents()`, `getGuidelines()` | removed (use the repositories) |
-| | `getSlots()`, `isLayout()`, `getAccepts()`, `getRenderCache()` |
+| | `getSlots()` and `isLayout()` (read from the group fields with the option `slot`, see [Slots of the layout blocks](#slots-of-the-layout-blocks)), `getAccepts()`, `getRenderCache()` |
 
 ```diff
 - $editorComponent->getTemplatePath()
@@ -342,6 +342,27 @@ The four fixed lists of 3.1 are replaced by named style axes (catalogue `austral
 
 The upgrade copies the Themes, Options, Sizes and Layouts of each component into the axes `theme`, `option`, `size` and `layout`, and the values of each block into `styles`. Declare these axes in the catalogue, or rename them in your components (for example `theme` → `width`).
 
+#### Slots of the layout blocks
+
+A layout block has named slots that hold other blocks. A slot is a field of type `group` of the component with the
+option `slot` (the switch "slot" of the group in the form of the component), not in a list: its keyname is the name of
+the slot (`Component::getSlot()`), its option `accepts` what it accepts. `EditorComponent::getSlots()` reads them in the
+tree of the fields (there is no column `slots` and no `setSlots()`); `isLayout()` is true when the component has one.
+
+The upgrade puts the blocks of a column of 3.1 (`container_id` `"<id>_<column>"`) in the slot `<column>` of their
+parent. In the form of the parent component, add a group field with the keyname `<column>` and the switch "slot" on
+for each column.
+
+> **Warning:** no error is raised: a block whose slot is not declared by a group of its parent is neither rendered nor
+> shown in the editor.
+
+```php
+// A slot "left" written by code (EditorComponentType of type group)
+$group->setType('group')->setKeyname('left')->setName('Left')
+  ->setOptions(['slot' => true, 'direction' => 'col', 'accepts' => ['categories' => [], 'components' => [], 'layout' => false, 'libraries' => true]]);
+$editorComponent->addField($group);
+```
+
 #### `Library` and `Navigation`
 
 A navigation menu is a `Navigation` (with `NavigationTranslate`), no longer a `Library` with `isNavigationMenu`. `getIsNavigationMenu()`, `getNavigationTheme()` and `getContainerId()` are removed from `Library`. A navigation is called from the layout with `{{ austral_navigation('<keyname>') }}`, never placed as a block; a library with `{{ austral_library('<keyname>') }}`.
@@ -382,7 +403,8 @@ Catch `Austral\ContentBlockBundle\Exception\ContentBlockInUseException` where yo
 |-----|-----|
 | `restriction_container` | removed: a container is mandatory in an area |
 | `type_values` | removed: the field types are services (`FieldTypeInterface`) |
-| `editor_component.image_default`, `editor_component.categories` | removed |
+| `editor_component.image_default` | removed |
+| `editor_component.categories` (a list: `[default, custom]`) | `categories`, a map with a label: `{<name>: {label: <translation key or text>}}` |
 | `guideline.categories`, `guideline.sizes` | removed |
 | `title_tag_values`, `text_type_values` | removed |
 | `navigation` (themes) | removed: styles on the container of the navigation |
@@ -392,7 +414,7 @@ Remove these keys from `config/packages/austral_content_block.yaml`: an unknown 
 
 #### Keys added
 
-`entities`, `channels`, `template_root`, `template_namespaces`, `breakpoints`, `style_axes`, `layout_max_depth`, `cache.enabled`, `embed.allowed_hosts`, `wysiwyg.sanitizer`: see the [README](README.md#configuration). The default channels, breakpoints and style axes are merged with the ones of the project; remove a default style axis with `enabled: false`. An enabled style axis without values is refused.
+`entities`, `channels`, `template_root`, `template_namespaces`, `breakpoints`, `categories`, `style_axes`, `layout_max_depth`, `cache.enabled`, `embed.allowed_hosts`, `wysiwyg.sanitizer`: see the [README](README.md#configuration). The default channels, breakpoints, categories and style axes are merged with the ones of the project; remove a default style axis with `enabled: false`. An enabled style axis without values is refused.
 
 #### Parameters
 
@@ -400,7 +422,7 @@ Remove these keys from `config/packages/austral_content_block.yaml`: an unknown 
 |-----|-----|
 | `austral.entity.<name>.class` (`component`, `library`…) | `austral.entity.content_block.<name>.class` |
 | `austral.entity.component_values.class` | removed |
-| `austral_content_block` (the whole configuration) | one parameter by key: `austral_content_block.channels`, `.template_root`, `.breakpoints`, `.style_axes`, `.layout_max_depth`, `.cache.enabled`, `.embed.allowed_hosts` |
+| `austral_content_block` (the whole configuration) | one parameter by key: `austral_content_block.channels`, `.template_root`, `.breakpoints`, `.categories`, `.style_axes`, `.layout_max_depth`, `.cache.enabled`, `.embed.allowed_hosts` |
 | `austral.resolve_target_entities.content_block` | removed: `resolve_target_entities` is added by `prepend()` |
 | `austral.admin.class.editor_component.class`, `.library.class`, `.navigation.class`, `.guideline.class`, `austral.admin.modules.content_block_bundle.*`, `austral_admin.modules.content_block_bundle` | removed (the admin comes later) |
 
@@ -598,6 +620,48 @@ A field type of the application needs a `FieldFormBuilderInterface` for its admi
 Only a `wysiwyg` value is cleaned by the HTML sanitizer when it is saved. In 3.1 every value (`content`) was cleaned, so a URL or a text could be stored with HTML entities (`&amp;`); the values of 4.0 are stored as typed and escaped by Twig.
 
 The scripts of the editor are built with the administration: run `npm run build` (the `encore.mjs` of the bundle is detected by admin-bundle).
+
+The category of a component is chosen among `austral_content_block.categories`. The categories of 3.1 (`default`,
+`custom` by default) are not in the default list: a component keeps its category (it stays a choice of its form and is
+saved unchanged), but the panel "add a block" shows its raw name. Declare them with a label, or change the category of
+the components:
+
+```diff
+  # config/packages/austral_content_block.yaml
+  austral_content_block:
+-   editor_component:
+-     categories: [default, custom]
++   categories:
++     default: { label: Default }
++     custom: { label: Custom }
+```
+
+The keyname of a component, a library or a navigation is optional in the admin: without keyname, it is made from the
+name when the entity is saved, unique among the entities of its class (`-2`, `-3`…).
+
+#### From an earlier 4.x-dev
+
+| Earlier 4.x-dev | 4.0 |
+|-----------------|-----|
+| `EditorComponent::setSlots()`, column `slots` | a group field with the option `slot` by slot (see [Slots of the layout blocks](#slots-of-the-layout-blocks)); the Doctrine migration drops the column |
+| `Bridge\Admin\Model\SlotModel` | removed |
+| `ValueFormFactory::addForms(FormBuilderInterface $builder, $fields, $block, $state, $parent, $row)` | `addFields(FormMapper $mapper, $fields, $block, $state, $parent, $row)`, then `listen(FormBuilderInterface $builder, $fields)` on the form built from the mapper |
+| `ContentBlockBlockType`, `ContentBlockRowType`, `ContentBlockStylesType`, `StyleAxesType`: children added to the Symfony builder | parent `AustralFormType`, children from the option `mapper` (a `FormMapper`) |
+| the values of a block: a `FormType` child `values` | an `AustralFormType` child `values` (block prefix `austral_content_block_values`); styles, anchor and CSS class in the fieldset `settings` (position `right`) |
+| icon buttons `<button class="content-block-icon-button">` with an `Austral:Picto` | macro `icon_button(label, picto_name, attrs, color)` of the form theme: an icon-only `Austral:Button` |
+| the panels and the blocks of the editor: markup of the bundle (`hidden` panels) | `Austral:Aside`, `Austral:Card`, `Austral:Tiles`, `Austral:Tag`, `Austral:Button` of design-bundle |
+| `Library` and `Navigation`: keyname required (root users) | optional, generated from the name when saved |
+
+```diff
+- $this->valueForms->addForms($builder->get('values'), $fields, $block, $state);
++ $this->valueForms->addFields($valuesMapper, $fields, $block, $state);
++ // in buildForm(), once the form is built from the mapper:
++ $this->valueForms->listen($builder->get('values'), $fields);
+```
+
+> **Warning:** an override of `@AustralContentBlock/admin/form/content-block-editor.html.twig` written for an earlier
+> 4.x-dev does not fail: the editor loses its markup read by `content-block-editor.js`. Start again from the template of
+> the bundle.
 
 > **Note for the CI of a fork:** PHPStan on the test suite of the bundle may need more memory: `vendor/bin/phpstan analyse --memory-limit=1G`.
 

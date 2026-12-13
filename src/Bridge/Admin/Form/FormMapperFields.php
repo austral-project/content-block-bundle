@@ -21,11 +21,11 @@ use Symfony\Component\Form\FormInterface;
 /**
  * Austral Form Mapper Fields.
  *
- * The children of the form types of the editor that must stay dynamic Symfony types (blocks added in the browser,
- * prototypes, unmapped inputs, listeners PRE_SUBMIT): their inputs are form-bundle fields of a FormMapper, added the way
+ * The children of the form types of the editor that are added after the form is built (rows and fields added in the
+ * browser, listeners PRE_SET_DATA / PRE_SUBMIT): their inputs are form-bundle fields of a FormMapper, added the way
  * AustralFormType::buildForm() adds them, with their presentation (option "austral", form.vars.austral) so that the
- * form theme of design-bundle styles them. The layout of the mapper is not used: the theme of the editor places the
- * inputs, and the names of the inputs stay the names of the fields.
+ * form theme of design-bundle styles them; the names of the inputs stay the names of the fields. The forms that render
+ * them are Austral forms: their layout is the layout of the mapper (e.g. EditorComponentFieldType).
  *
  *   $mapper = FormMapperFields::mapper('block')->add(TextField::create('anchor', ['mapped' => false]));
  *   FormMapperFields::add($builder, $mapper);

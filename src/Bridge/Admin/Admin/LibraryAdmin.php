@@ -14,11 +14,13 @@ declare(strict_types=1);
 namespace Austral\ContentBlockBundle\Bridge\Admin\Admin;
 
 use Austral\AdminBundle\Admin\Admin;
+use Austral\AdminBundle\Event\AdminEvents;
 use Austral\AdminBundle\Event\FilterAdminEvent;
 use Austral\AdminBundle\Event\FormAdminEvent;
 use Austral\AdminBundle\Event\ListAdminEvent;
 use Austral\AdminBundle\Event\QueryAdminEvent;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockField;
+use Austral\ContentBlockBundle\Bridge\Admin\Model\KeynameGenerator;
 use Austral\ContentBlockBundle\Bridge\Admin\Model\RestrictionModel;
 use Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
@@ -32,7 +34,6 @@ use Austral\FormBundle\Layout\Fieldset;
 use Austral\ListBundle\Column\DateColumn;
 use Austral\ListBundle\Column\ValueColumn;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
-use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * Austral Library Admin.
@@ -53,11 +54,40 @@ class LibraryAdmin extends Admin
    *
    * @param AuthorizationCheckerInterface $authorizationChecker
    * @param UsageFinder                   $usageFinder
+   * @param KeynameGenerator              $keynames
    */
   public function __construct(
     private readonly AuthorizationCheckerInterface $authorizationChecker,
     private readonly UsageFinder $usageFinder,
+    private readonly KeynameGenerator $keynames,
   ) {
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getEvents(): array
+  {
+    return [AdminEvents::FORM_SAVE_BEFORE => 'generateKeyname'];
+  }
+
+  /**
+   * generateKeyname
+   * The keyname of a library saved without keyname: made from the name of its translation, unique among the
+   * libraries (AdminEvents::FORM_SAVE_BEFORE).
+   *
+   * @param FormAdminEvent $event
+   *
+   * @return void
+   */
+  protected function generateKeyname(FormAdminEvent $event): void
+  {
+    $library = $event->getObject();
+    if (!$library instanceof LibraryInterface || (null !== $library->getKeyname() && '' !== $library->getKeyname()))
+    {
+      return;
+    }
+    $library->setKeyname($this->keynames->generate(LibraryInterface::class, (string) self::translation($library)?->getName(), (string) $library->getId()));
   }
 
   /**
@@ -110,7 +140,7 @@ class LibraryAdmin extends Admin
     $mapper->addFieldset('devConfig', 'fieldset.dev.config')
       ->setCollapse(true)
       ->setVisible($isRoot)
-      ->add(TextField::create('keyname', ['visible' => $isRoot, 'constraints' => [new NotBlank(message: 'errors.required')]]))
+      ->add(TextField::create('keyname', ['visible' => $isRoot, 'required' => false, 'auto_constraints' => false, 'helper' => 'content_block.library.helpers.keyname']))
       ->add(TextField::create('templatePath', ['label' => 'content_block.library.fields.template_path', 'helper' => 'content_block.library.helpers.template_path', 'visible' => $isRoot]));
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
       ->add(self::translatedEnabled())

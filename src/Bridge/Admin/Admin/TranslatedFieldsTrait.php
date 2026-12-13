@@ -84,7 +84,8 @@ trait TranslatedFieldsTrait
    */
   private static function translation(TranslateMasterInterface $master): LibraryTranslateInterface|NavigationTranslateInterface|null
   {
-    $translation = $master->getTranslateCurrent();
+    // A new object has no translation yet: it gets the one of the language of the form (set by the admin)
+    $translation = $master->getTranslateCurrent() ?? $master->createNewTranslateByLanguage();
 
     return $translation instanceof LibraryTranslateInterface || $translation instanceof NavigationTranslateInterface ? $translation : null;
   }

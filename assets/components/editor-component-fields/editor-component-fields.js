@@ -17,7 +17,8 @@ import { applySlot } from "./field-slot.js";
 /**
  * Tree of the fields of an EditorComponent (fieldset "fields" of the form of EditorComponentAdmin,
  * [data-content-block-field-tree]): the flat collection shown as a tree (field-tree.js), the buttons "add a field"
- * opening the aside of the field types (Aside of design-bundle, #content-block-field-types) and the field added from
+ * opening the aside of the field types (Austral:Aside of design-bundle, #content-block-field-types, the types are
+ * Austral:Tiles buttons) and the field added from
  * the prototype of the type chosen (field-add.js), drag and drop (field-drag.js), what a slot accepts
  * (field-slot.js), the deletion of a field. The parent and the position of every field are written again before the
  * form is sent.
@@ -71,6 +72,9 @@ export default class EditorComponentFields extends abstractComponent {
     else if (type && this.parent !== null) {
       this.stop(event);
       const entry = addField(this.element, type.getAttribute("data-content-block-field-type-add"), this.parent);
+      if (entry) {
+        applySlot(entry);
+      }
       this.parent = null;
       DomEventManager.dispatch("component::action.close", {}, this.aside);
       entry?.querySelector("input[type='text']")?.focus();
@@ -95,8 +99,10 @@ export default class EditorComponentFields extends abstractComponent {
     this.aside?.querySelectorAll("[data-content-block-field-family]").forEach((family) => {
       let visible = 0;
       family.querySelectorAll("[data-content-block-field-type-item]").forEach((item) => {
-        item.hidden = !words.every((word) => (item.getAttribute("data-search") || "").includes(word));
-        visible += item.hidden ? 0 : 1;
+        // The tile of the type (Austral:Tiles: the button in its item)
+        const tile = item.closest(".tile") || item;
+        tile.hidden = !words.every((word) => (item.getAttribute("data-search") || "").includes(word));
+        visible += tile.hidden ? 0 : 1;
       });
       family.hidden = visible === 0;
       total += visible;

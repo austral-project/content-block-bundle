@@ -777,7 +777,7 @@ class EditorComponentAdmin extends Admin
       'entry' => ['type' => EditorComponentFieldType::class],
       'allow' => ['add' => true, 'delete' => true],
       'master_children' => true,
-      'sortable' => ['value' => 'position', 'editable' => false],
+      'sortable' => ['value' => 'position', 'editable' => true],
       'prototype' => ['name' => '__field__'],
       'form_options' => [
         'by_reference' => false,
@@ -813,18 +813,23 @@ class EditorComponentAdmin extends Admin
     $mapper->add(self::positionField())
       ->add(self::parentField($parents))
       ->add($this->typeField())
-      ->add(TextField::create('name', [
-        'required' => true,
-        'label' => 'content_block.editor_component.fields.field_name',
-        'helper' => 'content_block.editor_component.helpers.field_name',
-        'constraints' => [new NotBlank(message: 'errors.required')],
-      ]))
-      ->add(TextField::create('keyname', [
-        'required' => true,
-        'label' => 'content_block.editor_component.fields.field_keyname',
-        'helper' => 'content_block.editor_component.helpers.field_keyname',
-        'constraints' => [new NotBlank(message: 'errors.required')],
-      ]))
+      ->addGroup('name_keyname')
+        ->setAttr(['class' => 'group-editor-component'])
+        ->add(TextField::create('keyname', [
+          'required' => true,
+          'label_position' => 'default',
+          'label' => 'content_block.editor_component.fields.field_keyname',
+          'helper' => 'content_block.editor_component.helpers.field_keyname',
+          'constraints' => [new NotBlank(message: 'errors.required')],
+        ]))
+        ->add(TextField::create('name', [
+          'required' => true,
+          'label_position' => 'default',
+          'label' => 'content_block.editor_component.fields.field_name',
+          'helper' => 'content_block.editor_component.helpers.field_name',
+          'constraints' => [new NotBlank(message: 'errors.required')],
+        ]))
+      ->end()
       ->add(SwitchField::create('isRequired', ['label' => 'content_block.editor_component.fields.is_required', 'helper' => 'content_block.editor_component.helpers.is_required']))
       ->add(TextField::create('fieldVariants', [
         'label' => 'content_block.editor_component.fields.field_variants',
@@ -947,7 +952,7 @@ class EditorComponentAdmin extends Admin
     $acceptsRow = ['data-content-block-slot-accepts' => ''];
     $mapper
       // Required: no empty choice (column by default)
-      ->add(SelectField::create('optionDirection', [
+      ->add(ChoiceField::create('optionDirection', [
         'content_block.editor_component.directions.col' => GroupType::DIRECTION_COL,
         'content_block.editor_component.directions.row' => GroupType::DIRECTION_ROW,
       ], array_replace(self::option(GroupType::OPTION_DIRECTION, $prefix.'direction', $helper.'direction', static fn (mixed $direction): ?string => GroupType::DIRECTION_ROW === $direction ? GroupType::DIRECTION_ROW : null, static fn (mixed $direction): string => GroupType::DIRECTION_ROW === $direction ? GroupType::DIRECTION_ROW : GroupType::DIRECTION_COL), ['required' => true])))

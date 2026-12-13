@@ -1,0 +1,12 @@
+{#
+ # This file is part of the Austral ContentBlock Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # A separator in the values of a block (field "separate" of its EditorComponent: a title, no value): a node of the
+ # layout of the values (TemplateField of ValueFormFactory), in its list of rows. Variables: field (the
+ # EditorComponentType), row_attr (the variants of the field, read by the editor), form, austral.
+ #}
+<li class="content-block-separate"{% for name, value in row_attr %} {{ name }}="{{ value }}"{% endfor %}>
+  <twig:Austral:Title htmlTag="h4" size="xs" value="{{ (field.name)|e }}"/>
+</li>

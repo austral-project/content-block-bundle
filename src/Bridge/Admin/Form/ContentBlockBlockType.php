@@ -15,16 +15,19 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\Form;
 
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorBlock;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorState;
+use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
 use Austral\FormBundle\Field\ChoiceField;
 use Austral\FormBundle\Field\SymfonyField;
 use Austral\FormBundle\Field\TextField;
+use Austral\FormBundle\Form\Type\AustralFormType;
+use Austral\FormBundle\Layout\Fieldset;
 use Austral\FormBundle\Mapper\FormMapper;
 use Symfony\Component\Form\AbstractType;
-use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormView;
+use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
@@ -33,8 +36,10 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
  * One block of an editor: its place (parent block, slot, position, written by the editor), its state (enabled), the
  * key of its EditorComponent or Library (for a new block), the block it is a copy of (duplication), its variant, its
  * settings (style axes, anchor, CSS class) and the forms of its values (ValueFormFactory). Every input is unmapped: the
- * editor is saved by EditorSaver. The inputs are form-bundle fields of a FormMapper (FormMapperFields): they get the
- * presentation of the Austral fields (form.vars.austral).
+ * editor is saved by EditorSaver. The block is an Austral form (AustralFormType) whose FormMapper is built from the
+ * block (option mapper, default mapper()): its inputs and its values are rendered by the layout of the mapper
+ * (form_widget() with austral_part "main"), its settings are the fieldset "settings" (position right), rendered by the
+ * form theme of the bundle in the panel of the settings of the block.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  *
@@ -55,6 +60,16 @@ final class ContentBlockBlockType extends AbstractType
   public const string VALUES = 'values';
 
   /**
+   * Name of the fieldset of the settings of the block.
+   */
+  public const string SETTINGS = 'settings';
+
+  /**
+   * Block prefix of the form of the values of a block (its row in the form theme of the bundle).
+   */
+  public const string VALUES_BLOCK_PREFIX = 'austral_content_block_values';
+
+  /**
    * ContentBlockBlockType constructor
    *
    * @param ValueFormFactory $valueForms
@@ -66,16 +81,54 @@ final class ContentBlockBlockType extends AbstractType
   /**
    * {@inheritDoc}
    */
+  public function getParent(): string
+  {
+    return AustralFormType::class;
+  }
+
+  /**
+   * The forms of the values are built by AustralFormType (the parent type): the normalisation of each value is added
+   * to its form.
+   *
+   * {@inheritDoc}
+   */
   public function buildForm(FormBuilderInterface $builder, array $options): void
   {
-    /** @var EditorBlock $block */
-    $block = $options['block'];
-    /** @var EditorState $state */
-    $state = $options['state'];
+    $editorComponent = self::editorComponent($options['block']);
+    if (null !== $editorComponent && $builder->has(self::VALUES))
+    {
+      $this->valueForms->listen($builder->get(self::VALUES), array_values($editorComponent->getRootFields()));
+    }
+  }
+
+  /**
+   * mapper
+   * The FormMapper of a block: its place and its variant, its values (an Austral form of the fields of the values),
+   * and the fieldset of its settings.
+   *
+   * @param EditorBlock $block
+   * @param EditorState $state
+   *
+   * @return FormMapper
+   */
+  private function mapper(EditorBlock $block, EditorState $state): FormMapper
+  {
     $component = $block->component;
+    $editorComponent = self::editorComponent($block);
     $mapper = FormMapperFields::mapper('block');
     self::addPlace($mapper, $block);
     self::addVariant($mapper, $block);
+    $values = FormMapperFields::mapper(self::VALUES);
+    if (null !== $editorComponent)
+    {
+      $this->valueForms->addFields($values, array_values($editorComponent->getRootFields()), $block, $state);
+    }
+    $mapper->add(SymfonyField::create(self::VALUES, AustralFormType::class, [
+      'label' => false,
+      'mapped' => false,
+      'attr' => ['class' => 'content-block-values'],
+      'form_options' => ['mapper' => $values, 'error_bubbling' => false, 'block_prefix' => self::VALUES_BLOCK_PREFIX],
+    ]));
     $text = static fn (string $name, ?string $value): array => [
       'label' => "content_block.editor.{$name}",
       'helper' => "content_block.editor.helpers.{$name}",
@@ -83,28 +136,34 @@ final class ContentBlockBlockType extends AbstractType
       'mapped' => false,
       'form_options' => ['data' => $value],
     ];
-    $mapper
-      ->add(TextField::create(self::ANCHOR, $text('anchor', $component?->getAnchor())))
-      ->add(TextField::create(self::CSS_CLASS, $text('css_class', $component?->getCssClass())));
-    $editorComponent = null === $block->library ? $block->editorComponent : null;
+    $settings = $mapper->addFieldset(self::SETTINGS, false, Fieldset::POSITION_RIGHT);
     if ([] !== ($editorComponent?->getStyleAxes() ?? []))
     {
-      $mapper->add(SymfonyField::create(self::STYLES, ContentBlockStylesType::class, [
+      $settings->add(SymfonyField::create(self::STYLES, ContentBlockStylesType::class, [
         'label' => false,
         'mapped' => false,
+        'attr' => ['class' => 'content-block-styles'],
         'form_options' => ['block' => $block, 'state' => $state],
       ]));
     }
-    $mapper->add(SymfonyField::create(self::VALUES, FormType::class, [
-      'label' => false,
-      'mapped' => false,
-      'form_options' => ['error_bubbling' => false],
-    ]));
-    FormMapperFields::add($builder, $mapper);
-    if (null !== $editorComponent)
-    {
-      $this->valueForms->addForms($builder->get(self::VALUES), array_values($editorComponent->getRootFields()), $block, $state);
-    }
+    $settings
+      ->add(TextField::create(self::ANCHOR, $text('anchor', $component?->getAnchor())))
+      ->add(TextField::create(self::CSS_CLASS, $text('css_class', $component?->getCssClass())));
+
+    return $mapper;
+  }
+
+  /**
+   * editorComponent
+   * The EditorComponent of a block, null for a block of a Library.
+   *
+   * @param EditorBlock $block
+   *
+   * @return EditorComponentInterface|null
+   */
+  private static function editorComponent(EditorBlock $block): ?EditorComponentInterface
+  {
+    return null === $block->library ? $block->editorComponent : null;
   }
 
   /**
@@ -145,7 +204,7 @@ final class ContentBlockBlockType extends AbstractType
    */
   private static function addVariant(FormMapper $mapper, EditorBlock $block): void
   {
-    $editorComponent = null === $block->library ? $block->editorComponent : null;
+    $editorComponent = self::editorComponent($block);
     $variants = [];
     foreach ($editorComponent?->getVariants() ?? [] as $keyname => $variant)
     {
@@ -160,7 +219,7 @@ final class ContentBlockBlockType extends AbstractType
       'label' => 'content_block.editor.variant',
       'required' => false,
       'mapped' => false,
-      'attr' => ['data-content-block-variants' => ''],
+      'row_attr' => ['data-content-block-variant' => ''],
       'form_options' => [
         'choice_translation_domain' => false,
         'data' => null !== $current && \in_array($current, $variants, true) ? $current : ($editorComponent->getDefaultVariant() ?? array_values($variants)[0]),
@@ -184,6 +243,7 @@ final class ContentBlockBlockType extends AbstractType
   {
     $resolver->setRequired(['block', 'state'])
       ->setDefaults(['mapped' => false, 'label' => false, 'required' => false, 'error_bubbling' => false])
+      ->setDefault('mapper', fn (Options $options): FormMapper => $this->mapper($options['block'], $options['state']))
       ->setAllowedTypes('block', EditorBlock::class)
       ->setAllowedTypes('state', EditorState::class);
   }
