@@ -40,6 +40,6 @@ final class DefaultFieldFormBuilder extends AbstractFieldFormBuilder
    */
   public function build(FormMapper $mapper, FieldFormContext $context): void
   {
-    $mapper->add(TextField::create('content', self::options($context)));
+    $mapper->add(TextField::create('content', $this->options($context)));
   }
 }

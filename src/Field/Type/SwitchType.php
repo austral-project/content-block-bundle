@@ -39,7 +39,7 @@ final class SwitchType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): bool
   {
-    return \in_array(strtolower((string) self::text($value)), ['1', 'true', 'on', 'yes'], true);
+    return \in_array(strtolower((string) $this->text($value)), ['1', 'true', 'on', 'yes'], true);
   }
 
   /**

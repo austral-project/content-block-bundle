@@ -81,13 +81,13 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
   public function load(array $configs, ContainerBuilder $container): void
   {
     $config = $this->processConfiguration(new Configuration(), $configs);
-    self::setParameters($container, $config);
+    $this->setParameters($container, $config);
 
     $loader = new YamlFileLoader($container, new FileLocator(\dirname(__DIR__, 2).'/config'));
     $loader->load('services.yaml');
     // Rule of the uploads of the images of the components, merged by entity-file-bundle (EntityFileCompiler)
     $loader->load('austral_entity_file.yaml');
-    self::loadBridges($container, $loader);
+    $this->loadBridges($container, $loader);
 
     // The field types and the data providers of the application are found by their interface
     $container->registerForAutoconfiguration(FieldTypeInterface::class)->addTag(FieldTypeInterface::TAG);
@@ -107,7 +107,7 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
    *
    * @return void
    */
-  private static function setParameters(ContainerBuilder $container, array $config): void
+  private function setParameters(ContainerBuilder $container, array $config): void
   {
     foreach ((array) $config['entities'] as $name => $class)
     {
@@ -133,28 +133,28 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
    *
    * @return void
    */
-  private static function loadBridges(ContainerBuilder $container, YamlFileLoader $loader): void
+  private function loadBridges(ContainerBuilder $container, YamlFileLoader $loader): void
   {
-    if (self::isBundleEnabled($container, 'AustralDomainBundle'))
+    if ($this->isBundleEnabled($container, 'AustralDomainBundle'))
     {
       $loader->load('bridge/domain.yaml');
     }
-    if (self::isBundleEnabled($container, 'AustralGraphicItemsBundle'))
+    if ($this->isBundleEnabled($container, 'AustralGraphicItemsBundle'))
     {
       $loader->load('bridge/graphic_items.yaml');
       $container->setParameter(ValueClassesPass::PARAMETER, [GraphicItem::class]);
     }
-    if (self::isBundleEnabled($container, 'AustralCacheBundle'))
+    if ($this->isBundleEnabled($container, 'AustralCacheBundle'))
     {
       // Cache of the trees and renders: the renderer uses it (without cache-bundle, no cache at all)
       $loader->load('cache.yaml');
       $container->getDefinition(ContentBlockRenderer::class)->setArgument('$cache', new Reference(ContentBlockCache::class));
     }
-    if (self::isBundleEnabled($container, 'AustralAdminBundle'))
+    if ($this->isBundleEnabled($container, 'AustralAdminBundle'))
     {
       $loader->load('bridge/admin.yaml');
       $container->registerForAutoconfiguration(FieldFormBuilderInterface::class)->addTag(FieldFormBuilderInterface::TAG);
-      if (self::isBundleEnabled($container, 'AustralGraphicItemsBundle'))
+      if ($this->isBundleEnabled($container, 'AustralGraphicItemsBundle'))
       {
         $loader->load('bridge/admin_graphic_items.yaml');
       }
@@ -169,7 +169,7 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
    *
    * @return bool
    */
-  private static function isBundleEnabled(ContainerBuilder $container, string $name): bool
+  private function isBundleEnabled(ContainerBuilder $container, string $name): bool
   {
     $bundles = $container->hasParameter('kernel.bundles') ? $container->getParameter('kernel.bundles') : [];
 

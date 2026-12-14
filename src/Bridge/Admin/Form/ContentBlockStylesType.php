@@ -88,7 +88,7 @@ final class ContentBlockStylesType extends AbstractType
     foreach ($block->editorComponent?->getStyleAxes() ?? [] as $axis => $definition)
     {
       $axis = (string) $axis;
-      $choices = self::choices($definition);
+      $choices = $this->choices($definition);
       if ([] === $choices)
       {
         continue;
@@ -101,7 +101,7 @@ final class ContentBlockStylesType extends AbstractType
         'form_options' => [
           'choice_translation_domain' => false,
           'placeholder' => null === $default ? 'content_block.editor.styles.none' : false,
-          'data' => null !== $component ? self::stored($component, $axis, ComponentInterface::BASE_BREAKPOINT) ?? $default : $default,
+          'data' => null !== $component ? $this->stored($component, $axis, ComponentInterface::BASE_BREAKPOINT) ?? $default : $default,
         ],
       ]));
       if ($state->isResponsive($axis))
@@ -130,7 +130,7 @@ final class ContentBlockStylesType extends AbstractType
   {
     foreach ($state->breakpoints as $breakpoint => $label)
     {
-      $value = null !== $component ? self::stored($component, $axis, $breakpoint) : null;
+      $value = null !== $component ? $this->stored($component, $axis, $breakpoint) : null;
       $mapper->add(SwitchField::create($axis.self::SEPARATOR.$breakpoint.self::SEPARATOR.self::ENABLED, [
         'label' => 'content_block.editor.styles.different',
         'required' => false,
@@ -228,7 +228,7 @@ final class ContentBlockStylesType extends AbstractType
    *
    * @return array<string, string>
    */
-  private static function choices(mixed $definition): array
+  private function choices(mixed $definition): array
   {
     $choices = [];
     $values = \is_array($definition) && \is_array($definition['values'] ?? null) ? $definition['values'] : [];
@@ -250,7 +250,7 @@ final class ContentBlockStylesType extends AbstractType
    *
    * @return string|null
    */
-  private static function stored(ComponentInterface $component, string $axis, string $breakpoint): ?string
+  private function stored(ComponentInterface $component, string $axis, string $breakpoint): ?string
   {
     $value = $component->getStyles()[$axis] ?? null;
     if (\is_array($value))

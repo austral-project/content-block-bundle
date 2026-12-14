@@ -50,7 +50,7 @@ final class ColorType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): ?Color
   {
-    $name = strtolower((string) self::text($value));
+    $name = strtolower((string) $this->text($value));
     if (1 !== preg_match('/^[a-z0-9][a-z0-9_-]*\z/', $name))
     {
       return null;

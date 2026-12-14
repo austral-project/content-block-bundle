@@ -94,7 +94,7 @@ final class ContentBlockBlockType extends AbstractType
    */
   public function buildForm(FormBuilderInterface $builder, array $options): void
   {
-    $editorComponent = self::editorComponent($options['block']);
+    $editorComponent = $this->editorComponent($options['block']);
     if (null !== $editorComponent && $builder->has(self::VALUES))
     {
       $this->valueForms->listen($builder->get(self::VALUES), array_values($editorComponent->getRootFields()));
@@ -114,10 +114,10 @@ final class ContentBlockBlockType extends AbstractType
   private function mapper(EditorBlock $block, EditorState $state): FormMapper
   {
     $component = $block->component;
-    $editorComponent = self::editorComponent($block);
+    $editorComponent = $this->editorComponent($block);
     $mapper = FormMapperFields::mapper('block');
-    self::addPlace($mapper, $block);
-    self::addVariant($mapper, $block);
+    $this->addPlace($mapper, $block);
+    $this->addVariant($mapper, $block);
     $values = FormMapperFields::mapper(self::VALUES);
     if (null !== $editorComponent)
     {
@@ -161,7 +161,7 @@ final class ContentBlockBlockType extends AbstractType
    *
    * @return EditorComponentInterface|null
    */
-  private static function editorComponent(EditorBlock $block): ?EditorComponentInterface
+  private function editorComponent(EditorBlock $block): ?EditorComponentInterface
   {
     return null === $block->library ? $block->editorComponent : null;
   }
@@ -175,7 +175,7 @@ final class ContentBlockBlockType extends AbstractType
    *
    * @return void
    */
-  private static function addPlace(FormMapper $mapper, EditorBlock $block): void
+  private function addPlace(FormMapper $mapper, EditorBlock $block): void
   {
     $component = $block->component;
     $hidden = static fn (string $name, string $value): SymfonyField => SymfonyField::create($name, HiddenType::class, [
@@ -202,9 +202,9 @@ final class ContentBlockBlockType extends AbstractType
    *
    * @return void
    */
-  private static function addVariant(FormMapper $mapper, EditorBlock $block): void
+  private function addVariant(FormMapper $mapper, EditorBlock $block): void
   {
-    $editorComponent = self::editorComponent($block);
+    $editorComponent = $this->editorComponent($block);
     $variants = [];
     foreach ($editorComponent?->getVariants() ?? [] as $keyname => $variant)
     {

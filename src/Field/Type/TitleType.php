@@ -61,14 +61,14 @@ final class TitleType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): ?Title
   {
-    $text = self::text($value);
+    $text = $this->text($value);
     if (null === $text)
     {
       return null;
     }
     /** @var list<string> $tags */
     $tags = $context->option('tags', self::DEFAULT_TAGS);
-    $tag = strtolower(self::stringData($value, 'tags') ?? self::stringData($value, 'tag') ?? '');
+    $tag = strtolower($this->stringData($value, 'tags') ?? $this->stringData($value, 'tag') ?? '');
 
     return new Title($text, \in_array($tag, $tags, true) ? $tag : $tags[0]);
   }

@@ -72,28 +72,28 @@ class VideoUrlParser
     $url = trim((string) $url);
     if (str_starts_with($url, '/') && !str_starts_with($url, '//'))
     {
-      return $this->localFile($url, self::httpsUrl($thumbnail), $title, $ratio);
+      return $this->localFile($url, $this->httpsUrl($thumbnail), $title, $ratio);
     }
-    $parts = self::parts(str_starts_with($url, '//') ? 'https:'.$url : $url);
+    $parts = $this->parts(str_starts_with($url, '//') ? 'https:'.$url : $url);
     if (null === $parts)
     {
       return null;
     }
     $url = $parts['url'];
-    $thumbnail = self::httpsUrl($thumbnail);
-    $id = self::youtubeId($parts['host'], $parts['path'], $parts['query']);
+    $thumbnail = $this->httpsUrl($thumbnail);
+    $id = $this->youtubeId($parts['host'], $parts['path'], $parts['query']);
     if (null !== $id)
     {
       return $this->embedUrlValidator->isAllowedHost($parts['host']) ? new Video(Video::PROVIDER_YOUTUBE, $url, $id, "https://www.youtube-nocookie.com/embed/{$id}", $thumbnail ?? "https://i.ytimg.com/vi/{$id}/hqdefault.jpg", $title, $ratio) : null;
     }
-    $id = self::vimeoId($parts['host'], $parts['path']);
+    $id = $this->vimeoId($parts['host'], $parts['path']);
     if (null !== $id)
     {
       return $this->embedUrlValidator->isAllowedHost($parts['host']) ? new Video(Video::PROVIDER_VIMEO, $url, $id, "https://player.vimeo.com/video/{$id}", $thumbnail, $title, $ratio) : null;
     }
 
     return 'https' === $parts['scheme'] && $this->embedUrlValidator->isAllowedHost($parts['host']) && !EmbedUrlValidator::hasDotSegment(rawurldecode($parts['path']))
-      ? self::file($url, $parts['path'], $thumbnail, $title, $ratio)
+      ? $this->file($url, $parts['path'], $thumbnail, $title, $ratio)
       : null;
   }
 
@@ -115,7 +115,7 @@ class VideoUrlParser
       return null;
     }
 
-    return self::file($path, (string) parse_url($path, \PHP_URL_PATH), $thumbnail, $title, $ratio);
+    return $this->file($path, (string) parse_url($path, \PHP_URL_PATH), $thumbnail, $title, $ratio);
   }
 
   /**
@@ -130,7 +130,7 @@ class VideoUrlParser
    *
    * @return Video|null
    */
-  private static function file(string $url, string $path, ?string $thumbnail, ?string $title, ?string $ratio): ?Video
+  private function file(string $url, string $path, ?string $thumbnail, ?string $title, ?string $ratio): ?Video
   {
     $extension = strtolower(pathinfo($path, \PATHINFO_EXTENSION));
     if ('m3u8' === $extension)
@@ -149,7 +149,7 @@ class VideoUrlParser
    *
    * @return array{url: string, scheme: string, host: string, path: string, query: string}|null
    */
-  private static function parts(string $url): ?array
+  private function parts(string $url): ?array
   {
     if ('' === $url || 1 === preg_match(self::FORBIDDEN_CHARACTERS, $url) || false === filter_var($url, \FILTER_VALIDATE_URL))
     {
@@ -174,7 +174,7 @@ class VideoUrlParser
    *
    * @return string|null
    */
-  private static function youtubeId(string $host, string $path, string $query): ?string
+  private function youtubeId(string $host, string $path, string $query): ?string
   {
     $id = null;
     if ('youtu.be' === $host)
@@ -205,7 +205,7 @@ class VideoUrlParser
    *
    * @return string|null
    */
-  private static function vimeoId(string $host, string $path): ?string
+  private function vimeoId(string $host, string $path): ?string
   {
     if ('player.vimeo.com' === $host && 1 === preg_match('#^/video/(\d{1,20})(?:/|\z)#', $path, $match))
     {
@@ -226,7 +226,7 @@ class VideoUrlParser
    *
    * @return string|null
    */
-  private static function httpsUrl(?string $url): ?string
+  private function httpsUrl(?string $url): ?string
   {
     $url = trim((string) $url);
     if ('' === $url || 1 === preg_match(self::FORBIDDEN_CHARACTERS, $url) || false === filter_var($url, \FILTER_VALIDATE_URL))

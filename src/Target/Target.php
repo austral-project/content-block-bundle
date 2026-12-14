@@ -52,7 +52,7 @@ final readonly class Target
     public ?string $repositoryMethod = null,
     public ?string $enabledProperty = null,
   ) {
-    if (null !== $enabledProperty && '' !== $enabledProperty && !self::isReadable($class, $enabledProperty))
+    if (null !== $enabledProperty && '' !== $enabledProperty && !$this->isReadable($class, $enabledProperty))
     {
       throw new \LogicException(\sprintf('The enabledProperty "%s" of the attribute ContentBlockTarget of "%s" cannot be read: no method get%s(), is%s() or %s() on the entity nor on its translation.', $enabledProperty, $class, ucfirst($enabledProperty), ucfirst($enabledProperty), $enabledProperty));
     }
@@ -122,11 +122,11 @@ final readonly class Target
     {
       return true;
     }
-    $value = self::read($entity, $this->enabledProperty);
+    $value = $this->read($entity, $this->enabledProperty);
     if (null === $value && $entity instanceof TranslateMasterInterface)
     {
       $translation = $entity->getTranslateCurrent() ?? $entity->getTranslateReferent();
-      $value = null !== $translation ? self::read($translation, $this->enabledProperty) : null;
+      $value = null !== $translation ? $this->read($translation, $this->enabledProperty) : null;
     }
 
     return true === $value || 1 === $value || '1' === $value;
@@ -141,9 +141,9 @@ final readonly class Target
    *
    * @return bool
    */
-  private static function isReadable(string $class, string $property): bool
+  private function isReadable(string $class, string $property): bool
   {
-    if (null !== self::getter($class, $property))
+    if (null !== $this->getter($class, $property))
     {
       return true;
     }
@@ -160,7 +160,7 @@ final readonly class Target
       return false;
     }
 
-    return null !== self::getter($translation, $property);
+    return null !== $this->getter($translation, $property);
   }
 
   /**
@@ -172,7 +172,7 @@ final readonly class Target
    *
    * @return string|null
    */
-  private static function getter(object|string $entity, string $property): ?string
+  private function getter(object|string $entity, string $property): ?string
   {
     $name = ucfirst($property);
     foreach (["get{$name}", "is{$name}", $property] as $method)
@@ -194,9 +194,9 @@ final readonly class Target
    *
    * @return mixed null when the property cannot be read
    */
-  private static function read(object $entity, string $property): mixed
+  private function read(object $entity, string $property): mixed
   {
-    $method = self::getter($entity, $property);
+    $method = $this->getter($entity, $property);
 
     return null !== $method && \is_callable([$entity, $method]) ? $entity->{$method}() : null;
   }

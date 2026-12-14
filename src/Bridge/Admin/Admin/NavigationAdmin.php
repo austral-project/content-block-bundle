@@ -79,7 +79,7 @@ class NavigationAdmin extends Admin
     {
       return;
     }
-    $navigation->setKeyname($this->keynames->generate(NavigationInterface::class, (string) self::translation($navigation)?->getName(), (string) $navigation->getId()));
+    $navigation->setKeyname($this->keynames->generate(NavigationInterface::class, (string) $this->translation($navigation)?->getName(), (string) $navigation->getId()));
   }
 
   /**
@@ -129,9 +129,9 @@ class NavigationAdmin extends Admin
       ->add(TextField::create('keyname', ['visible' => $isRoot, 'required' => false, 'auto_constraints' => false, 'helper' => 'content_block.library.helpers.keyname']))
       ->add(TextField::create('templatePath', ['label' => 'content_block.library.fields.template_path', 'helper' => 'content_block.library.helpers.template_path', 'visible' => $isRoot]));
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
-      ->add(self::translatedEnabled());
+      ->add($this->translatedEnabled());
     $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
-      ->add(self::translatedName())
+      ->add($this->translatedName())
       ->add(TextField::create('cssClass', ['label' => 'content_block.editor.css_class']));
     $mapper->addFieldset('content', 'content_block.navigation.fieldset')
       ->add(ContentBlockField::create(ComponentsInterface::DEFAULT_AREA));

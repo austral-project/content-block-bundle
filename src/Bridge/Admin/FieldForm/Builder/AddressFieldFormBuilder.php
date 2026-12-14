@@ -43,7 +43,7 @@ class AddressFieldFormBuilder extends AbstractFieldFormBuilder
     $group = $mapper->addGroup('address', htmlspecialchars($context->label(), \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8'));
     foreach ([...AddressType::TEXTS, 'latitude', 'longitude'] as $key)
     {
-      $group->add(TextField::create("address_{$key}", self::subOptions("content_block.editor.fields.address_{$key}", [
+      $group->add(TextField::create("address_{$key}", $this->subOptions("content_block.editor.fields.address_{$key}", [
         'attr' => \in_array($key, ['latitude', 'longitude'], true) ? ['inputmode' => 'decimal'] : [],
         'getter' => static function (ComponentValueInterface $value) use ($key): ?string {
           $address = $value->getDataValue(AddressType::DATA_ADDRESS);

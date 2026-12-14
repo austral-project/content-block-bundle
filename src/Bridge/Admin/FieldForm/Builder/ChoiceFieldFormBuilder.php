@@ -43,7 +43,7 @@ class ChoiceFieldFormBuilder extends AbstractFieldFormBuilder
   {
     if ('switch' === $context->type::getName())
     {
-      $mapper->add(SwitchField::create('content', self::options($context, [
+      $mapper->add(SwitchField::create('content', $this->options($context, [
         'required' => false,
         'getter' => static fn (ComponentValueInterface $value): bool => \in_array(strtolower((string) $value->getContent()), ['1', 'true', 'on', 'yes'], true),
         'setter' => static function (ComponentValueInterface $value, mixed $checked): void {
@@ -59,7 +59,7 @@ class ChoiceFieldFormBuilder extends AbstractFieldFormBuilder
       $choices[\is_scalar($label) ? (string) $label : (string) $choice] = (string) $choice;
     }
     $multiple = (bool) $context->option('multiple', false);
-    $options = self::options($context, [
+    $options = $this->options($context, [
       'getter' => static function (ComponentValueInterface $value) use ($multiple): mixed {
         $chosen = $value->getDataValue(ChoiceType::DATA_CHOICE);
         $chosen = array_values(array_map('strval', array_filter(\is_array($chosen) ? $chosen : [$chosen], is_scalar(...))));

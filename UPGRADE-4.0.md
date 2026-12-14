@@ -670,3 +670,20 @@ name when the entity is saved, unique among the entities of its class (`-2`, `-3
 The bundle follows the structure recommended by Symfony: `src/`, `config/` and `translations/` at the root of the package (`AustralContentBlockBundle::getPath()`). The `Resources/` folder is removed. A template of the bundle overridden in `templates/bundles/AustralContentBlockBundle/` for 3.1 (`Admin/…`) is no longer used.
 
 > **Warning:** an override of a template or a class of 3.1 does not fail: it is silently ignored. Search your project for `AustralContentBlockBundle/` in `templates/bundles/` and for the classes removed above.
+
+## Protected helper methods are no longer static
+
+These protected methods are now instance methods:
+
+- `AbstractFieldType::text()`, `stringData()` and `immutableDate()`
+- `AbstractFieldFormBuilder::options()`, `subOptions()`, `dataAccessors()` and `dataValueAccessors()`
+
+A subclass that overrides one of them must declare it without `static` (PHP refuses a static method that overrides a non-static one). A call through `self::` or `static::` from an instance method still works; prefer `$this->`.
+
+```php
+// Before
+protected static function viewBox(string $path): string
+
+// After
+protected function viewBox(string $path): string
+```

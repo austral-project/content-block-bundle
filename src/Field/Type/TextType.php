@@ -39,6 +39,6 @@ final class TextType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): ?string
   {
-    return self::text($value);
+    return $this->text($value);
   }
 }

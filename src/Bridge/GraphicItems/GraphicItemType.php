@@ -46,7 +46,7 @@ final class GraphicItemType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): ?GraphicItem
   {
-    $keyname = self::text($value);
+    $keyname = $this->text($value);
 
     return null !== $keyname && 1 === preg_match(self::KEYNAME_PATTERN, $keyname) ? new GraphicItem($keyname) : null;
   }

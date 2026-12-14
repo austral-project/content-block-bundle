@@ -57,11 +57,11 @@ class TextareaFieldFormBuilder extends AbstractFieldFormBuilder
   {
     if ('textarea' === $context->type::getName())
     {
-      $mapper->add(TextareaField::create('content', TextareaField::HEIGHT_MIDDLE, self::options($context)));
+      $mapper->add(TextareaField::create('content', TextareaField::HEIGHT_MIDDLE, $this->options($context)));
 
       return;
     }
-    $mapper->add(WysiwygField::create('content', self::options($context)));
+    $mapper->add(WysiwygField::create('content', $this->options($context)));
     // The choices are read when the tool is rendered (TargetChoices::linkChoices(): one query by class of target for
     // the whole page)
     $mapper->add(TemplateField::create('internalLinks', self::INTERNAL_LINKS_TEMPLATE, [], ['targets' => $this->targetChoices]));

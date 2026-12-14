@@ -74,6 +74,7 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 
 ### Changed
 
+- **BREAKING** The protected helper methods are no longer static: `AbstractFieldType::text()`, `stringData()` and `immutableDate()`; `AbstractFieldFormBuilder::options()`, `subOptions()`, `dataAccessors()` and `dataValueAccessors()`. A subclass that overrides one of them declares it without `static`.
 - **BREAKING** Requires PHP 8.4, Symfony 7.4, Doctrine ORM 3, austral/entity-bundle, austral/entity-file-bundle and austral/entity-translate-bundle 4.
 - **BREAKING** Requires austral/admin-bundle, austral/design-bundle, austral/form-bundle, austral/list-bundle and austral/filter-bundle 4, symfony/form, symfony/security-core and symfony/validator (the administration).
 - **BREAKING** The editor of the blocks is no longer added automatically to the form of an owner (`Listener\FormListener` of 3.1): the Admin of the owner adds `ContentBlockField::create('<area>')` in its `configureFormMapper()`, one by area.

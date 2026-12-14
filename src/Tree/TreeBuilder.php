@@ -108,7 +108,7 @@ class TreeBuilder
    */
   public function libraryBlock(LibraryInterface $library, ?string $name, array $blocks, ?ComponentInterface $placement = null): Block
   {
-    $cssClass = trim((self::cssClass($library->getCssClass()) ?? '').' '.(self::cssClass($placement?->getCssClass()) ?? ''));
+    $cssClass = trim(($this->cssClass($library->getCssClass()) ?? '').' '.($this->cssClass($placement?->getCssClass()) ?? ''));
 
     return new Block(
       id: $placement?->getId() ?? $library->getId(),
@@ -142,7 +142,7 @@ class TreeBuilder
       keyname: $navigation->getKeyname(),
       name: $name,
       wrapperTemplate: $navigation->getTemplatePath(),
-      cssClass: self::cssClass($navigation->getCssClass()),
+      cssClass: $this->cssClass($navigation->getCssClass()),
       // Never in the render cache (Block::isRenderCacheable(): current link)
       blocks: $blocks,
       libraryId: $navigation->getId(),
@@ -304,7 +304,7 @@ class TreeBuilder
       styles: $style['styles'],
       classes: $style['classes'],
       anchor: LinkFactory::anchor($component->getAnchor()),
-      cssClass: self::cssClass($component->getCssClass()),
+      cssClass: $this->cssClass($component->getCssClass()),
       blocks: $blocks,
       slots: $slots,
       dataProvider: $editorComponent->getDataProvider(),
@@ -486,7 +486,7 @@ class TreeBuilder
    *
    * @return string|null
    */
-  private static function cssClass(?string $cssClass): ?string
+  private function cssClass(?string $cssClass): ?string
   {
     $classes = array_filter(preg_split('/\s+/', trim((string) $cssClass)) ?: [], static fn (string $class): bool => 1 === preg_match(self::CSS_CLASS_PATTERN, $class));
 

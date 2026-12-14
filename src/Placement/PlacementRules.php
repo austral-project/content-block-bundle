@@ -137,7 +137,7 @@ class PlacementRules
       return null;
     }
     $accepts = $this->accepts($context);
-    if (!self::isAccepted($candidate, $accepts))
+    if (!$this->isAccepted($candidate, $accepts))
     {
       return PlacementDecision::REASON_NOT_ACCEPTED;
     }
@@ -249,7 +249,7 @@ class PlacementRules
    *
    * @return bool
    */
-  private static function isAccepted(EditorComponentInterface|LibraryInterface $candidate, array $accepts): bool
+  private function isAccepted(EditorComponentInterface|LibraryInterface $candidate, array $accepts): bool
   {
     if ($candidate instanceof LibraryInterface)
     {

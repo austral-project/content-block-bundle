@@ -254,7 +254,7 @@ class EditorSaver
         continue;
       }
       $value = $child->getData();
-      if (!$value instanceof ComponentValueInterface || (!$state->isLoaded($value) && self::isEmpty($value)))
+      if (!$value instanceof ComponentValueInterface || (!$state->isLoaded($value) && $this->isEmpty($value)))
       {
         continue;
       }
@@ -428,7 +428,7 @@ class EditorSaver
    *
    * @return bool
    */
-  private static function isEmpty(ComponentValueInterface $value): bool
+  private function isEmpty(ComponentValueInterface $value): bool
   {
     return (null === $value->getContent() || '' === $value->getContent()) && null === $value->getDate() && null === $value->getImage()
       && null === $value->getFile() && null === $value->getLinkType() && null === $value->getLinkEntityKey() && [] === $value->getData();

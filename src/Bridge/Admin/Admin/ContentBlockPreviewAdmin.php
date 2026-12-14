@@ -110,7 +110,7 @@ final class ContentBlockPreviewAdmin extends Admin
     }
     $context = $this->contextFactory->create($owner->getContentBlockChannel(), $owner, [], null, false);
     $tree = $this->componentLoader->loadArea($owner, $component->getArea(), $context->locale, true);
-    $block = self::find($tree->blocks, $component->getId());
+    $block = $this->find($tree->blocks, $component->getId());
     $html = null !== $block ? $this->linkResolver->replace($this->renderer->renderBlock($block, $context)) : '';
     $response = new Response($this->twig->render(self::TEMPLATE, ['content' => new Markup($html, 'UTF-8'), 'block' => $block]));
     $response->headers->set('Content-Security-Policy', self::CONTENT_SECURITY_POLICY);
@@ -179,7 +179,7 @@ final class ContentBlockPreviewAdmin extends Admin
    *
    * @return Block|null
    */
-  private static function find(array $blocks, string $id): ?Block
+  private function find(array $blocks, string $id): ?Block
   {
     foreach ($blocks as $block)
     {
@@ -187,7 +187,7 @@ final class ContentBlockPreviewAdmin extends Admin
       {
         return $block;
       }
-      $found = self::find($block->getChildren(), $id);
+      $found = $this->find($block->getChildren(), $id);
       if (null !== $found)
       {
         return $found;

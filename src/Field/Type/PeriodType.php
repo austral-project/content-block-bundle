@@ -46,7 +46,7 @@ final class PeriodType extends AbstractFieldType
    */
   public function normalize(ComponentValueInterface $value, FieldContext $context): void
   {
-    $end = self::end($value);
+    $end = $this->end($value);
     $start = $value->getDate();
     if (null !== $start && null !== $end && $end < $start)
     {
@@ -60,8 +60,8 @@ final class PeriodType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): ?Period
   {
-    $start = self::immutableDate($value->getDate());
-    $end = self::end($value);
+    $start = $this->immutableDate($value->getDate());
+    $end = $this->end($value);
 
     return null !== $start || null !== $end ? new Period($start, $end) : null;
   }
@@ -73,7 +73,7 @@ final class PeriodType extends AbstractFieldType
    *
    * @return \DateTimeImmutable|null
    */
-  private static function end(ComponentValueInterface $value): ?\DateTimeImmutable
+  private function end(ComponentValueInterface $value): ?\DateTimeImmutable
   {
     $end = $value->getDataValue(self::DATA_END);
     if ($end instanceof \DateTimeInterface)

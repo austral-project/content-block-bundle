@@ -40,6 +40,6 @@ final class TextareaType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): ?string
   {
-    return self::text($value);
+    return $this->text($value);
   }
 }

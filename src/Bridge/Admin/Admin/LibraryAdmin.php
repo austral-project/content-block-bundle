@@ -87,7 +87,7 @@ class LibraryAdmin extends Admin
     {
       return;
     }
-    $library->setKeyname($this->keynames->generate(LibraryInterface::class, (string) self::translation($library)?->getName(), (string) $library->getId()));
+    $library->setKeyname($this->keynames->generate(LibraryInterface::class, (string) $this->translation($library)?->getName(), (string) $library->getId()));
   }
 
   /**
@@ -143,7 +143,7 @@ class LibraryAdmin extends Admin
       ->add(TextField::create('keyname', ['visible' => $isRoot, 'required' => false, 'auto_constraints' => false, 'helper' => 'content_block.library.helpers.keyname']))
       ->add(TextField::create('templatePath', ['label' => 'content_block.library.fields.template_path', 'helper' => 'content_block.library.helpers.template_path', 'visible' => $isRoot]));
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
-      ->add(self::translatedEnabled())
+      ->add($this->translatedEnabled())
       ->add(ChoiceField::create('accessibleInContent', [
         'choices.status.no' => ['value' => false, 'colors' => [
           'backgroundHighlight' => 'var(--color-2-10)',
@@ -178,11 +178,11 @@ class LibraryAdmin extends Admin
       ]));
 
     $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
-      ->add(self::translatedName())
+      ->add($this->translatedName())
       ->add(TextField::create('cssClass', ['label' => 'content_block.editor.css_class']))
       ->add(TextField::create('graphicItem', ['label' => 'fields.graphicItem.entitled', 'helper' => 'content_block.editor_component.helpers.graphic_item']));
     $mapper->addFieldset('restrictions', 'content_block.editor_component.fields.restrictions')->setCollapse(true)
-      ->add(self::restrictions());
+      ->add($this->restrictions());
     $mapper->addFieldset('content', 'content_block.editor.fieldset')
       ->add(ContentBlockField::create(ComponentsInterface::DEFAULT_AREA));
     if (!$event->isCreate())
@@ -198,7 +198,7 @@ class LibraryAdmin extends Admin
    *
    * @return CollectionEmbedField
    */
-  private static function restrictions(): CollectionEmbedField
+  private function restrictions(): CollectionEmbedField
   {
     return CollectionEmbedField::create('restrictions', [
       'label' => false,

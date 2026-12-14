@@ -62,12 +62,12 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
    */
   public function build(FormMapper $mapper, FieldFormContext $context): void
   {
-    $mapper->add(TextField::create('content', self::options($context, ['required' => false])))
-      ->add(self::typeField());
+    $mapper->add(TextField::create('content', $this->options($context, ['required' => false])))
+      ->add($this->typeField());
     $this->addTargets($mapper);
-    $mapper->add(TextField::create('anchor', self::subOptions('content_block.editor.fields.link_anchor', self::dataAccessors('anchor'))))
-      ->add(TextField::create('title', self::subOptions('content_block.editor.fields.link_title', self::dataAccessors('title'))))
-      ->add(SwitchField::create('target', self::subOptions('content_block.editor.fields.link_blank', [
+    $mapper->add(TextField::create('anchor', $this->subOptions('content_block.editor.fields.link_anchor', $this->dataAccessors('anchor'))))
+      ->add(TextField::create('title', $this->subOptions('content_block.editor.fields.link_title', $this->dataAccessors('title'))))
+      ->add(SwitchField::create('target', $this->subOptions('content_block.editor.fields.link_blank', [
         'getter' => static fn (ComponentValueInterface $value): bool => '_blank' === $value->getDataValue('target'),
         'setter' => static function (ComponentValueInterface $value, mixed $blank): void {
           $value->setDataValue('target', $blank ? '_blank' : null);
@@ -77,7 +77,7 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
     $mapper->addModal('popup-editor-file', 'file', [
       'button' => ['label' => 'actions.picture.edit', 'picto' => '', 'class' => 'button-action'],
       'modal' => ['template' => 'uploadEditor'],
-    ])->add(TextField::create('fileReelname', self::subOptions('fields.reelname.entitled')));
+    ])->add(TextField::create('fileReelname', $this->subOptions('fields.reelname.entitled')));
   }
 
   /**
@@ -86,7 +86,7 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
    *
    * @return SelectField
    */
-  private static function typeField(): SelectField
+  private function typeField(): SelectField
   {
     $types = [];
     $views = [];
@@ -96,7 +96,7 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
       $views[$type] = self::VIEW_CLASS."-{$type}";
     }
 
-    return SelectField::create('linkType', $types, self::subOptions('content_block.editor.fields.link_type', [
+    return SelectField::create('linkType', $types, $this->subOptions('content_block.editor.fields.link_type', [
       'placeholder' => 'content_block.editor.link_types.none',
       'setter' => static function (ComponentValueInterface $value, mixed $type): void {
         // Closed list: an unknown type is never stored
@@ -120,25 +120,25 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
    */
   private function addTargets(FormMapper $mapper): void
   {
-    $mapper->add(SelectField::create('linkEntityKey', $this->targetChoices->linkChoices(), self::subOptions('content_block.editor.fields.link_internal', [
+    $mapper->add(SelectField::create('linkEntityKey', $this->targetChoices->linkChoices(), $this->subOptions('content_block.editor.fields.link_internal', [
       'placeholder' => 'content_block.editor.choose',
       'form_options' => ['choice_translation_domain' => false],
-      'row_attr' => ['class' => self::rowClass(Link::TYPE_INTERNAL)],
+      'row_attr' => ['class' => $this->rowClass(Link::TYPE_INTERNAL)],
     ])))
-      ->add(TextField::create('linkUrl', self::subOptions('content_block.editor.fields.link_url', [
+      ->add(TextField::create('linkUrl', $this->subOptions('content_block.editor.fields.link_url', [
         'attr' => ['type' => 'url'],
-        'row_attr' => ['class' => self::rowClass(Link::TYPE_EXTERNAL)],
+        'row_attr' => ['class' => $this->rowClass(Link::TYPE_EXTERNAL)],
       ])))
-      ->add(UploadField::create('file', self::subOptions('content_block.editor.fields.link_file', [
-        'row_attr' => ['class' => self::rowClass(Link::TYPE_FILE)],
+      ->add(UploadField::create('file', $this->subOptions('content_block.editor.fields.link_file', [
+        'row_attr' => ['class' => $this->rowClass(Link::TYPE_FILE)],
       ])))
-      ->add(TextField::create('linkPhone', self::subOptions('content_block.editor.fields.link_phone', [
+      ->add(TextField::create('linkPhone', $this->subOptions('content_block.editor.fields.link_phone', [
         'attr' => ['type' => 'tel'],
-        'row_attr' => ['class' => self::rowClass(Link::TYPE_PHONE)],
+        'row_attr' => ['class' => $this->rowClass(Link::TYPE_PHONE)],
       ])))
-      ->add(TextField::create('linkEmail', self::subOptions('content_block.editor.fields.link_email', [
+      ->add(TextField::create('linkEmail', $this->subOptions('content_block.editor.fields.link_email', [
         'attr' => ['type' => 'email'],
-        'row_attr' => ['class' => self::rowClass(Link::TYPE_EMAIL)],
+        'row_attr' => ['class' => $this->rowClass(Link::TYPE_EMAIL)],
       ])));
   }
 
@@ -150,7 +150,7 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
    */
   protected function pictoField(): Field
   {
-    return TextField::create('linkPicto', self::subOptions('content_block.editor.fields.link_picto'));
+    return TextField::create('linkPicto', $this->subOptions('content_block.editor.fields.link_picto'));
   }
 
   /**
@@ -160,7 +160,7 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
    *
    * @return string
    */
-  private static function rowClass(string $type): string
+  private function rowClass(string $type): string
   {
     return 'view-element-by-choices '.self::VIEW_CLASS.' '.self::VIEW_CLASS."-{$type}";
   }

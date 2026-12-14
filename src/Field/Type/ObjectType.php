@@ -67,7 +67,7 @@ final class ObjectType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): ?ObjectRef
   {
-    $key = self::stringData($value, self::DATA_OBJECT);
+    $key = $this->stringData($value, self::DATA_OBJECT);
     $reference = null !== $key ? ObjectRef::fromKey($key, self::entityClass($context)) : null;
 
     return null !== $reference && null !== $this->targets->forObject($reference->class) ? $reference : null;

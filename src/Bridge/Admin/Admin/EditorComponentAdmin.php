@@ -53,6 +53,7 @@ use Austral\FormBundle\Field\TextareaField;
 use Austral\FormBundle\Field\TextField;
 use Austral\FormBundle\Field\UploadField;
 use Austral\FormBundle\Layout\Fieldset;
+use Austral\FormBundle\Layout\Group;
 use Austral\FormBundle\Mapper\FormMapper;
 use Austral\ListBundle\Column\SwitchColumn;
 use Austral\ListBundle\Column\TemplateColumn;
@@ -308,11 +309,11 @@ class EditorComponentAdmin extends Admin
     $this->addGeneral($mapper, $component, $event->isCreate());
     $this->addTemplates($mapper);
     $this->addDynamic($mapper);
-    self::addVariants($mapper);
+    $this->addVariants($mapper);
     $this->addStyles($mapper);
     $componentKeynames = $this->componentKeynames();
-    self::addAccepted($mapper, $componentKeynames);
-    self::addRestrictions($mapper);
+    $this->addAccepted($mapper, $componentKeynames);
+    $this->addRestrictions($mapper);
     $this->addFields($mapper, $component, $event->isCreate(), $componentKeynames);
     if (!$event->isCreate())
     {
@@ -388,16 +389,17 @@ class EditorComponentAdmin extends Admin
       ]));
 
     $fieldset = $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
-      ->add(TextField::create('name', ['required' => true, 'constraints' => [new NotBlank(message: 'errors.required')]]))
       ->add(TextField::create('keyname', [
         'helper' => 'content_block.editor_component.helpers.keyname',
         'constraints' => [new Regex(pattern: '/^[A-Za-z0-9_-]{1,255}\z/', message: 'content_block.editor_component.errors.keyname')],
       ]))
-      ->add($this->categoryField($component, $create))
-      ->add(UploadField::create('image', ['label' => 'fields.picture.entitled']));
+      ->add(TextField::create('name', ['required' => true, 'constraints' => [new NotBlank(message: 'errors.required')]]))
+      ->add($this->categoryField($component, $create));
+    $groupMedia = $fieldset->addGroup('media')->setDirection(Group::DIRECTION_ROW);
+    $groupMedia->add(UploadField::create('image', ['label' => 'fields.picture.entitled']));
     if (null !== $this->graphicItemPicto)
     {
-      $fieldset->add($this->graphicItemPicto->field('graphicItem', ['label' => 'fields.graphicItem.entitled', 'helper' => 'content_block.editor_component.helpers.graphic_item']));
+      $groupMedia->add($this->graphicItemPicto->field('graphicItem', ['label' => 'fields.graphicItem.entitled', 'helper' => 'content_block.editor_component.helpers.graphic_item']));
     }
   }
 
@@ -516,10 +518,10 @@ class EditorComponentAdmin extends Admin
    *
    * @return void
    */
-  private static function addVariants(FormMapper $mapper): void
+  private function addVariants(FormMapper $mapper): void
   {
     $mapper->addFieldset('variants', 'content_block.editor_component.fieldsets.variants')->setCollapse(true)
-      ->add(self::collection('variants', self::variantMapper(), 'content_block.editor_component.actions.add_variant', [
+      ->add($this->collection('variants', $this->variantMapper(), 'content_block.editor_component.actions.add_variant', [
         'getter' => static fn (EditorComponentInterface $component): array => VariantModel::fromArray($component->getVariants()),
         'setter' => static function (EditorComponentInterface $component, mixed $models): void {
           $component->setVariants(VariantModel::toArray(\is_iterable($models) ? $models : []));
@@ -560,11 +562,11 @@ class EditorComponentAdmin extends Admin
    *
    * @return void
    */
-  private static function addAccepted(FormMapper $mapper, array $componentKeynames): void
+  private function addAccepted(FormMapper $mapper, array $componentKeynames): void
   {
     $fieldset = $mapper->addFieldset('accepts', 'content_block.editor_component.fieldsets.accepts')->setCollapse(true)
       ->setAttr(['data-toggle-element' => self::ACCEPTS_TOGGLE]);
-    self::addAccepts($fieldset, $componentKeynames);
+    $this->addAccepts($fieldset, $componentKeynames);
   }
 
   /**
@@ -575,10 +577,10 @@ class EditorComponentAdmin extends Admin
    *
    * @return void
    */
-  private static function addRestrictions(FormMapper $mapper): void
+  private function addRestrictions(FormMapper $mapper): void
   {
     $mapper->addFieldset('restrictions', 'content_block.editor_component.fieldsets.restrictions')->setCollapse(true)
-      ->add(self::collection('restrictions', self::restrictionMapper(), 'content_block.editor_component.actions.add_restriction', [
+      ->add($this->collection('restrictions', self::restrictionMapper(), 'content_block.editor_component.actions.add_restriction', [
         'label' => 'content_block.editor_component.fields.restrictions',
         'helper' => 'content_block.editor_component.helpers.restrictions',
         'getter' => static fn (EditorComponentInterface $component): array => RestrictionModel::fromArray($component->getRestrictions()),
@@ -597,7 +599,7 @@ class EditorComponentAdmin extends Admin
    *
    * @return void
    */
-  private static function addAccepts(Fieldset $fieldset, array $componentKeynames): void
+  private function addAccepts(Fieldset $fieldset, array $componentKeynames): void
   {
     $fieldset
       ->add(TextField::create('acceptsCategories', [
@@ -657,9 +659,9 @@ class EditorComponentAdmin extends Admin
     $mapper->addFieldset('fields', 'content_block.editor_component.fieldsets.fields')
       ->setAttr(['data-content-block-field-tree' => (string) self::FIELDS_DEPTH])
       ->add($this->fieldsCollection($valueCounts, $hasVariants, $componentKeynames, $parents, [
-        'getter' => static fn (EditorComponentInterface $component): array => self::treeOrder($component->getRootFields()),
-        'setter' => static function (EditorComponentInterface $component, mixed $fields) use ($parents, $errors): void {
-          self::setTree($component, \is_iterable($fields) ? $fields : [], $parents, $errors);
+        'getter' => fn (EditorComponentInterface $component): array => $this->treeOrder($component->getRootFields()),
+        'setter' => function (EditorComponentInterface $component, mixed $fields) use ($parents, $errors): void {
+          $this->setTree($component, \is_iterable($fields) ? $fields : [], $parents, $errors);
         },
         'constraints' => [
           new Callback(static function (mixed $fields, ExecutionContextInterface $context) use ($errors): void {
@@ -810,8 +812,8 @@ class EditorComponentAdmin extends Admin
   {
     $class = $this->entityManager->getClassMetadata(EditorComponentTypeInterface::class)->getName();
     $mapper = new FormMapper('field', $class);
-    $mapper->add(self::positionField())
-      ->add(self::parentField($parents))
+    $mapper->add($this->positionField())
+      ->add($this->parentField($parents))
       ->add($this->typeField())
       ->addGroup('name_keyname')
         ->setAttr(['class' => 'group-editor-component'])
@@ -884,7 +886,7 @@ class EditorComponentAdmin extends Admin
    *
    * @return SymfonyField
    */
-  private static function parentField(\WeakMap $parents): SymfonyField
+  private function parentField(\WeakMap $parents): SymfonyField
   {
     return SymfonyField::create('parent', HiddenType::class, [
       'label' => false,
@@ -911,16 +913,16 @@ class EditorComponentAdmin extends Admin
     $helper = 'content_block.editor_component.helpers.';
     /** @var array<string, \Closure(): Field> $fields */
     $fields = [
-      'tags' => static fn (): Field => TextField::create('optionTags', self::option('tags', $prefix.'tags', $helper.'tags', static fn (mixed $tags): ?array => [] === ($list = Keyname::list($tags)) ? null : $list, static fn (mixed $tags): string => implode(', ', \is_array($tags) ? array_map('strval', $tags) : []))),
-      'choices' => static fn (): Field => TextareaField::create('optionChoices', TextareaField::HEIGHT_MIDDLE, self::option('choices', $prefix.'choices', $helper.'choices', self::parseChoices(...), self::formatChoices(...))),
-      'multiple' => static fn (): Field => SwitchField::create('optionMultiple', self::option('multiple', $prefix.'multiple', $helper.'multiple', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)),
-      'expanded' => static fn (): Field => SwitchField::create('optionExpanded', self::option('expanded', $prefix.'expanded', $helper.'expanded', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)),
-      'min' => static fn (): Field => TextField::create('optionMin', self::option('min', $prefix.'min', $helper.'min', self::parseNumber(...), self::formatNumber(...))),
-      'max' => static fn (): Field => TextField::create('optionMax', self::option('max', $prefix.'max', $helper.'max', self::parseNumber(...), self::formatNumber(...))),
-      'step' => static fn (): Field => TextField::create('optionStep', self::option('step', $prefix.'step', $helper.'step', self::parseNumber(...), self::formatNumber(...))),
-      'ratio' => static fn (): Field => TextField::create('optionRatio', self::option('ratio', $prefix.'ratio', $helper.'ratio', Keyname::normalize(...), static fn (mixed $value): ?string => \is_string($value) ? $value : null)),
-      'palette' => static fn (): Field => TextField::create('optionPalette', self::option('palette', $prefix.'palette', $helper.'palette', static fn (mixed $palette): ?array => [] === ($list = Keyname::list($palette)) ? null : $list, static fn (mixed $palette): string => implode(', ', \is_array($palette) ? array_map('strval', array_is_list($palette) ? $palette : array_keys($palette)) : []))),
-      'entityClass' => fn (): Field => SelectField::create('optionEntityClass', array_flip($this->targetChoices->objectTargets()), self::option('entityClass', $prefix.'entity_class', $helper.'entity_class', static fn (mixed $class): ?string => \is_string($class) && '' !== $class ? $class : null, static fn (mixed $class): ?string => \is_string($class) ? $class : null) + [
+      'tags' => fn (): Field => TextField::create('optionTags', $this->option('tags', $prefix.'tags', $helper.'tags', static fn (mixed $tags): ?array => [] === ($list = Keyname::list($tags)) ? null : $list, static fn (mixed $tags): string => implode(', ', \is_array($tags) ? array_map('strval', $tags) : []))),
+      'choices' => fn (): Field => TextareaField::create('optionChoices', TextareaField::HEIGHT_MIDDLE, $this->option('choices', $prefix.'choices', $helper.'choices', $this->parseChoices(...), $this->formatChoices(...))),
+      'multiple' => fn (): Field => SwitchField::create('optionMultiple', $this->option('multiple', $prefix.'multiple', $helper.'multiple', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)),
+      'expanded' => fn (): Field => SwitchField::create('optionExpanded', $this->option('expanded', $prefix.'expanded', $helper.'expanded', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)),
+      'min' => fn (): Field => TextField::create('optionMin', $this->option('min', $prefix.'min', $helper.'min', $this->parseNumber(...), $this->formatNumber(...))),
+      'max' => fn (): Field => TextField::create('optionMax', $this->option('max', $prefix.'max', $helper.'max', $this->parseNumber(...), $this->formatNumber(...))),
+      'step' => fn (): Field => TextField::create('optionStep', $this->option('step', $prefix.'step', $helper.'step', $this->parseNumber(...), $this->formatNumber(...))),
+      'ratio' => fn (): Field => TextField::create('optionRatio', $this->option('ratio', $prefix.'ratio', $helper.'ratio', Keyname::normalize(...), static fn (mixed $value): ?string => \is_string($value) ? $value : null)),
+      'palette' => fn (): Field => TextField::create('optionPalette', $this->option('palette', $prefix.'palette', $helper.'palette', static fn (mixed $palette): ?array => [] === ($list = Keyname::list($palette)) ? null : $list, static fn (mixed $palette): string => implode(', ', \is_array($palette) ? array_map('strval', array_is_list($palette) ? $palette : array_keys($palette)) : []))),
+      'entityClass' => fn (): Field => SelectField::create('optionEntityClass', array_flip($this->targetChoices->objectTargets()), $this->option('entityClass', $prefix.'entity_class', $helper.'entity_class', static fn (mixed $class): ?string => \is_string($class) && '' !== $class ? $class : null, static fn (mixed $class): ?string => \is_string($class) ? $class : null) + [
         'placeholder' => 'content_block.editor_component.options.all_targets',
         'form_options' => ['choice_translation_domain' => false],
       ]),
@@ -955,18 +957,18 @@ class EditorComponentAdmin extends Admin
       ->add(ChoiceField::create('optionDirection', [
         'content_block.editor_component.directions.col' => GroupType::DIRECTION_COL,
         'content_block.editor_component.directions.row' => GroupType::DIRECTION_ROW,
-      ], array_replace(self::option(GroupType::OPTION_DIRECTION, $prefix.'direction', $helper.'direction', static fn (mixed $direction): ?string => GroupType::DIRECTION_ROW === $direction ? GroupType::DIRECTION_ROW : null, static fn (mixed $direction): string => GroupType::DIRECTION_ROW === $direction ? GroupType::DIRECTION_ROW : GroupType::DIRECTION_COL), ['required' => true])))
-      ->add(SwitchField::create('optionSlot', self::option(GroupType::OPTION_SLOT, $prefix.'slot', $helper.'slot', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value) + [
+      ], array_replace($this->option(GroupType::OPTION_DIRECTION, $prefix.'direction', $helper.'direction', static fn (mixed $direction): ?string => GroupType::DIRECTION_ROW === $direction ? GroupType::DIRECTION_ROW : null, static fn (mixed $direction): string => GroupType::DIRECTION_ROW === $direction ? GroupType::DIRECTION_ROW : GroupType::DIRECTION_COL), ['required' => true])))
+      ->add(SwitchField::create('optionSlot', $this->option(GroupType::OPTION_SLOT, $prefix.'slot', $helper.'slot', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value) + [
         'attr' => ['data-content-block-slot-switch' => ''],
       ]))
-      ->add(SelectField::create('optionAcceptsCategories', self::categoryChoices($this->categories), self::acceptsOption('categories', $prefix.'slot_categories', $helper.'slot_categories', static fn (mixed $names): array => GroupType::names($names), $acceptsRow) + [
+      ->add(SelectField::create('optionAcceptsCategories', self::categoryChoices($this->categories), $this->acceptsOption('categories', $prefix.'slot_categories', $helper.'slot_categories', static fn (mixed $names): array => GroupType::names($names), $acceptsRow) + [
         'form_options' => ['multiple' => true],
       ]))
-      ->add(SelectField::create('optionAcceptsComponents', $componentKeynames, self::acceptsOption('components', $prefix.'slot_components', $helper.'slot_components', static fn (mixed $names): array => GroupType::names($names), $acceptsRow) + [
+      ->add(SelectField::create('optionAcceptsComponents', $componentKeynames, $this->acceptsOption('components', $prefix.'slot_components', $helper.'slot_components', static fn (mixed $names): array => GroupType::names($names), $acceptsRow) + [
         'form_options' => ['multiple' => true, 'choice_translation_domain' => false],
       ]))
-      ->add(SwitchField::create('optionAcceptsLayout', self::acceptsOption('layout', $prefix.'slot_layout', $helper.'slot_layout', static fn (mixed $value): bool => (bool) $value, $acceptsRow)))
-      ->add(SwitchField::create('optionAcceptsLibraries', self::acceptsOption('libraries', $prefix.'slot_libraries', $helper.'slot_libraries', static fn (mixed $value): bool => (bool) $value, $acceptsRow)));
+      ->add(SwitchField::create('optionAcceptsLayout', $this->acceptsOption('layout', $prefix.'slot_layout', $helper.'slot_layout', static fn (mixed $value): bool => (bool) $value, $acceptsRow)))
+      ->add(SwitchField::create('optionAcceptsLibraries', $this->acceptsOption('libraries', $prefix.'slot_libraries', $helper.'slot_libraries', static fn (mixed $value): bool => (bool) $value, $acceptsRow)));
   }
 
   /**
@@ -982,7 +984,7 @@ class EditorComponentAdmin extends Admin
    *
    * @return array<string, mixed>
    */
-  private static function acceptsOption(string $key, string $label, string $helper, callable $parse, array $rowAttr): array
+  private function acceptsOption(string $key, string $label, string $helper, callable $parse, array $rowAttr): array
   {
     return [
       'label' => $label,
@@ -1019,7 +1021,7 @@ class EditorComponentAdmin extends Admin
    *
    * @return array<string, mixed>
    */
-  private static function option(string $option, string $label, ?string $helper, callable $parse, callable $format): array
+  private function option(string $option, string $label, ?string $helper, callable $parse, callable $format): array
   {
     return [
       'label' => $label,
@@ -1051,7 +1053,7 @@ class EditorComponentAdmin extends Admin
    *
    * @return array<string, string>|null
    */
-  private static function parseChoices(mixed $text): ?array
+  private function parseChoices(mixed $text): ?array
   {
     $choices = [];
     foreach (preg_split('/\R/', \is_scalar($text) ? (string) $text : '') ?: [] as $line)
@@ -1073,7 +1075,7 @@ class EditorComponentAdmin extends Admin
    *
    * @return string
    */
-  private static function formatChoices(mixed $choices): string
+  private function formatChoices(mixed $choices): string
   {
     $lines = [];
     foreach (\is_array($choices) ? $choices : [] as $value => $label)
@@ -1091,7 +1093,7 @@ class EditorComponentAdmin extends Admin
    *
    * @return int|float|null
    */
-  private static function parseNumber(mixed $text): int|float|null
+  private function parseNumber(mixed $text): int|float|null
   {
     $text = str_replace(',', '.', \is_scalar($text) ? trim((string) $text) : '');
     if (!is_numeric($text))
@@ -1109,7 +1111,7 @@ class EditorComponentAdmin extends Admin
    *
    * @return string|null
    */
-  private static function formatNumber(mixed $number): ?string
+  private function formatNumber(mixed $number): ?string
   {
     return \is_int($number) || \is_float($number) ? (string) $number : null;
   }
@@ -1123,14 +1125,14 @@ class EditorComponentAdmin extends Admin
    *
    * @return list<EditorComponentTypeInterface>
    */
-  private static function treeOrder(array $fields): array
+  private function treeOrder(array $fields): array
   {
     usort($fields, static fn (EditorComponentTypeInterface $a, EditorComponentTypeInterface $b): int => $a->getPosition() <=> $b->getPosition());
     $ordered = [];
     foreach ($fields as $field)
     {
       $ordered[] = $field;
-      array_push($ordered, ...self::treeOrder($field->getChildren()->toArray()));
+      array_push($ordered, ...$this->treeOrder($field->getChildren()->toArray()));
     }
 
     return $ordered;
@@ -1151,7 +1153,7 @@ class EditorComponentAdmin extends Admin
    *
    * @return void
    */
-  private static function setTree(EditorComponentInterface $component, iterable $fields, \WeakMap $parents, \ArrayObject $errors): void
+  private function setTree(EditorComponentInterface $component, iterable $fields, \WeakMap $parents, \ArrayObject $errors): void
   {
     $submitted = [];
     $byReference = [];
@@ -1334,7 +1336,7 @@ class EditorComponentAdmin extends Admin
    *
    * @return CollectionEmbedField
    */
-  private static function collection(string $name, FormMapper $entry, string $button, array $options): CollectionEmbedField
+  private function collection(string $name, FormMapper $entry, string $button, array $options): CollectionEmbedField
   {
     return CollectionEmbedField::create($name, $options + [
       'button' => $button,
@@ -1352,7 +1354,7 @@ class EditorComponentAdmin extends Admin
    *
    * @return SymfonyField
    */
-  private static function positionField(): SymfonyField
+  private function positionField(): SymfonyField
   {
     return SymfonyField::create('position', HiddenType::class, [
       'attr' => ['data-collection-sortabled' => ''],
@@ -1376,10 +1378,10 @@ class EditorComponentAdmin extends Admin
    *
    * @return FormMapper
    */
-  private static function variantMapper(): FormMapper
+  private function variantMapper(): FormMapper
   {
     return new FormMapper('variant', VariantModel::class)
-      ->add(self::positionField())
+      ->add($this->positionField())
       ->add(TextField::create('keyname', ['required' => true, 'constraints' => [new Regex(pattern: Keyname::PATTERN, message: 'content_block.editor_component.errors.variant_keyname')]]))
       ->add(TextField::create('label', ['label' => 'content_block.editor_component.fields.label']))
       ->add(SwitchField::create('default', ['label' => 'content_block.editor_component.fields.default_variant']));

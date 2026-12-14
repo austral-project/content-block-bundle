@@ -39,6 +39,6 @@ final class DateType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): ?\DateTimeImmutable
   {
-    return self::immutableDate($value->getDate());
+    return $this->immutableDate($value->getDate());
   }
 }

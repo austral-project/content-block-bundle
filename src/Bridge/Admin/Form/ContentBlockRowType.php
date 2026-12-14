@@ -70,7 +70,7 @@ final class ContentBlockRowType extends AbstractType
    */
   public function buildForm(FormBuilderInterface $builder, array $options): void
   {
-    $this->valueForms->listen($builder, self::children($options['field']));
+    $this->valueForms->listen($builder, $this->children($options['field']));
   }
 
   /**
@@ -89,7 +89,7 @@ final class ContentBlockRowType extends AbstractType
       'attr' => ['data-content-block-row-position' => ''],
       'form_options' => ['data' => null !== $options['row'] ? (string) $options['row'] : ''],
     ]));
-    $this->valueForms->addFields($mapper, self::children($options['field']), $options['block'], $options['state'], $options['list_value'], $options['row']);
+    $this->valueForms->addFields($mapper, $this->children($options['field']), $options['block'], $options['state'], $options['list_value'], $options['row']);
 
     return $mapper;
   }
@@ -102,7 +102,7 @@ final class ContentBlockRowType extends AbstractType
    *
    * @return list<EditorComponentTypeInterface>
    */
-  private static function children(EditorComponentTypeInterface $field): array
+  private function children(EditorComponentTypeInterface $field): array
   {
     $children = array_values($field->getChildren()->toArray());
     usort($children, static fn (EditorComponentTypeInterface $a, EditorComponentTypeInterface $b): int => $a->getPosition() <=> $b->getPosition());

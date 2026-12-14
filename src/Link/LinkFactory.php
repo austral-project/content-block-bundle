@@ -68,7 +68,7 @@ class LinkFactory
     {
       return null;
     }
-    $label ??= self::nonEmpty($value->getContent());
+    $label ??= $this->nonEmpty($value->getContent());
     $entityKey = null;
     $url = match ($type)
     {
@@ -89,10 +89,10 @@ class LinkFactory
       url: $url,
       label: $label,
       target: '_blank' === $value->getDataValue('target') ? '_blank' : null,
-      title: self::nonEmpty($value->getDataValue('title')),
+      title: $this->nonEmpty($value->getDataValue('title')),
       anchor: $anchor,
       entityKey: $entityKey,
-      picto: self::nonEmpty($value->getLinkPicto()),
+      picto: $this->nonEmpty($value->getLinkPicto()),
     );
   }
 
@@ -268,7 +268,7 @@ class LinkFactory
    *
    * @return string|null
    */
-  private static function nonEmpty(mixed $value): ?string
+  private function nonEmpty(mixed $value): ?string
   {
     if (!\is_scalar($value) || \is_bool($value))
     {

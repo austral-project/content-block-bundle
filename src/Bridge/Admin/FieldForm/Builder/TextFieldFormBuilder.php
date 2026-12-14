@@ -48,7 +48,7 @@ class TextFieldFormBuilder extends AbstractFieldFormBuilder
     $type = $context->type::getName();
     if ('color' === $type && [] !== (array) $context->option('palette', []))
     {
-      $mapper->add(SelectField::create('content', self::paletteChoices((array) $context->option('palette', [])), self::options($context, [
+      $mapper->add(SelectField::create('content', $this->paletteChoices((array) $context->option('palette', [])), $this->options($context, [
         'placeholder' => 'content_block.editor.choose',
         'form_options' => ['choice_translation_domain' => false],
       ])));
@@ -61,14 +61,14 @@ class TextFieldFormBuilder extends AbstractFieldFormBuilder
       $attr = ['inputmode' => 'decimal'];
     }
     $helper = \in_array($type, ['video', 'embed'], true) ? "content_block.editor.helpers.{$type}" : null;
-    $mapper->add(TextField::create('content', self::options($context, ['attr' => $attr, 'helper' => $helper])));
+    $mapper->add(TextField::create('content', $this->options($context, ['attr' => $attr, 'helper' => $helper])));
     if ('title' === $type)
     {
       /** @var list<string> $tags */
       $tags = (array) $context->option('tags', TitleType::DEFAULT_TAGS);
       if (\count($tags) > 1)
       {
-        $mapper->add(SelectField::create('tag', array_combine($tags, $tags), self::subOptions('content_block.editor.fields.title_tag', self::dataAccessors('tag') + [
+        $mapper->add(SelectField::create('tag', array_combine($tags, $tags), $this->subOptions('content_block.editor.fields.title_tag', $this->dataAccessors('tag') + [
           'form_options' => ['choice_translation_domain' => false],
         ])));
       }
@@ -83,7 +83,7 @@ class TextFieldFormBuilder extends AbstractFieldFormBuilder
    *
    * @return array<string, string>
    */
-  private static function paletteChoices(array $palette): array
+  private function paletteChoices(array $palette): array
   {
     $choices = [];
     foreach ($palette as $name => $label)

@@ -81,7 +81,7 @@ final class AddressType extends AbstractFieldType
       {
         continue;
       }
-      $coordinate = self::coordinate($coordinate, $limit);
+      $coordinate = $this->coordinate($coordinate, $limit);
       if (null === $coordinate)
       {
         throw new InvalidFieldValueException('content_block.field_errors.coordinate', ['%name%' => $key], \sprintf('The %s of the address is not valid.', $key));
@@ -107,8 +107,8 @@ final class AddressType extends AbstractFieldType
       $text = \is_scalar($address[$key] ?? null) ? trim((string) $address[$key]) : '';
       $texts[$key] = '' === $text ? null : $text;
     }
-    $latitude = self::coordinate($address['latitude'] ?? null, 90);
-    $longitude = self::coordinate($address['longitude'] ?? null, 180);
+    $latitude = $this->coordinate($address['latitude'] ?? null, 90);
+    $longitude = $this->coordinate($address['longitude'] ?? null, 180);
     if ([] === array_filter($texts) && (null === $latitude || null === $longitude))
     {
       return null;
@@ -135,7 +135,7 @@ final class AddressType extends AbstractFieldType
    *
    * @return float|null
    */
-  private static function coordinate(mixed $coordinate, int $limit): ?float
+  private function coordinate(mixed $coordinate, int $limit): ?float
   {
     $coordinate = \is_string($coordinate) ? str_replace(',', '.', trim($coordinate)) : $coordinate;
     if (!is_numeric($coordinate))

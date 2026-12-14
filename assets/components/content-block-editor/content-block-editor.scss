@@ -254,3 +254,31 @@
     @include flex.flex(1);
   }
 }
+
+.field-row-styleAxes {
+  .field-container-type-austral_content_block_style_axes {
+    .fields-container {
+      flex: 1;
+    }
+    .field-container-type-austral_form {
+      padding: 0;
+      border: 0;
+      .fieldset-content {
+        padding: 0;
+        border: 0;
+      }
+      > .field-content {
+        padding: 0;
+        border: 0;
+        .fields-rows-container {
+          @include flex.direction(row);
+          @include flex.wrap(wrap);
+          .field-row-default,
+          .field-row-values{
+            width: calc(50% - 1rem);
+          }
+        }
+      }
+    }
+  }
+}

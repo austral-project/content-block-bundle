@@ -32,6 +32,6 @@ final class GraphicItemLinkFieldFormBuilder extends LinkFieldFormBuilder
    */
   protected function pictoField(): Field
   {
-    return GraphicItemField::create('linkPicto', self::subOptions('content_block.editor.fields.link_picto'));
+    return GraphicItemField::create('linkPicto', $this->subOptions('content_block.editor.fields.link_picto'));
   }
 }

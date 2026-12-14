@@ -115,7 +115,7 @@ final class LoadedComponents
    */
   public function roots(string $ownerClass, string $ownerId, string $area): array
   {
-    return self::sorted($this->roots[self::areaKey($ownerClass, $ownerId, $area)] ?? []);
+    return $this->sorted($this->roots[self::areaKey($ownerClass, $ownerId, $area)] ?? []);
   }
 
   /**
@@ -152,7 +152,7 @@ final class LoadedComponents
    */
   public function children(string $componentId): array
   {
-    return self::sorted($this->children[$componentId] ?? []);
+    return $this->sorted($this->children[$componentId] ?? []);
   }
 
   /**
@@ -253,7 +253,7 @@ final class LoadedComponents
    *
    * @return list<ComponentInterface>
    */
-  private static function sorted(array $components): array
+  private function sorted(array $components): array
   {
     usort($components, static fn (ComponentInterface $a, ComponentInterface $b): int => [$a->getPosition(), $a->getId()] <=> [$b->getPosition(), $b->getId()]);
 

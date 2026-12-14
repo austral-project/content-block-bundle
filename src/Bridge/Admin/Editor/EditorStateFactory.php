@@ -133,7 +133,7 @@ class EditorStateFactory implements ResetInterface
       breakpoints: $this->breakpointLabels(),
       componentClass: $this->entityManager->getClassMetadata(ComponentInterface::class)->getName(),
       valueClass: $this->entityManager->getClassMetadata(ComponentValueInterface::class)->getName(),
-      categories: self::labels($this->categories),
+      categories: $this->labels($this->categories),
     );
   }
 
@@ -223,7 +223,7 @@ class EditorStateFactory implements ResetInterface
           name: (string) ($editorComponent->getName() ?? $editorComponent->getKeyname()),
           category: $editorComponent->getCategory(),
           picture: null !== $editorComponent->getImage() ? $this->picture($editorComponent) : null,
-          picto: self::picto($editorComponent->getGraphicItem()),
+          picto: $this->picto($editorComponent->getGraphicItem()),
         );
       }
     }
@@ -249,7 +249,7 @@ class EditorStateFactory implements ResetInterface
         model: $library,
         name: \is_string($name) && '' !== $name ? $name : (string) $library->getKeyname(),
         category: EditorCandidate::CATEGORY_LIBRARY,
-        picto: self::picto($library->getGraphicItem()),
+        picto: $this->picto($library->getGraphicItem()),
       );
     }
 
@@ -265,7 +265,7 @@ class EditorStateFactory implements ResetInterface
    *
    * @return string|null
    */
-  private static function picto(?string $picto): ?string
+  private function picto(?string $picto): ?string
   {
     return null !== $picto && 1 === preg_match(GraphicItemType::KEYNAME_PATTERN, $picto) ? $picto : null;
   }
@@ -299,7 +299,7 @@ class EditorStateFactory implements ResetInterface
    */
   private function breakpointLabels(): array
   {
-    return self::labels($this->breakpoints);
+    return $this->labels($this->breakpoints);
   }
 
   /**
@@ -310,7 +310,7 @@ class EditorStateFactory implements ResetInterface
    *
    * @return array<string, string>
    */
-  private static function labels(array $entries): array
+  private function labels(array $entries): array
   {
     $labels = [];
     foreach ($entries as $name => $entry)

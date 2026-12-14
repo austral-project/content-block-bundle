@@ -65,7 +65,7 @@ final class VideoType extends AbstractFieldType
    */
   public function normalize(ComponentValueInterface $value, FieldContext $context): void
   {
-    $url = self::text($value);
+    $url = $this->text($value);
     if (null === $url)
     {
       $value->setContent(null);
@@ -88,6 +88,6 @@ final class VideoType extends AbstractFieldType
   {
     $ratio = $context->option('ratio');
 
-    return $this->videoUrlParser->parse(self::text($value), self::stringData($value, 'title'), self::stringData($value, 'thumbnail'), \is_string($ratio) ? $ratio : null);
+    return $this->videoUrlParser->parse($this->text($value), $this->stringData($value, 'title'), $this->stringData($value, 'thumbnail'), \is_string($ratio) ? $ratio : null);
   }
 }

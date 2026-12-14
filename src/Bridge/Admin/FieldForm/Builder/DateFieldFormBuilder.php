@@ -45,16 +45,16 @@ class DateFieldFormBuilder extends AbstractFieldFormBuilder
     switch ($context->type::getName())
     {
       case 'time':
-        $mapper->add(TimeField::create('date', self::options($context)));
+        $mapper->add(TimeField::create('date', $this->options($context)));
         break;
       case 'datetime':
-        $mapper->add(SymfonyField::create('date', DateTimeType::class, self::options($context, [
+        $mapper->add(SymfonyField::create('date', DateTimeType::class, $this->options($context, [
           'form_options' => ['widget' => 'single_text', 'input' => 'datetime'],
         ])));
         break;
       case 'period':
-        $mapper->add(DateField::create('date', self::options($context, ['label' => 'content_block.editor.fields.period_start'])));
-        $mapper->add(DateField::create(PeriodType::DATA_END, self::subOptions('content_block.editor.fields.period_end', [
+        $mapper->add(DateField::create('date', $this->options($context, ['label' => 'content_block.editor.fields.period_start'])));
+        $mapper->add(DateField::create(PeriodType::DATA_END, $this->subOptions('content_block.editor.fields.period_end', [
           'getter' => static function (ComponentValueInterface $value): ?\DateTime {
             $end = $value->getDataValue(PeriodType::DATA_END);
             if (!\is_string($end) || '' === $end)
@@ -71,7 +71,7 @@ class DateFieldFormBuilder extends AbstractFieldFormBuilder
         ])));
         break;
       default:
-        $mapper->add(DateField::create('date', self::options($context)));
+        $mapper->add(DateField::create('date', $this->options($context)));
     }
   }
 }

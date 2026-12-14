@@ -149,7 +149,7 @@ class UsageFinder
     {
       $owner = $owners[(string) $row['classname']][(string) $row['id']] ?? null;
       $usages[] = [
-        'name' => null !== $owner ? self::name($owner) : "{$row['classname']} {$row['id']}",
+        'name' => null !== $owner ? $this->name($owner) : "{$row['classname']} {$row['id']}",
         'area' => (string) $row['area'],
         'count' => (int) $row['total'],
         'url' => null !== $owner ? $this->editUrl($owner) : null,
@@ -243,7 +243,7 @@ class UsageFinder
    *
    * @return string
    */
-  private static function name(object $owner): string
+  private function name(object $owner): string
   {
     $entity = $owner instanceof TranslateChildInterface ? $owner->getMaster() : $owner;
 

@@ -41,7 +41,7 @@ final class PhoneType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): ?Link
   {
-    $text = self::text($value);
+    $text = $this->text($value);
     $url = LinkFactory::phoneUrl($text);
 
     return null !== $url ? new Link(type: Link::TYPE_PHONE, url: $url, label: $text) : null;

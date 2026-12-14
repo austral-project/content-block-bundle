@@ -71,7 +71,7 @@ class ComponentRepository extends EntityRepository
       ->leftJoin('component.library', 'library')
       ->orderBy('component.position', 'ASC')
       ->addOrderBy('component.id', 'ASC');
-    self::whereOwners($queryBuilder, $owners, $areas, $includeDisabled);
+    $this->whereOwners($queryBuilder, $owners, $areas, $includeDisabled);
 
     $rows = [];
     foreach ($queryBuilder->getQuery()->getResult() as $row)
@@ -96,7 +96,7 @@ class ComponentRepository extends EntityRepository
    *
    * @return void
    */
-  private static function whereOwners(QueryBuilder $queryBuilder, array $owners, ?array $areas, bool $includeDisabled): void
+  private function whereOwners(QueryBuilder $queryBuilder, array $owners, ?array $areas, bool $includeDisabled): void
   {
     $conditions = [];
     foreach ($owners as $index => [$classname, $id])

@@ -17,6 +17,8 @@ use Austral\FormBundle\Field\ChoiceField;
 use Austral\FormBundle\Field\SwitchField;
 use Austral\FormBundle\Field\SymfonyField;
 use Austral\FormBundle\Form\Type\AustralFormType;
+use Austral\FormBundle\Layout\Fieldset;
+use Austral\FormBundle\Layout\Group;
 use Austral\FormBundle\Mapper\FormMapper;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\OptionsResolver\Options;
@@ -76,25 +78,36 @@ final class StyleAxesType extends AbstractType
       {
         $choices["content_block.style_axes.{$axis}.values.{$value}"] = (string) $value;
       }
-      $axisMapper = FormMapperFields::mapper((string) $axis)
+      $axisMapper = FormMapperFields::mapper((string) $axis);
+      $axisMapper->addFieldset("styles_choices_{$axis}", "content_block.style_axes.{$axis}.label")
+        ->setTheme(Fieldset::THEME_PRIMARY)
         ->add(SwitchField::create('enabled', [
           'label' => 'content_block.editor_component.styles.enabled',
           'required' => false,
           'form_options' => ['property_path' => '[enabled]'],
+          'attr' => [
+            'data-view-by-choices-parent' => '.form-container',
+            'data-view-by-choices-children' => "view-element-by-choices-styles-choices-{$axis}",
+            'data-view-by-choices' => (string) json_encode([true => "styles-choices-{$axis}", false => '']),
+          ],
         ]))
-        ->add(ChoiceField::create('values', $choices, [
-          'label' => 'content_block.editor_component.styles.values',
-          'required' => false,
-          'multiple' => true,
-          'form_options' => ['property_path' => '[values]'],
-        ]))
-        ->add(ChoiceField::create('default', $choices, [
-          'label' => 'content_block.editor_component.styles.default',
-          'required' => false,
-          'form_options' => ['property_path' => '[default]', 'placeholder' => 'content_block.editor_component.styles.no_default'],
-        ]));
+        ->addGroup("styles_choices_{$axis}")
+        ->setDirection(Group::DIRECTION_ROW)
+          ->setAttr(['class' => "view-element-by-choices-styles-choices-{$axis} styles-choices-{$axis}"])
+          ->add(ChoiceField::create('values', $choices, [
+            'label' => 'content_block.editor_component.styles.values',
+            'required' => false,
+            'multiple' => true,
+            'form_options' => ['property_path' => '[values]'],
+          ]))
+          ->add(ChoiceField::create('default', $choices, [
+            'label' => 'content_block.editor_component.styles.default',
+            'required' => false,
+            'form_options' => ['property_path' => '[default]', 'placeholder' => 'content_block.editor_component.styles.no_default'],
+          ]))
+        ->end();
       $mapper->add(SymfonyField::create((string) $axis, AustralFormType::class, [
-        'label' => "content_block.style_axes.{$axis}.label",
+        'label' => false,
         'required' => false,
         'attr' => ['class' => 'content-block-style-axis'],
         'form_options' => ['property_path' => "[{$axis}]", 'mapper' => $axisMapper],

@@ -52,7 +52,7 @@ final class NumberType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): int|float|null
   {
-    $text = str_replace(',', '.', (string) self::text($value));
+    $text = str_replace(',', '.', (string) $this->text($value));
     if (!is_numeric($text))
     {
       return null;

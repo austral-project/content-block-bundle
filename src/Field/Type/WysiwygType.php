@@ -78,7 +78,7 @@ final class WysiwygType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): ?RichText
   {
-    $html = self::text($value);
+    $html = $this->text($value);
 
     return null !== $html ? new RichText($this->linkFactory->signText($html)) : null;
   }

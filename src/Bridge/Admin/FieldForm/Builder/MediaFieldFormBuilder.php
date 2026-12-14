@@ -40,7 +40,7 @@ class MediaFieldFormBuilder extends AbstractFieldFormBuilder
   public function build(FormMapper $mapper, FieldFormContext $context): void
   {
     $name = 'image' === $context->type::getName() ? 'image' : 'file';
-    $mapper->add(UploadField::create($name, self::options($context, ['auto_constraints' => true])));
+    $mapper->add(UploadField::create($name, $this->options($context, ['auto_constraints' => true])));
     // The modal of the editor of the file (added by entity-file-bundle with the same name)
     $modal = $mapper->addModal("popup-editor-{$name}", $name, [
       'button' => ['label' => 'actions.picture.edit', 'picto' => '', 'class' => 'button-action'],
@@ -48,8 +48,8 @@ class MediaFieldFormBuilder extends AbstractFieldFormBuilder
     ]);
     if ('image' === $name)
     {
-      $modal->add(TextField::create('imageAlt', self::subOptions('fields.alt.entitled')));
+      $modal->add(TextField::create('imageAlt', $this->subOptions('fields.alt.entitled')));
     }
-    $modal->add(TextField::create("{$name}Reelname", self::subOptions('fields.reelname.entitled')));
+    $modal->add(TextField::create("{$name}Reelname", $this->subOptions('fields.reelname.entitled')));
   }
 }

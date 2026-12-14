@@ -57,7 +57,7 @@ class ObjectFieldFormBuilder extends AbstractFieldFormBuilder
     $choices = $this->targetChoices->objectChoices(\is_string($entityClass) ? $entityClass : null);
     if ('object' === $context->type::getName())
     {
-      $mapper->add(SelectField::create(ObjectType::DATA_OBJECT, $choices, self::options($context, self::dataAccessors(ObjectType::DATA_OBJECT) + [
+      $mapper->add(SelectField::create(ObjectType::DATA_OBJECT, $choices, $this->options($context, $this->dataAccessors(ObjectType::DATA_OBJECT) + [
         'placeholder' => 'content_block.editor.choose',
         'form_options' => ['choice_translation_domain' => false],
       ])));
@@ -65,7 +65,7 @@ class ObjectFieldFormBuilder extends AbstractFieldFormBuilder
       return;
     }
     $max = $context->option('max');
-    $mapper->add(SymfonyField::create(ObjectsType::DATA_OBJECTS, ContentBlockObjectsType::class, self::options($context, [
+    $mapper->add(SymfonyField::create(ObjectsType::DATA_OBJECTS, ContentBlockObjectsType::class, $this->options($context, [
       'getter' => static function (ComponentValueInterface $value): array {
         $ids = $value->getDataValue(ObjectsType::DATA_OBJECTS);
 

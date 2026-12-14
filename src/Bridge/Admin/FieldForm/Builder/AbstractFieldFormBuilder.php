@@ -52,7 +52,7 @@ abstract class AbstractFieldFormBuilder implements FieldFormBuilderInterface
    *
    * @return array<string, mixed>
    */
-  protected static function options(FieldFormContext $context, array $options = []): array
+  protected function options(FieldFormContext $context, array $options = []): array
   {
     return $options + [
       'label' => $context->label(),
@@ -70,7 +70,7 @@ abstract class AbstractFieldFormBuilder implements FieldFormBuilderInterface
    *
    * @return array<string, mixed>
    */
-  protected static function subOptions(string $label, array $options = []): array
+  protected function subOptions(string $label, array $options = []): array
   {
     return $options + [
       'label' => $label,
@@ -87,7 +87,7 @@ abstract class AbstractFieldFormBuilder implements FieldFormBuilderInterface
    *
    * @return array{getter: \Closure(ComponentValueInterface): ?string, setter: \Closure(ComponentValueInterface, mixed): void}
    */
-  protected static function dataAccessors(string $key): array
+  protected function dataAccessors(string $key): array
   {
     return [
       'getter' => static function (ComponentValueInterface $value) use ($key): ?string {
@@ -110,7 +110,7 @@ abstract class AbstractFieldFormBuilder implements FieldFormBuilderInterface
    *
    * @return array{getter: \Closure(ComponentValueInterface): mixed, setter: \Closure(ComponentValueInterface, mixed): void}
    */
-  protected static function dataValueAccessors(string $key): array
+  protected function dataValueAccessors(string $key): array
   {
     return [
       'getter' => static fn (ComponentValueInterface $value): mixed => $value->getDataValue($key),

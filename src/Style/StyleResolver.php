@@ -102,7 +102,7 @@ class StyleResolver
         continue;
       }
       $styles[$axis] = $values;
-      array_push($classes, ...self::axisClasses($axis, $values, $this->breakpoints));
+      array_push($classes, ...$this->axisClasses($axis, $values, $this->breakpoints));
     }
 
     return ['styles' => $styles, 'classes' => $classes];
@@ -120,12 +120,12 @@ class StyleResolver
   private function axisValues(string $axis, mixed $stored, ?array $editor): array
   {
     $allowed = \is_array($editor['values'] ?? null) ? array_map('strval', array_keys($editor['values'])) : null;
-    $default = self::validValue($editor['default'] ?? null, $allowed);
+    $default = $this->validValue($editor['default'] ?? null, $allowed);
     $byBreakpoint = \is_array($stored) ? $stored : [self::BASE => $stored];
     $responsive = (bool) ($this->styleAxes[$axis]['responsive'] ?? \is_array($stored));
 
     $values = [];
-    $current = self::validValue($byBreakpoint[self::BASE] ?? null, $allowed) ?? $default;
+    $current = $this->validValue($byBreakpoint[self::BASE] ?? null, $allowed) ?? $default;
     if (null !== $current)
     {
       $values[self::BASE] = $current;
@@ -136,7 +136,7 @@ class StyleResolver
     }
     foreach ($this->breakpoints as $breakpoint)
     {
-      $current = self::validValue($byBreakpoint[$breakpoint] ?? null, $allowed) ?? $current;
+      $current = $this->validValue($byBreakpoint[$breakpoint] ?? null, $allowed) ?? $current;
       if (null !== $current)
       {
         $values[$breakpoint] = $current;
@@ -155,7 +155,7 @@ class StyleResolver
    *
    * @return list<string>
    */
-  private static function axisClasses(string $axis, array $values, array $breakpoints): array
+  private function axisClasses(string $axis, array $values, array $breakpoints): array
   {
     $classes = [];
     $previous = $values[self::BASE] ?? null;
@@ -184,7 +184,7 @@ class StyleResolver
    *
    * @return string|null
    */
-  private static function validValue(mixed $value, ?array $allowed): ?string
+  private function validValue(mixed $value, ?array $allowed): ?string
   {
     if (!\is_string($value) || 1 !== preg_match(self::CLASS_PART_PATTERN, $value))
     {

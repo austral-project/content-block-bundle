@@ -83,7 +83,7 @@ final class EditorComponentFieldType extends AbstractType
   {
     if (\is_string($options['field_type']))
     {
-      FormMapperFields::add($builder, self::mapper($options, $options['field_type']));
+      FormMapperFields::add($builder, $this->mapper($options, $options['field_type']));
       if ($builder->has(self::TYPE))
       {
         $builder->get(self::TYPE)->setData($options['field_type']);
@@ -91,14 +91,14 @@ final class EditorComponentFieldType extends AbstractType
 
       return;
     }
-    $builder->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event) use ($options): void {
+    $builder->addEventListener(FormEvents::PRE_SET_DATA, function (FormEvent $event) use ($options): void {
       $field = $event->getData();
       if ($field instanceof EditorComponentTypeInterface && null !== $field->getType() && [] === iterator_to_array($event->getForm()))
       {
-        FormMapperFields::add($event->getForm(), self::mapper($options, $field->getType()));
+        FormMapperFields::add($event->getForm(), $this->mapper($options, $field->getType()));
       }
     });
-    $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) use ($options): void {
+    $builder->addEventListener(FormEvents::PRE_SUBMIT, function (FormEvent $event) use ($options): void {
       $form = $event->getForm();
       $data = $event->getData();
       $type = \is_array($data) && \is_string($data[self::TYPE] ?? null) ? $data[self::TYPE] : '';
@@ -106,7 +106,7 @@ final class EditorComponentFieldType extends AbstractType
       // keyname is refused by the validation of the tree)
       if (!$form->has(self::TYPE) && \in_array($type, $options['field_types'], true))
       {
-        FormMapperFields::add($form, self::mapper($options, $type));
+        FormMapperFields::add($form, $this->mapper($options, $type));
       }
     });
   }
@@ -129,7 +129,7 @@ final class EditorComponentFieldType extends AbstractType
     $view->vars['content_block_field_ref'] = !is_numeric($form->getName()) || !$data instanceof EditorComponentTypeInterface ? $form->getName() : $data->getId();
     $view->vars['content_block_field_parent'] = \in_array($type, [GroupType::getName(), ListType::getName()], true);
     // The layout of the mapper of its type (the mapper of AustralFormType is empty: see the class)
-    $view->vars['austral_layout'] = null !== $type && \in_array($type, $options['field_types'], true) ? LayoutViewBuilder::build(self::mapper($options, $type), $view, $data instanceof EditorComponentTypeInterface ? $data : null) : [];
+    $view->vars['austral_layout'] = null !== $type && \in_array($type, $options['field_types'], true) ? LayoutViewBuilder::build($this->mapper($options, $type), $view, $data instanceof EditorComponentTypeInterface ? $data : null) : [];
     $view->vars['content_block_type_prototypes'] = [];
     $parent = $form->getParent();
     if (null !== $options['field_type'] || null === $parent || null !== $data || $form->getName() !== $parent->getConfig()->getOption('prototype_name'))
@@ -192,7 +192,7 @@ final class EditorComponentFieldType extends AbstractType
    *
    * @return FormMapper
    */
-  private static function mapper(array $options, string $type): FormMapper
+  private function mapper(array $options, string $type): FormMapper
   {
     $mapper = ($options['field_mapper'])($type);
     if (!$mapper instanceof FormMapper)

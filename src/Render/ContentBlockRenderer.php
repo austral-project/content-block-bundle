@@ -214,7 +214,7 @@ class ContentBlockRenderer implements ResetInterface
   {
     if (Configuration::FORMAT_JSON === $context->format)
     {
-      return $this->linkResolver->replace(self::json(['area' => $tree->area, 'blocks' => $this->normalizeBlocks($tree->blocks, $context)]), true);
+      return $this->linkResolver->replace($this->json(['area' => $tree->area, 'blocks' => $this->normalizeBlocks($tree->blocks, $context)]), true);
     }
     $content = $this->renderBlocks($tree->blocks, $context);
     if ('' === $content)
@@ -318,7 +318,7 @@ class ContentBlockRenderer implements ResetInterface
     }
     if (Configuration::FORMAT_JSON === $context->format)
     {
-      return $this->linkResolver->replace(self::json($this->normalizeBlocks([$block], $context)[0] ?? []), true);
+      return $this->linkResolver->replace($this->json($this->normalizeBlocks([$block], $context)[0] ?? []), true);
     }
 
     return $this->linkResolver->replace($this->renderCached($block, $context));
@@ -547,7 +547,7 @@ class ContentBlockRenderer implements ResetInterface
    *
    * @return string
    */
-  private static function json(array $data): string
+  private function json(array $data): string
   {
     return json_encode($data, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_HEX_TAG | \JSON_HEX_AMP | \JSON_HEX_APOS | \JSON_HEX_QUOT | \JSON_PRESERVE_ZERO_FRACTION);
   }

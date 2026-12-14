@@ -126,7 +126,7 @@ class ContentBlockCacheListener implements ResetInterface
     {
       $tags[] = CacheTag::ofEntity($entity->getMaster());
     }
-    $component = $entity instanceof ComponentValueInterface ? self::componentOf($entity) : $entity;
+    $component = $entity instanceof ComponentValueInterface ? $this->componentOf($entity) : $entity;
     if ($component instanceof ComponentInterface && null !== $component->getObjectClassname() && null !== $component->getObjectId())
     {
       $tags[] = ContentBlockCacheTags::owner($component->getObjectClassname(), $component->getObjectId());
@@ -166,7 +166,7 @@ class ContentBlockCacheListener implements ResetInterface
    *
    * @return ComponentInterface|null
    */
-  private static function componentOf(ComponentValueInterface $value): ?ComponentInterface
+  private function componentOf(ComponentValueInterface $value): ?ComponentInterface
   {
     try
     {

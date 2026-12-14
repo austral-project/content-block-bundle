@@ -35,14 +35,14 @@ trait TranslatedFieldsTrait
    *
    * @return TextField
    */
-  private static function translatedName(): TextField
+  private function translatedName(): TextField
   {
     return TextField::create('name', [
       'required' => true,
       'constraints' => [new NotBlank(message: 'errors.required')],
-      'getter' => static fn (TranslateMasterInterface $master): ?string => self::translation($master)?->getName(),
-      'setter' => static function (TranslateMasterInterface $master, mixed $name): void {
-        self::translation($master)?->setName(\is_scalar($name) ? trim((string) $name) : null);
+      'getter' => fn (TranslateMasterInterface $master): ?string => $this->translation($master)?->getName(),
+      'setter' => function (TranslateMasterInterface $master, mixed $name): void {
+        $this->translation($master)?->setName(\is_scalar($name) ? trim((string) $name) : null);
       },
     ]);
   }
@@ -52,7 +52,7 @@ trait TranslatedFieldsTrait
    *
    * @return ChoiceField
    */
-  private static function translatedEnabled(): ChoiceField
+  private function translatedEnabled(): ChoiceField
   {
     return ChoiceField::create('isEnabled', [
       'choices.status.no' => ['value' => false, 'colors' => [
@@ -67,9 +67,9 @@ trait TranslatedFieldsTrait
       ]],
     ], [
       'direction' => ChoiceField::DIRECTION_VERTICAL,
-      'getter' => static fn (TranslateMasterInterface $master): bool => (bool) self::translation($master)?->getIsEnabled(),
-      'setter' => static function (TranslateMasterInterface $master, mixed $enabled): void {
-        self::translation($master)?->setIsEnabled((bool) $enabled);
+      'getter' => fn (TranslateMasterInterface $master): bool => (bool) $this->translation($master)?->getIsEnabled(),
+      'setter' => function (TranslateMasterInterface $master, mixed $enabled): void {
+        $this->translation($master)?->setIsEnabled((bool) $enabled);
       },
     ]);
   }
@@ -82,7 +82,7 @@ trait TranslatedFieldsTrait
    *
    * @return LibraryTranslateInterface|NavigationTranslateInterface|null
    */
-  private static function translation(TranslateMasterInterface $master): LibraryTranslateInterface|NavigationTranslateInterface|null
+  private function translation(TranslateMasterInterface $master): LibraryTranslateInterface|NavigationTranslateInterface|null
   {
     // A new object has no translation yet: it gets the one of the language of the form (set by the admin)
     $translation = $master->getTranslateCurrent() ?? $master->createNewTranslateByLanguage();

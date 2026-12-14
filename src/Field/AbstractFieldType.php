@@ -95,7 +95,7 @@ abstract class AbstractFieldType implements FieldTypeInterface
    *
    * @return string|null
    */
-  protected static function text(ComponentValueInterface $value): ?string
+  protected function text(ComponentValueInterface $value): ?string
   {
     $content = trim((string) $value->getContent());
 
@@ -111,7 +111,7 @@ abstract class AbstractFieldType implements FieldTypeInterface
    *
    * @return string|null
    */
-  protected static function stringData(ComponentValueInterface $value, string $key): ?string
+  protected function stringData(ComponentValueInterface $value, string $key): ?string
   {
     $data = $value->getDataValue($key);
     if (!\is_scalar($data) || \is_bool($data))
@@ -130,7 +130,7 @@ abstract class AbstractFieldType implements FieldTypeInterface
    *
    * @return \DateTimeImmutable|null
    */
-  protected static function immutableDate(?\DateTimeInterface $date): ?\DateTimeImmutable
+  protected function immutableDate(?\DateTimeInterface $date): ?\DateTimeImmutable
   {
     return null !== $date ? \DateTimeImmutable::createFromInterface($date) : null;
   }

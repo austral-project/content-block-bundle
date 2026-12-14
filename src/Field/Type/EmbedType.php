@@ -64,7 +64,7 @@ final class EmbedType extends AbstractFieldType
    */
   public function normalize(ComponentValueInterface $value, FieldContext $context): void
   {
-    $url = self::text($value);
+    $url = $this->text($value);
     if (null !== $url && !$this->embedUrlValidator->isAllowed($url))
     {
       throw new InvalidFieldValueException('content_block.field_errors.embed', ['%hosts%' => implode(', ', $this->embedUrlValidator->getAllowedHosts())], \sprintf('The URL "%s" cannot be embedded: an http(s) URL on one of these hosts is expected: %s.', $url, implode(', ', $this->embedUrlValidator->getAllowedHosts())));
@@ -77,10 +77,10 @@ final class EmbedType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): ?Embed
   {
-    $url = self::text($value);
+    $url = $this->text($value);
     $host = $this->embedUrlValidator->host($url);
     $ratio = $context->option('ratio');
 
-    return null !== $url && null !== $host ? new Embed($url, $host, self::stringData($value, 'title'), \is_string($ratio) ? $ratio : null) : null;
+    return null !== $url && null !== $host ? new Embed($url, $host, $this->stringData($value, 'title'), \is_string($ratio) ? $ratio : null) : null;
   }
 }

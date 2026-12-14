@@ -85,17 +85,17 @@ final class ContentBlockRowsType extends AbstractType
     /** @var ComponentValueInterface $listValue */
     $listValue = $options['list_value'];
     $rows = $block->rows($listValue);
-    if (self::isGroup($options['field']))
+    if ($this->isGroup($options['field']))
     {
       $rows = [$rows[0] ?? 0];
     }
     $mapper = FormMapperFields::mapper('rows');
     foreach ($rows as $row)
     {
-      $mapper->add(self::rowField(self::ROW_PREFIX.$row, $options, $row));
+      $mapper->add($this->rowField(self::ROW_PREFIX.$row, $options, $row));
     }
     FormMapperFields::add($builder, $mapper);
-    $builder->addEventListener(FormEvents::PRE_SUBMIT, static fn (FormEvent $event) => self::preSubmit($event, $options));
+    $builder->addEventListener(FormEvents::PRE_SUBMIT, fn (FormEvent $event) => $this->preSubmit($event, $options));
   }
 
   /**
@@ -108,19 +108,19 @@ final class ContentBlockRowsType extends AbstractType
    *
    * @return void
    */
-  private static function preSubmit(FormEvent $event, array $options): void
+  private function preSubmit(FormEvent $event, array $options): void
   {
     $form = $event->getForm();
     $data = $event->getData();
     $data = \is_array($data) ? $data : [];
     foreach ($form as $name => $child)
     {
-      if (!isset($data[$name]) && !self::isGroup($options['field']))
+      if (!isset($data[$name]) && !$this->isGroup($options['field']))
       {
         $form->remove((string) $name);
       }
     }
-    $max = self::isGroup($options['field']) ? 1 : self::max($options['field']);
+    $max = $this->isGroup($options['field']) ? 1 : $this->max($options['field']);
     foreach (array_keys($data) as $name)
     {
       $name = (string) $name;
@@ -133,7 +133,7 @@ final class ContentBlockRowsType extends AbstractType
         unset($data[$name]);
         continue;
       }
-      FormMapperFields::addField($form, self::rowField($name, $options, null));
+      FormMapperFields::addField($form, $this->rowField($name, $options, null));
     }
     $event->setData($data);
   }
@@ -146,19 +146,19 @@ final class ContentBlockRowsType extends AbstractType
     /** @var EditorComponentTypeInterface $field */
     $field = $options['field'];
     $view->vars['content_block_field'] = $field;
-    $view->vars['content_block_group'] = self::isGroup($field);
-    $view->vars['content_block_max'] = self::isGroup($field) ? 1 : self::max($field);
+    $view->vars['content_block_group'] = $this->isGroup($field);
+    $view->vars['content_block_max'] = $this->isGroup($field) ? 1 : $this->max($field);
     $view->vars['content_block_prototype_name'] = self::prototypeName($field);
     $view->vars['content_block_prototype'] = null;
-    $view->vars['content_block_direction'] = self::isGroup($field) ? GroupType::direction($field) : null;
+    $view->vars['content_block_direction'] = $this->isGroup($field) ? GroupType::direction($field) : null;
     $view->vars['content_block_slot'] = GroupType::isSlot($field);
-    $blockView = GroupType::isSlot($field) ? self::slotBlock($view, $form) : null;
+    $blockView = GroupType::isSlot($field) ? $this->slotBlock($view, $form) : null;
     // The zone of the blocks of a slot: the views of its block, of the blocks of the editor and of the editor (its tree
     // of the blocks); in Twig, view.parent of a block would be its input "parent"
     $view->vars['content_block_slot_zone'] = null !== $blockView ? ['block' => $blockView, 'blocks' => $blockView->parent, 'editor' => $blockView->parent?->parent] : null;
-    if (!self::isGroup($field))
+    if (!$this->isGroup($field))
     {
-      $prototype = $this->formFactory->createNamed(self::prototypeName($field), ContentBlockRowType::class, null, FormMapperFields::options(self::rowField(self::prototypeName($field), $options, null)) + ['csrf_protection' => false]);
+      $prototype = $this->formFactory->createNamed(self::prototypeName($field), ContentBlockRowType::class, null, FormMapperFields::options($this->rowField(self::prototypeName($field), $options, null)) + ['csrf_protection' => false]);
       $view->vars['content_block_prototype'] = $prototype->setParent($form)->createView($view);
     }
   }
@@ -174,7 +174,7 @@ final class ContentBlockRowsType extends AbstractType
    *
    * @return FormView|null
    */
-  private static function slotBlock(FormView $view, FormInterface $form): ?FormView
+  private function slotBlock(FormView $view, FormInterface $form): ?FormView
   {
     for ($parent = $form->getParent(), $parentView = $view->parent; null !== $parent && null !== $parentView; $parent = $parent->getParent(), $parentView = $parentView->parent)
     {
@@ -183,7 +183,7 @@ final class ContentBlockRowsType extends AbstractType
       {
         return $parentView;
       }
-      if ($type instanceof self && !self::isGroup($parent->getConfig()->getOption('field')))
+      if ($type instanceof self && !$this->isGroup($parent->getConfig()->getOption('field')))
       {
         return null;
       }
@@ -223,13 +223,13 @@ final class ContentBlockRowsType extends AbstractType
    *
    * @return SymfonyField
    */
-  private static function rowField(string $name, array $options, ?int $row): SymfonyField
+  private function rowField(string $name, array $options, ?int $row): SymfonyField
   {
     return SymfonyField::create($name, ContentBlockRowType::class, [
       'label' => false,
       'mapped' => false,
       'attr' => ['class' => 'content-block-row-fields'],
-      'form_options' => self::rowOptions($options, $row),
+      'form_options' => $this->rowOptions($options, $row),
     ]);
   }
 
@@ -241,7 +241,7 @@ final class ContentBlockRowsType extends AbstractType
    *
    * @return array<string, mixed>
    */
-  private static function rowOptions(array $options, ?int $row): array
+  private function rowOptions(array $options, ?int $row): array
   {
     return [
       'field' => $options['field'],
@@ -259,7 +259,7 @@ final class ContentBlockRowsType extends AbstractType
    *
    * @return bool
    */
-  private static function isGroup(mixed $field): bool
+  private function isGroup(mixed $field): bool
   {
     return $field instanceof EditorComponentTypeInterface && GroupType::getName() === $field->getType();
   }
@@ -272,7 +272,7 @@ final class ContentBlockRowsType extends AbstractType
    *
    * @return int
    */
-  private static function max(mixed $field): int
+  private function max(mixed $field): int
   {
     $max = $field instanceof EditorComponentTypeInterface ? $field->getOption('max') : null;
 

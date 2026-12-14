@@ -192,7 +192,12 @@ final class FormTypesTest extends TestCase
 
     self::assertSame(['align', 'color'], array_keys($view->children));
     self::assertSame(['align', 'color'], $view->vars['austral_layout'][0]['children'], 'Rendered by the layout of its mapper.');
-    self::assertSame(['enabled', 'values', 'default'], $view['align']->vars['austral_layout'][0]['children']);
+    $layout = $view['align']->vars['austral_layout'][0]['children'];
+    self::assertSame('enabled', $layout[0]);
+    self::assertSame('group', $layout[1]['type']);
+    self::assertSame(['values', 'default'], $layout[1]['children'], 'The values and the default in a row, shown when the axis is enabled.');
+    self::assertSame('group-row', $layout[1]['direction']);
+    self::assertStringContainsString('view-element-by-choices-styles-choices-align', $layout[1]['attr']['class']);
     foreach ($view as $axis)
     {
       self::assertSame('symfonyField', $axis->vars['austral']['field_class'], $axis->vars['name']);

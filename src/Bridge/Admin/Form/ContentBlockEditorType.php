@@ -88,7 +88,7 @@ final class ContentBlockEditorType extends AbstractType implements DataMapperInt
     $area = (string) $options['area'];
     $owner = (string) $options['owner'];
     $builder->addEventListener(FormEvents::PRE_SET_DATA, fn (FormEvent $event) => $this->preSetData($event, $area, $owner));
-    $builder->addEventListener(FormEvents::PRE_SUBMIT, self::preSubmit(...));
+    $builder->addEventListener(FormEvents::PRE_SUBMIT, $this->preSubmit(...));
     $builder->addEventListener(FormEvents::POST_SUBMIT, function (FormEvent $event): void {
       $state = $event->getForm()->getData();
       if ($state instanceof EditorState)
@@ -138,7 +138,7 @@ final class ContentBlockEditorType extends AbstractType implements DataMapperInt
    *
    * @return void
    */
-  private static function preSubmit(FormEvent $event): void
+  private function preSubmit(FormEvent $event): void
   {
     $form = $event->getForm();
     $state = $form->getData();
@@ -197,7 +197,7 @@ final class ContentBlockEditorType extends AbstractType implements DataMapperInt
     {
       return;
     }
-    $view->vars['content_block_tree'] = self::tree(EditorSubmission::fromForm($form));
+    $view->vars['content_block_tree'] = $this->tree(EditorSubmission::fromForm($form));
     $blocksView = $view[self::BLOCKS];
     $prototypes = [];
     $placeable = array_merge([], ...array_values($state->placements));
@@ -225,7 +225,7 @@ final class ContentBlockEditorType extends AbstractType implements DataMapperInt
    *
    * @return array<string, array<string, list<string>>>
    */
-  private static function tree(EditorSubmission $submission): array
+  private function tree(EditorSubmission $submission): array
   {
     $tree = [];
     foreach (['', ...array_keys($submission->entries)] as $key)

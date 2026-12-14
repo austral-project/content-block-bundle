@@ -64,7 +64,7 @@ final class ValueClassesPass implements CompilerPassInterface
         {
           throw new InvalidArgumentException(\sprintf('The tag "%s" of the service "%s" needs the attribute "class", an existing class.', self::TAG, $id));
         }
-        self::check($class, $id);
+        $this->check($class, $id);
         $classes[] = ltrim($class, '\\');
       }
     }
@@ -82,7 +82,7 @@ final class ValueClassesPass implements CompilerPassInterface
    *
    * @throws InvalidArgumentException when the class cannot be a value class of the cache
    */
-  private static function check(string $class, string $id): void
+  private function check(string $class, string $id): void
   {
     $reflection = new \ReflectionClass($class);
     $methods = array_values(array_filter(['__wakeup', '__unserialize', '__destruct'], $reflection->hasMethod(...)));

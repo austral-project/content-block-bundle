@@ -485,7 +485,7 @@ abstract class EditorComponent extends Entity implements EditorComponentInterfac
   public function getSlots(): array
   {
     $slots = [];
-    self::collectSlots($this->getRootFields(), $slots);
+    $this->collectSlots($this->getRootFields(), $slots);
 
     return $slots;
   }
@@ -508,7 +508,7 @@ abstract class EditorComponent extends Entity implements EditorComponentInterfac
    *
    * @return void
    */
-  private static function collectSlots(array $fields, array &$slots): void
+  private function collectSlots(array $fields, array &$slots): void
   {
     foreach ($fields as $field)
     {
@@ -523,7 +523,7 @@ abstract class EditorComponent extends Entity implements EditorComponentInterfac
       }
       $children = array_values($field->getChildren()->toArray());
       usort($children, static fn (EditorComponentTypeInterface $a, EditorComponentTypeInterface $b): int => $a->getPosition() <=> $b->getPosition());
-      self::collectSlots($children, $slots);
+      $this->collectSlots($children, $slots);
     }
   }
 
