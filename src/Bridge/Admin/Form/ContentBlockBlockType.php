@@ -136,7 +136,7 @@ final class ContentBlockBlockType extends AbstractType
       'mapped' => false,
       'form_options' => ['data' => $value],
     ];
-    $settings = $mapper->addFieldset(self::SETTINGS, false, Fieldset::POSITION_RIGHT);
+    $settings = $mapper->addFieldset(self::SETTINGS, false, Fieldset::POSITION_RIGHT)->setTheme(Fieldset::THEME_PRIMARY);
     if ([] !== ($editorComponent?->getStyleAxes() ?? []))
     {
       $settings->add(SymfonyField::create(self::STYLES, ContentBlockStylesType::class, [

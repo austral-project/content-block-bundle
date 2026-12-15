@@ -36,7 +36,9 @@ final class FormMapperFields
 {
   /**
    * mapper
-   * A FormMapper of the inputs of a form type of the editor (no data class: the inputs are unmapped or read arrays).
+   * A FormMapper of the inputs of a form type of the editor (no data class: the inputs are unmapped or read arrays). Its
+   * fields added without fieldset are rendered without the frame of a fieldset: the forms of the editor are nested
+   * (block, values, value, row), a fieldset by level would only add elements.
    *
    * @param string $name
    *
@@ -44,7 +46,7 @@ final class FormMapperFields
    */
   public static function mapper(string $name): FormMapper
   {
-    return new FormMapper($name);
+    return new FormMapper($name)->setDefaultFieldsetWrapped(false);
   }
 
   /**

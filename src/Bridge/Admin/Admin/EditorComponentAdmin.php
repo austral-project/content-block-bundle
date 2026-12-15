@@ -337,6 +337,7 @@ class EditorComponentAdmin extends Admin
   {
     $acceptsToggle = (string) json_encode(['name' => self::ACCEPTS_TOGGLE, 'view' => '1', 'hide' => '0']);
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
+      ->setTheme(Fieldset::THEME_PRIMARY)
       ->add(ChoiceField::create('isEnabled', [
         'choices.status.no' => ['value' => false, 'colors' => [
           'backgroundHighlight' => 'var(--color-2-10)',
@@ -520,7 +521,7 @@ class EditorComponentAdmin extends Admin
    */
   private function addVariants(FormMapper $mapper): void
   {
-    $mapper->addFieldset('variants', 'content_block.editor_component.fieldsets.variants')->setCollapse(true)
+    $mapper->addFieldset('variants', 'content_block.editor_component.fieldsets.variants')
       ->add($this->collection('variants', $this->variantMapper(), 'content_block.editor_component.actions.add_variant', [
         'getter' => static fn (EditorComponentInterface $component): array => VariantModel::fromArray($component->getVariants()),
         'setter' => static function (EditorComponentInterface $component, mixed $models): void {
@@ -541,7 +542,7 @@ class EditorComponentAdmin extends Admin
   private function addStyles(FormMapper $mapper): void
   {
     $styleAxesType = $this->styleAxesType;
-    $mapper->addFieldset('styles', 'content_block.editor_component.fieldsets.styles')->setCollapse(true)
+    $mapper->addFieldset('styles', 'content_block.editor_component.fieldsets.styles')
       ->add(SymfonyField::create('styleAxes', StyleAxesType::class, [
         'label' => false,
         'helper' => 'content_block.editor_component.helpers.styles',
@@ -564,7 +565,7 @@ class EditorComponentAdmin extends Admin
    */
   private function addAccepted(FormMapper $mapper, array $componentKeynames): void
   {
-    $fieldset = $mapper->addFieldset('accepts', 'content_block.editor_component.fieldsets.accepts')->setCollapse(true)
+    $fieldset = $mapper->addFieldset('accepts', 'content_block.editor_component.fieldsets.accepts')
       ->setAttr(['data-toggle-element' => self::ACCEPTS_TOGGLE]);
     $this->addAccepts($fieldset, $componentKeynames);
   }
@@ -579,7 +580,7 @@ class EditorComponentAdmin extends Admin
    */
   private function addRestrictions(FormMapper $mapper): void
   {
-    $mapper->addFieldset('restrictions', 'content_block.editor_component.fieldsets.restrictions')->setCollapse(true)
+    $mapper->addFieldset('restrictions', 'content_block.editor_component.fieldsets.restrictions')
       ->add($this->collection('restrictions', self::restrictionMapper(), 'content_block.editor_component.actions.add_restriction', [
         'label' => 'content_block.editor_component.fields.restrictions',
         'helper' => 'content_block.editor_component.helpers.restrictions',

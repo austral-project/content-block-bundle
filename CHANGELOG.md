@@ -10,6 +10,7 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 
 ### Added
 
+- Editor: the row of a value has the class `content-block-field-<type>` of the type of its field (e.g. `content-block-field-title`), at every level.
 - `Entity\Interfaces\ComponentsInterface`: the capability of an entity that carries blocks (moved from entity-bundle), with `DEFAULT_AREA` (`master`), `DEFAULT_CHANNEL` (`web`) and `getContentBlockChannel()`: the render channel of the entity. `EntityComponentsTrait` implements it (channel `web`).
 - Entities `Navigation` and `NavigationTranslate` (interfaces, repositories, skeletons, tables `austral_content_block_navigation` and `austral_content_block_navigation_translate`): the navigation menus, translated and by domain like the libraries.
 - `Component`: `parent` and `children` (a container or a layout block and its blocks), `slot`, `area`, `variant`, `styles` (JSON), `anchor`, `cssClass`, `isEnabled`; `getStyle($axis, $breakpoint, $breakpoints)` (mobile first, falls back to the base value) and `setStyle($axis, $value, $breakpoint)`; `isLibraryBlock()`, `getRootValues()`, `addChild($child, $slot)`. Index `austral_content_block_component_owner` on `(object_classname, object_id, area)`.
@@ -74,6 +75,9 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 
 ### Changed
 
+- Editor: the rows of a list are an `Austral:Form:Fields:Collection` of design-bundle (sorted with their handle, deleted, added with a key `n…`, at most the maximum of the field); its own buttons of a row (move up, move down, delete) are removed.
+- Editor: the places and the candidates of the aside "add" are sortable lists of design-bundle (group `content-block`), the drag and drop of its own (HTML5 `draggable`) is removed; the deletion of a block is confirmed by the component confirm of design-bundle (its modal) instead of the confirmation of the browser.
+- Editor: the forms of the editor (block, values, value, row) are rendered without the frame of their default fieldset (`FormMapper::setDefaultFieldsetWrapped(false)`): fewer elements in the page.
 - **BREAKING** The protected helper methods are no longer static: `AbstractFieldType::text()`, `stringData()` and `immutableDate()`; `AbstractFieldFormBuilder::options()`, `subOptions()`, `dataAccessors()` and `dataValueAccessors()`. A subclass that overrides one of them declares it without `static`.
 - **BREAKING** Requires PHP 8.4, Symfony 7.4, Doctrine ORM 3, austral/entity-bundle, austral/entity-file-bundle and austral/entity-translate-bundle 4.
 - **BREAKING** Requires austral/admin-bundle, austral/design-bundle, austral/form-bundle, austral/list-bundle and austral/filter-bundle 4, symfony/form, symfony/security-core and symfony/validator (the administration).

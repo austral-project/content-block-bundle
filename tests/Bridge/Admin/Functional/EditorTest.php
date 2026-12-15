@@ -349,7 +349,8 @@ final class EditorTest extends AdminTestCase
 
   /**
    * testTheRowsOfAList
-   * A row removed, a row added ("n…" key), at most the rows of the list.
+   * The rows of a list are an Austral:Form:Fields:Collection of design-bundle (sorted, deleted, added with a key
+   * "n…"); a row removed, a row added, at most the rows of the list.
    *
    * @return void
    */
@@ -377,6 +378,23 @@ final class EditorTest extends AdminTestCase
     }
     $this->save();
     $this->login('root');
+
+    $rows = self::html($this->request('GET', $this->editUrl()))->querySelector('[data-content-block-block="'.$block->getId().'"] .content-block-rows.content-block-field-list');
+    self::assertNotNull($rows);
+    $collection = $rows->querySelector('.field-row-collection > .field-container-type-collection [data-collection]');
+    self::assertNotNull($collection, 'An Austral:Form:Fields:Collection, in the row of a collection of the design system (its styles).');
+    $options = json_decode((string) $collection->getAttribute('data-collection'), true);
+    self::assertIsArray($options);
+    self::assertSame('n', $options['keyPrefix'], 'The key of a new row: "n…" (EditorBlock::NEW_KEY_PATTERN).');
+    self::assertSame((int) $rows->getAttribute('data-max'), $options['max']);
+    self::assertCount(1, $options['templates'], 'The prototype of a row.');
+    $entries = $collection->querySelectorAll('[data-collection-container] > [data-content-block-row]');
+    self::assertCount(2, $entries);
+    foreach ($entries as $entry)
+    {
+      self::assertNotNull($entry->querySelector('.sortable-handle'), 'Sorted by the collection.');
+      self::assertNotNull($entry->querySelector('button[data-delete]'), 'Deleted by the collection.');
+    }
 
     $response = $this->submit(function (array &$values) use ($block, $items): void {
       $prefix = self::PREFIX."[{$block->getId()}][values][{$items->getId()}]";
@@ -492,10 +510,10 @@ final class EditorTest extends AdminTestCase
     self::assertNotNull($body);
     self::assertNotNull($body->querySelector('.fields-container [data-content-block-input="parent"]'));
     self::assertNotNull($body->querySelector('li[data-content-block-variant] input[type="radio"][name="'.self::PREFIX.'['.$this->ids['block'].'][variant]"]'), 'The variant: a row of the layout.');
-    self::assertNotNull($body->querySelector('.content-block-values .content-block-value[data-content-block-variants][data-field-type="title"]'), 'A value: its row with the variants of its field.');
-    self::assertNotNull($body->querySelector('.content-block-values .content-block-rows[data-content-block-variants][data-field-type="list"]'), 'A list: its rows with the variants of its field.');
+    self::assertNotNull($body->querySelector('.content-block-values .content-block-value.content-block-field-title[data-content-block-variants][data-field-type="title"]'), 'A value: its row with the type and the variants of its field.');
+    self::assertNotNull($body->querySelector('.content-block-values .content-block-rows.content-block-field-list[data-content-block-variants][data-field-type="list"]'), 'A list: its rows with the type and the variants of its field.');
     self::assertNull($body->querySelector('[name="'.self::PREFIX.'['.$this->ids['block'].'][anchor]"]'), 'The settings are not in the body.');
-    $separator = $body->querySelector('.content-block-values li.content-block-separate[data-field-type="separate"][data-content-block-variants="small"]');
+    $separator = $body->querySelector('.content-block-values li.content-block-separate.content-block-field-separate[data-field-type="separate"][data-content-block-variants="small"]');
     self::assertNotNull($separator, 'A separator: a node of the layout of the values, with the variants of its field.');
     self::assertStringContainsString('Section', (string) $separator->textContent);
   }
@@ -637,9 +655,21 @@ final class EditorTest extends AdminTestCase
     self::assertNotNull($candidate);
     self::assertSame('BUTTON', strtoupper($candidate->tagName), 'A candidate: a tile of Austral:Tiles that is a button.');
     self::assertSame('button', $candidate->getAttribute('type'));
-    self::assertSame('true', $candidate->getAttribute('draggable'));
     self::assertTrue($candidate->hasAttribute('data-content-block-candidate-add'));
     self::assertNotNull($candidate->closest('.tiles-area > .tile'));
+    $tiles = $candidate->closest('.tiles-area');
+    self::assertNotNull($tiles);
+    foreach (['data-sortable' => '', 'data-sortable-group' => 'content-block', 'data-sortable-pull' => 'clone', 'data-sortable-put' => 'false', 'data-sortable-sort' => 'false', 'data-sortable-draggable' => '.tile'] as $attribute => $value)
+    {
+      self::assertSame($value, $tiles->getAttribute($attribute), 'The candidates: a sortable list of models of design-bundle ('.$attribute.').');
+    }
+    $zone = $editor->querySelector('.content-block-zone-root');
+    self::assertNotNull($zone);
+    foreach (['data-sortable' => '', 'data-sortable-group' => 'content-block', 'data-sortable-draggable' => '[data-content-block-block]', 'data-sortable-handle' => '[data-content-block-handle]'] as $attribute => $value)
+    {
+      self::assertSame($value, $zone->getAttribute($attribute), 'A place: a sortable list of design-bundle ('.$attribute.').');
+    }
+    self::assertNull($editor->querySelector('[draggable]'), 'No drag and drop of its own.');
     self::assertFalse($candidate->hasAttribute('data-reload-trigger'), 'Not a link of the ReloadTrigger module.');
     self::assertNotNull($editor->querySelector('button[data-content-block-add][data-parent=""][data-slot=""]'), 'The button "add a container".');
     self::assertNotNull($editor->querySelector('button[data-content-block-add][data-parent="'.$this->ids['root'].'"][data-slot=""]'), 'The button "add a block" of the container.');
@@ -657,19 +687,19 @@ final class EditorTest extends AdminTestCase
     self::assertNotNull($settings->closest('form#austral-admin-form'), 'Its inputs are sent with the form.');
     self::assertSame($block, $settings->parentElement, 'In the block, out of the body of its card.');
 
-    // The block: a collapsible Austral:Card, closed; its toggle an icon-only Austral:Button (component collapse), its
+    // The block: a collapsible Austral:Card, open; its toggle an icon-only Austral:Button (component collapse), its
     // title the name and the status, its toolbar of icon-only Austral:Buttons in its actions
     $card = self::child($block, '.card-area');
     self::assertNotNull($card);
     self::assertStringContainsString('is-collapsible', (string) $card->getAttribute('class'));
-    self::assertStringNotContainsString('is-open', (string) $card->getAttribute('class'), 'Closed.');
+    self::assertStringContainsString('is-open', (string) $card->getAttribute('class'), 'Open.');
     $header = self::child($card, '.card-header');
     self::assertNotNull($header);
     $toggle = self::child($header, 'button.card-toggle');
     self::assertNotNull($toggle);
     self::assertSame($card->getAttribute('data-collapse'), $toggle->getAttribute('data-collapse-trigger'));
     self::assertStringContainsString('hide-entitled', (string) $toggle->getAttribute('class'), 'An icon-only Austral:Button.');
-    self::assertSame('false', $toggle->getAttribute('aria-expanded'));
+    self::assertSame('true', $toggle->getAttribute('aria-expanded'));
     self::assertNotNull($html->getElementById((string) $toggle->getAttribute('aria-controls')), 'It controls the body.');
     $title = self::child($header, '.card-title');
     self::assertNotNull($title);
@@ -685,7 +715,9 @@ final class EditorTest extends AdminTestCase
       self::assertNotEmpty($button->getAttribute('aria-label'));
       self::assertFalse($button->hasAttribute('data-reload-trigger'));
     }
-    self::assertSame('true', $toolbar->querySelector('[data-content-block-handle]')?->getAttribute('draggable'));
+    $delete = $toolbar->querySelector('[data-content-block-delete]');
+    self::assertNotEmpty($delete?->getAttribute('data-confirm'), 'The deletion confirmed by the component confirm of design-bundle.');
+    self::assertSame('tertiary', $delete?->getAttribute('data-confirm-color'));
     self::assertSame('true', $toolbar->querySelector('[data-content-block-enable]')?->getAttribute('aria-pressed'));
     self::assertNull($html->querySelector('.content-block-icon-button'), 'No button of its own.');
     // The button "+" between two blocks and the close button of the preview: Austral:Buttons of the page

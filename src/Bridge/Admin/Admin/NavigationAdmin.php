@@ -129,6 +129,7 @@ class NavigationAdmin extends Admin
       ->add(TextField::create('keyname', ['visible' => $isRoot, 'required' => false, 'auto_constraints' => false, 'helper' => 'content_block.library.helpers.keyname']))
       ->add(TextField::create('templatePath', ['label' => 'content_block.library.fields.template_path', 'helper' => 'content_block.library.helpers.template_path', 'visible' => $isRoot]));
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
+      ->setTheme(Fieldset::THEME_PRIMARY)
       ->add($this->translatedEnabled());
     $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
       ->add($this->translatedName())

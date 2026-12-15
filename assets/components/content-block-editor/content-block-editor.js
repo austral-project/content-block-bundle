@@ -7,8 +7,9 @@
  * file that was distributed with this source code.
  */
 
-import { DomEventManager } from "@austral/design";
+import { Config, DomEventManager } from "@austral/design";
 import abstractComponent from "@austral/design/core/abstract/abstractComponent";
+import { Collection } from "@austral/design/components/form/fields/collection";
 
 /**
  * Editor of the blocks of an area (form theme content-block-editor.html.twig of content-block-bundle).
@@ -28,7 +29,12 @@ import abstractComponent from "@austral/design/core/abstract/abstractComponent";
  * is-open); the candidates of the aside "add" are Austral:Tiles buttons.
  *
  * Keyboard: every action is a button (move up / down, duplicate, enable, settings, preview, delete); the changes are
- * announced in a live region. Drag and drop (pointer) moves the blocks and adds the candidates of the aside.
+ * announced in a live region. Drag and drop (pointer): the places and the candidates of the aside are sortable lists of
+ * design-bundle (group "content-block"); this component refuses a place that does not allow the block
+ * ("component::sortable.move") and, after a drop ("component::sortable.end"), writes the structure again or adds the
+ * block of the candidate. The deletion of a block is confirmed by the component confirm of design-bundle (its modal;
+ * "confirm::accepted"). The rows of a list are an Austral:Form:Fields:Collection of design-bundle (added, sorted,
+ * deleted by it): their positions are written again after each change ("component::collection.change").
  */
 export default class ContentBlockEditor extends abstractComponent {
 
@@ -47,7 +53,6 @@ export default class ContentBlockEditor extends abstractComponent {
       document.body.append(this.addPanel);
     }
     this.target = null;
-    this.dragged = null;
     this.form = this.element.closest("form");
     this.element.querySelectorAll("[data-content-block-block]").forEach((block) => this.initBlock(block));
     this.element.querySelectorAll(".content-block-block.has-error").forEach((block) => this.expand(block, true));
@@ -59,15 +64,13 @@ export default class ContentBlockEditor extends abstractComponent {
     DomEventManager.addListener("click", (event) => this.onClick(event), this.element);
     DomEventManager.addListener("change", (event) => this.onChange(event), this.element);
     DomEventManager.addListener("input", (event) => this.onSearch(event), this.element);
-    DomEventManager.addListener("dragstart", (event) => this.onDragStart(event), this.element);
-    DomEventManager.addListener("dragover", (event) => this.onDragOver(event), this.element);
-    DomEventManager.addListener("drop", (event) => this.onDrop(event), this.element);
-    DomEventManager.addListener("dragend", () => this.onDragEnd(), this.element);
+    DomEventManager.addListener("component::sortable.move", (event) => this.onSortableMove(event), this.element);
+    DomEventManager.addListener("component::sortable.end", (event) => this.onSortableEnd(event), this.element);
+    DomEventManager.addListener("component::collection.change", (event) => this.onCollectionChange(event), this.element);
+    DomEventManager.addListener("confirm::accepted", (event) => this.onConfirm(event), this.element);
     if (this.addPanel) {
       this.addExternalListener("click", (event) => this.onClick(event), this.addPanel);
       this.addExternalListener("input", (event) => this.onSearch(event), this.addPanel);
-      this.addExternalListener("dragstart", (event) => this.onDragStart(event), this.addPanel);
-      this.addExternalListener("dragend", () => this.onDragEnd(), this.addPanel);
     }
     // An aside closed by its button, Escape or a click outside (Aside of design-bundle): no place chosen any more
     this.addExternalListener("component::close.finish", (event) => {
@@ -121,18 +124,6 @@ export default class ContentBlockEditor extends abstractComponent {
     }
     else if (button.hasAttribute("data-content-block-preview")) {
       this.preview(block, button.getAttribute("data-content-block-preview"));
-    }
-    else if (button.hasAttribute("data-content-block-delete")) {
-      this.remove(block);
-    }
-    else if (button.hasAttribute("data-content-block-row-add")) {
-      this.addRow(button.closest("[data-content-block-rows]"));
-    }
-    else if (button.hasAttribute("data-content-block-row-move")) {
-      this.moveRow(button.closest("[data-content-block-row]"), button.getAttribute("data-content-block-row-move"), button);
-    }
-    else if (button.hasAttribute("data-content-block-row-delete")) {
-      this.removeRow(button.closest("[data-content-block-row]"));
     }
     else if (button.hasAttribute("data-content-block-object-add")) {
       this.addObject(button.closest("[data-content-block-objects]"));
@@ -281,10 +272,10 @@ export default class ContentBlockEditor extends abstractComponent {
     this.announce(enabled ? "enabled" : "disabled", block);
   }
 
+  /**
+   * Deletes a block (confirmed by the component confirm of design-bundle: onConfirm()).
+   */
   remove(block) {
-    if (!window.confirm((this.labels.confirm_delete || "").replace("%name%", block.getAttribute("data-name") || ""))) {
-      return;
-    }
     const focus = ContentBlockEditor.nextBlock(block) || ContentBlockEditor.previousBlock(block);
     this.announce("removed", block);
     block.remove();
@@ -398,16 +389,16 @@ export default class ContentBlockEditor extends abstractComponent {
       });
       if (!copyRows || copyRows.classList.contains("is-group")) {
         // The row of a group exists in the copy: matched by its place
-        const sourceRow = sourceRows.querySelector(":scope > [data-content-block-rows-list] > [data-content-block-row]");
-        const copyRow = copyRows ? copyRows.querySelector(":scope > [data-content-block-rows-list] > [data-content-block-row]") : null;
+        const sourceRow = ContentBlockEditor.rowsOf(sourceRows)[0] ?? null;
+        const copyRow = ContentBlockEditor.rowsOf(copyRows)[0] ?? null;
         if (sourceRow && copyRow) {
           rowMap.set(sourceRow, copyRow);
           rowNames["[" + sourceRow.getAttribute("data-content-block-row") + "]"] = "[" + copyRow.getAttribute("data-content-block-row") + "]";
         }
         return;
       }
-      sourceRows.querySelectorAll(":scope > [data-content-block-rows-list] > [data-content-block-row]").forEach((row) => {
-        const copyRow = this.addRow(copyRows, false);
+      ContentBlockEditor.rowsOf(sourceRows).forEach((row) => {
+        const copyRow = this.addRow(copyRows);
         if (copyRow) {
           rowMap.set(row, copyRow);
           rowNames["[" + row.getAttribute("data-content-block-row") + "]"] = "[" + copyRow.getAttribute("data-content-block-row") + "]";
@@ -459,67 +450,41 @@ export default class ContentBlockEditor extends abstractComponent {
 
   /* ---------- Rows of the lists ---------- */
 
-  addRow(rows, focus = true) {
-    if (!rows) {
+  /**
+   * Adds a row to a list (its Austral:Form:Fields:Collection, initialized when it is not yet, e.g. in a copy of a block
+   * just created), null when the list is full.
+   */
+  addRow(rows) {
+    const element = rows ? rows.querySelector("[data-collection]") : null;
+    if (!element) {
       return null;
     }
-    const list = rows.querySelector(":scope > [data-content-block-rows-list]");
-    const template = rows.querySelector(":scope > template[data-content-block-row-prototype]");
-    const max = parseInt(rows.getAttribute("data-max") || "0", 10);
-    if (!list || !template || (max > 0 && list.children.length >= max)) {
-      return null;
+    if (!element.hasAttribute("data-component-collection-uuid")) {
+      Collection.initComponent();
     }
-    const placeholder = rows.getAttribute("data-content-block-rows");
-    const container = document.createElement("div");
-    container.innerHTML = template.innerHTML.split(placeholder).join(ContentBlockEditor.newKey());
-    const row = container.firstElementChild;
-    list.append(row);
-    this.refreshRows(rows);
-    if (focus) {
-      this.loadComponents();
-      row.querySelector("input, select, textarea")?.focus();
-    }
-    return row;
+    const collection = Config.getComponentByElement("collection", element);
+    const name = JSON.parse(element.getAttribute("data-collection") || "{}").keyname;
+    return collection ? collection.elementAdd(name) : null;
   }
 
-  moveRow(row, direction, button) {
-    const sibling = direction === "up" ? row.previousElementSibling : row.nextElementSibling;
-    if (!sibling) {
-      return;
-    }
-    if (direction === "up") {
-      sibling.before(row);
-    }
-    else {
-      sibling.after(row);
-    }
-    this.refreshRows(row.closest("[data-content-block-rows]"));
-    button.focus();
+  /**
+   * The rows of a list or a group, in their order: its own (not the rows of the lists inside them).
+   */
+  static rowsOf(rows) {
+    return rows ? Array.from(rows.querySelectorAll("[data-content-block-row]")).filter((row) => row.parentElement.closest("[data-content-block-rows]") === rows) : [];
   }
 
-  removeRow(row) {
-    const rows = row.closest("[data-content-block-rows]");
-    row.remove();
-    this.refreshRows(rows);
-  }
-
+  /**
+   * Writes again the positions of the rows of a list (after a row is added, moved or deleted).
+   */
   refreshRows(rows) {
-    if (!rows) {
-      return;
-    }
-    const list = rows.querySelector(":scope > [data-content-block-rows-list]");
-    Array.from(list ? list.children : []).forEach((row, index) => {
+    ContentBlockEditor.rowsOf(rows).forEach((row, index) => {
       // Its own input (in the row of a form-bundle field), not those of the rows of its lists
       const position = Array.from(row.querySelectorAll("[data-content-block-row-position]")).find((input) => input.closest("[data-content-block-row]") === row);
       if (position) {
         position.value = String(index);
       }
     });
-    const max = parseInt(rows.getAttribute("data-max") || "0", 10);
-    const add = rows.querySelector(":scope > [data-content-block-row-add]");
-    if (add && list) {
-      add.disabled = max > 0 && list.children.length >= max;
-    }
   }
 
   /* ---------- Objects of a field "objects" (ordered) ---------- */
@@ -671,83 +636,77 @@ export default class ContentBlockEditor extends abstractComponent {
     navigator.clipboard.writeText(select.value).then(() => this.say(select.value));
   }
 
-  /* ---------- Drag and drop ---------- */
+  /* ---------- Drag and drop (sortable lists of design-bundle) ---------- */
 
-  onDragStart(event) {
-    const handle = event.target.closest?.("[data-content-block-handle]");
-    const candidate = event.target.closest?.("[data-content-block-candidate-add]");
-    if (handle) {
-      const block = handle.closest("[data-content-block-block]");
-      this.dragged = {block, type: block.getAttribute("data-type")};
-      block.classList.add("is-dragged");
+  /**
+   * The type of a dragged element: a block, or a tile of the aside "add" (its candidate), null otherwise (a row).
+   */
+  static draggedType(item) {
+    if (item?.hasAttribute("data-content-block-block")) {
+      return item.getAttribute("data-type");
     }
-    else if (candidate) {
-      this.dragged = {block: null, type: candidate.getAttribute("data-content-block-candidate-add")};
-    }
-    else {
-      return;
-    }
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", this.dragged.type);
-  }
-
-  onDragOver(event) {
-    const zone = this.dropZone(event);
-    if (!zone) {
-      return;
-    }
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "move";
-    this.element.querySelectorAll(".is-drop-target").forEach((element) => element.classList.remove("is-drop-target"));
-    zone.classList.add("is-drop-target");
-  }
-
-  onDrop(event) {
-    const zone = this.dropZone(event);
-    if (!zone) {
-      return;
-    }
-    event.preventDefault();
-    const before = ContentBlockEditor.blocksOf(zone).find((block) => {
-      const box = block.getBoundingClientRect();
-      return event.clientY < box.top + box.height / 2 && block !== this.dragged.block;
-    });
-    const index = before ? ContentBlockEditor.blocksOf(zone).indexOf(before) : -1;
-    if (this.dragged.block) {
-      if (before) {
-        before.before(this.dragged.block);
-      }
-      else {
-        zone.append(this.dragged.block);
-      }
-      this.refresh();
-      this.announce("moved", this.dragged.block);
-    }
-    else {
-      this.target = {zone, index};
-      this.addCandidate(this.dragged.type);
-    }
-    this.onDragEnd();
-  }
-
-  onDragEnd() {
-    this.element.querySelectorAll(".is-drop-target, .is-dragged").forEach((element) => element.classList.remove("is-drop-target", "is-dragged"));
-    this.dragged = null;
+    return item?.querySelector("[data-content-block-candidate-add]")?.getAttribute("data-content-block-candidate-add") ?? null;
   }
 
   /**
-   * The zone under the pointer where the dragged block or candidate is allowed, null otherwise (and never inside the
-   * dragged block itself).
+   * A block or a candidate enters a place: refused when the place does not allow it, is not of this editor, or is
+   * inside the block itself.
    */
-  dropZone(event) {
-    if (!this.dragged) {
-      return null;
+  onSortableMove(event) {
+    const {item, to} = event.detail;
+    const type = ContentBlockEditor.draggedType(item);
+    if (type === null || !to?.hasAttribute("data-content-block-zone")) {
+      return;
     }
-    const zone = event.target.closest?.("[data-content-block-zone]");
-    if (!zone || !this.element.contains(zone) || (this.dragged.block && this.dragged.block.contains(zone))) {
-      return null;
+    if (!this.element.contains(to) || item.contains(to) || !(this.places[this.placeKey(to)] || []).includes(type)) {
+      event.preventDefault();
     }
-    return (this.places[this.placeKey(zone)] || []).includes(this.dragged.type) ? zone : null;
+  }
+
+  /**
+   * After a drop: a candidate (a copy of its tile) is replaced by its new block at its place; a block moved writes the
+   * structure again; a row moved writes the positions of its list again.
+   */
+  onSortableEnd(event) {
+    const {item, to, clone} = event.detail;
+    if (to?.hasAttribute("data-content-block-zone")) {
+      if (clone) {
+        const type = ContentBlockEditor.draggedType(item);
+        const index = ContentBlockEditor.blocksOf(to).filter((block) => block.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING).length;
+        item.remove();
+        this.target = {zone: to, index};
+        this.addCandidate(type);
+        return;
+      }
+      this.refresh();
+      this.announce("moved", item);
+      return;
+    }
+    const rows = to?.closest("[data-content-block-rows]");
+    if (rows && this.element.contains(rows)) {
+      this.refreshRows(rows);
+    }
+  }
+
+  /**
+   * A row added or deleted by the collection of a list: the positions of its rows; a new row gets the focus.
+   */
+  onCollectionChange(event) {
+    const rows = event.target.closest?.("[data-content-block-rows]");
+    this.refreshRows(rows);
+    if (event.detail?.action === "add") {
+      event.detail.entry?.querySelector("input:not([type='hidden']), select, textarea")?.focus();
+    }
+  }
+
+  /**
+   * The deletion of a block confirmed in the modal of the component confirm of design-bundle.
+   */
+  onConfirm(event) {
+    const button = event.detail?.button;
+    if (button?.hasAttribute("data-content-block-delete")) {
+      this.remove(button.closest("[data-content-block-block]"));
+    }
   }
 
   /* ---------- Structure ---------- */

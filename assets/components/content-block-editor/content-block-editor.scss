@@ -39,8 +39,7 @@
   gap: var(--margin-sm);
 }
 
-// Places where blocks go: a column of blocks; its state while a block is dragged (is-empty, is-drop-target) is only a
-// class (no styles of its own)
+// Places where blocks go: a column of blocks (a sortable list of design-bundle); is-empty without block
 .content-block-zone {
   @include flex.display();
   @include flex.direction(column);
@@ -68,8 +67,7 @@
 .content-block-block {
   position: relative;
 
-  &.is-disabled,
-  &.is-dragged {
+  &.is-disabled {
     opacity: 0.6;
   }
 }
@@ -92,8 +90,7 @@
 }
 
 // Toolbar (in the actions of the card): on hover and keyboard focus, always on a touch screen
-.content-block-block-toolbar,
-.content-block-row-toolbar {
+.content-block-block-toolbar {
   @include flex.display();
   @include flex.align-items(center);
   gap: var(--margin-3xs);
@@ -102,15 +99,12 @@
 }
 
 .content-block-block:hover > .card-area > .card-header .content-block-block-toolbar,
-.content-block-block > .card-area > .card-header:focus-within .content-block-block-toolbar,
-.content-block-row:hover > .content-block-row-toolbar,
-.content-block-row:focus-within > .content-block-row-toolbar {
+.content-block-block > .card-area > .card-header:focus-within .content-block-block-toolbar {
   opacity: 1;
 }
 
 @media (hover: none) {
   .content-block-block-toolbar,
-  .content-block-row-toolbar,
   .content-block-insert {
     opacity: 1;
   }
@@ -129,8 +123,8 @@
 }
 
 // A group lays out its children in a column (default) or in a row (option "direction" of the group field)
-// (the rows of the layout of the form of the row: its fieldset, design-bundle)
-.content-block-rows.is-direction-row > .content-block-rows-list > .content-block-row > .content-block-row-fields > .fieldset > .fieldset-content > .fieldset-fields > .fields-rows-container {
+// (the rows of the layout of the form of the row, without fieldset: FormMapperFields)
+.content-block-rows.is-direction-row > .content-block-rows-list > .content-block-row > .content-block-row-fields > .fields-rows-container {
   @include flex.direction(row);
   @include flex.wrap(wrap);
 
@@ -147,7 +141,7 @@
   gap: var(--margin-xs);
 }
 
-// Rows of a list or a group
+// Rows of a group (the rows of a list are the entries of an Austral:Form:Fields:Collection)
 .content-block-rows-list {
   @include flex.display();
   @include flex.direction(column);
@@ -160,10 +154,6 @@
   @include flex.display();
   @include flex.direction(column);
   gap: var(--margin-3xs);
-}
-
-.content-block-row-toolbar {
-  @include flex.justify-content(flex-end);
 }
 
 // Asides of the editor (Austral:Aside: position, size, opening, header): the aside "add" is moved to the end of the
@@ -229,8 +219,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .content-block-insert,
-  .content-block-block-toolbar,
-  .content-block-row-toolbar {
+  .content-block-block-toolbar {
     transition: none;
   }
 }

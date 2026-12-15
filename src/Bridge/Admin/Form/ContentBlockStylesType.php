@@ -94,16 +94,17 @@ final class ContentBlockStylesType extends AbstractType
         continue;
       }
       $default = \is_string($definition['default'] ?? null) && \in_array($definition['default'], $choices, true) ? $definition['default'] : null;
-      $mapper->add(SelectField::create($axis, $choices, [
-        'label' => "content_block.style_axes.{$axis}.label",
-        'required' => false,
-        'mapped' => false,
-        'form_options' => [
-          'choice_translation_domain' => false,
-          'placeholder' => null === $default ? 'content_block.editor.styles.none' : false,
-          'data' => null !== $component ? $this->stored($component, $axis, ComponentInterface::BASE_BREAKPOINT) ?? $default : $default,
-        ],
-      ]));
+      $mapper
+          ->add(SelectField::create($axis, $choices, [
+            'label' => "content_block.style_axes.{$axis}.label",
+            'required' => false,
+            'mapped' => false,
+            'form_options' => [
+              'choice_translation_domain' => false,
+              'placeholder' => null === $default ? 'content_block.editor.styles.none' : false,
+              'data' => null !== $component ? $this->stored($component, $axis, ComponentInterface::BASE_BREAKPOINT) ?? $default : $default,
+            ],
+          ]));
       if ($state->isResponsive($axis))
       {
         $this->addBreakpoints($mapper, $axis, $choices, $default, $component, $state);

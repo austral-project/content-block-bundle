@@ -109,8 +109,13 @@ class ValueFormFactory
     $root = null === $parent;
     foreach ($fields as $field)
     {
-      // The variants of the field: the editor shows the values of the variant chosen (first level only)
-      $rowAttr = $root ? ['data-content-block-variants' => implode(' ', array_map('strval', $field->getVariants())), 'data-field-type' => (string) $field->getType()] : [];
+      // The type of the field (class content-block-field-<type> of its row); the variants of the field: the editor shows
+      // the values of the variant chosen (first level only)
+      $rowAttr = ['data-field-type' => (string) $field->getType()];
+      if ($root)
+      {
+        $rowAttr['data-content-block-variants'] = implode(' ', array_map('strval', $field->getVariants()));
+      }
       if ($root && SeparateType::getName() === $field->getType())
       {
         $mapper->add(TemplateField::create(SeparateType::getName().'_'.$field->getId(), self::SEPARATE_TEMPLATE, [], ['field' => $field, 'row_attr' => $rowAttr]));
@@ -252,7 +257,7 @@ class ValueFormFactory
     $context = new FieldFormContext($field, $type, $this->options($type, $field), $value);
     $fieldBuilder = $this->builders->get($type::getName());
     $mapper = $this->mapperFactory->create(self::MAPPER_NAME, $value::class, $value, static function (FormMapper $mapper) use ($fieldBuilder, $context): void {
-      $mapper->setTranslationDomain('austral');
+      $mapper->setTranslationDomain('austral')->setDefaultFieldsetWrapped(false);
       $fieldBuilder->build($mapper, $context);
     });
 
