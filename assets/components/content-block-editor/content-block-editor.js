@@ -72,6 +72,13 @@ export default class ContentBlockEditor extends abstractComponent {
       this.addExternalListener("click", (event) => this.onClick(event), this.addPanel);
       this.addExternalListener("input", (event) => this.onSearch(event), this.addPanel);
     }
+    // The preview closed: its iframe emptied
+    const previewModal = this.element.querySelector("[data-content-block-preview-modal]");
+    if (previewModal) {
+      this.addExternalListener("modal::" + previewModal.id + "::close.finish", () => {
+        previewModal.querySelector("[data-content-block-preview-frame]")?.removeAttribute("src");
+      }, document);
+    }
     // An aside closed by its button, Escape or a click outside (Aside of design-bundle): no place chosen any more
     this.addExternalListener("component::close.finish", (event) => {
       if (event.detail?.component?.element === this.addPanel) {
@@ -606,26 +613,21 @@ export default class ContentBlockEditor extends abstractComponent {
 
   /* ---------- Preview ---------- */
 
+  /**
+   * Opens the preview of a block in the Austral:Modal "full" of the editor (design-bundle): its iframe (sandbox: no
+   * script, no form, no navigation of the admin) loads the URL of the block, emptied when the modal is closed.
+   */
   preview(block, url) {
-    const dialog = document.createElement("dialog");
-    dialog.className = "content-block-preview-dialog";
-    dialog.setAttribute("aria-label", block.getAttribute("data-name") || "");
-    // Its close button: an Austral:Button of the page (template [data-content-block-preview-close])
-    const close = ContentBlockEditor.fromTemplate(this.element.querySelector(":scope > template[data-content-block-preview-close]"));
-    if (!close) {
+    const modal = this.element.querySelector("[data-content-block-preview-modal]");
+    const frame = modal?.querySelector("[data-content-block-preview-frame]");
+    if (!frame) {
       return;
     }
-    const frame = document.createElement("iframe");
-    // No script, no form, no navigation of the admin in the preview
-    frame.setAttribute("sandbox", "");
-    frame.setAttribute("referrerpolicy", "same-origin");
-    frame.title = block.getAttribute("data-name") || "";
+    const name = block.getAttribute("data-name") || "";
+    modal.setAttribute("aria-label", name);
+    frame.title = name;
     frame.src = url;
-    dialog.append(close, frame);
-    close.addEventListener("click", () => dialog.close());
-    dialog.addEventListener("close", () => dialog.remove());
-    document.body.append(dialog);
-    dialog.showModal();
+    DomEventManager.dispatch("modal::" + modal.id + "::open");
   }
 
   copyInternalLink(button) {

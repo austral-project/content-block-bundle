@@ -1,7 +1,12 @@
-# Rule of the uploads of the images of the EditorComponent and LibraryTranslate entities (configName editor_component,
-# as in 3.x), merged with the rules of the application by entity-file-bundle (EntityFileCompiler): the application
-# changes it in austral_entity_file.uploads.editor_component. The image and the file of the values of the blocks
-# (ComponentValue) use the default rules of entity-file-bundle: default_image and default_file.
+# Rules of the uploads of content-block-bundle, merged with the rules of the application by entity-file-bundle
+# (EntityFileCompiler): the application changes them in austral_entity_file.uploads.<rule>.
+# - editor_component: the images of the EditorComponent and LibraryTranslate entities (as in 3.x);
+# - content_block_file: the file of the values of the blocks (ComponentValue::file), the documents, PRIVATE: stored in
+#   austral_entity_file.private.path and sent after a vote on AUSTRAL_FILE_ACCESS (the protection of the URL of the
+#   page that carries the block, with seo-bundle). The size and the MIME types are the ones of default_file. Set
+#   "visibility: public" in the application to keep them public, then run austral:entity-file:visibility.
+# The image of the values of the blocks (ComponentValue::image) uses the default rule of entity-file-bundle
+# default_image: public.
 parameters:
 
   austral_entity_file.uploads.content_block_bundle:
@@ -15,3 +20,33 @@ parameters:
         - 'image/gif'
         - 'image/svg'
         - 'image/svg+xml'
+    content_block_file:
+      visibility: private
+      size:
+        max: "100M"
+      mimeTypes:
+        - 'image/jpg'
+        - 'image/jpeg'
+        - 'image/png'
+        - 'image/gif'
+        - 'image/tiff'
+        - 'image/webp'
+        - 'image/svg+xml'
+        - 'image/heif'
+        - 'image/heic'
+        - 'image/heif-sequence'
+        - 'image/heic-sequence'
+        - 'application/pdf'
+        - 'application/x-pdf'
+        - 'application/acrobat'
+        - 'applications/vnd.pdf'
+        - 'text/pdf'
+        - 'text/x-pdf'
+        - 'application/postscript'
+        - 'application/eps'
+        - 'application/x-eps'
+        - 'image/eps'
+        - 'image/x-eps'
+        - 'application/zip'
+        - 'application/x-rar-compressed'
+        - 'application/octet-stream'

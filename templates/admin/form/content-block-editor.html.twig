@@ -23,7 +23,8 @@
  #   (its label: austral_content_block.categories) as Austral:Tiles buttons with their picture or picto, a search;
  # - <template data-content-block-prototype="ec:<id>">: a new block of a candidate (name __block__);
  #   <template data-content-block-insert-prototype>: the button "+" between two blocks;
- #   <template data-content-block-preview-close>: the close button of the preview.
+ #   the preview of a block: an Austral:Modal "full" of design-bundle (data-content-block-preview-modal), its iframe
+ #   [data-content-block-preview-frame] (sandbox: no script, no form) loaded by the button of the block.
  #
  # The forms are rendered by form_widget(): a block, a row, the values, the styles, an entry of the fields of an
  # EditorComponent are Austral forms (form-bundle) whose content is the layout of their FormMapper, rendered by the
@@ -85,7 +86,9 @@
           <template data-content-block-prototype="{{ key }}">{{- editor.block(prototype, {}, {}, state) -}}</template>
         {%- endfor -%}
         <template data-content-block-insert-prototype="">{{- editor.icon_button('content_block.editor.add_block'|trans({}, 'austral'), 'austral-picto/plus', {class: 'content-block-insert', 'data-content-block-add': ''}) -}}</template>
-        <template data-content-block-preview-close="">{{- editor.icon_button('content_block.editor.actions.close'|trans({}, 'austral'), 'austral-picto/cross', {class: 'content-block-preview-close'}) -}}</template>
+        <twig:Austral:Modal modalId="{{ id ~ '_preview' }}" theme="full" hasLoader="{{ false }}" classValue="content-block-preview-modal" data-content-block-preview-modal="">
+          <twig:block name="content"><iframe class="content-block-preview-frame" title="" sandbox="" referrerpolicy="same-origin" data-content-block-preview-frame=""></iframe></twig:block>
+        </twig:Austral:Modal>
         <div class="content-block-editor-live visually-hidden" aria-live="polite" data-content-block-live=""></div>
       </div>
       {%- do form.blocks.setRendered() -%}
@@ -246,9 +249,8 @@
   {%- endset -%}
   <twig:Austral:Card id="{{ id ~ '_card' }}" class="content-block-field-entry" titleTag="span" open="{{ true }}" collapsible="{{ true }}" data-content-block-field-entry="{{ type }}" data-content-block-field-ref="{{ ref }}">
     <twig:block name="header">
-      <twig:Austral:Tag class="content-block-field-entry-type" value="{{ type_label }}" size="sm">
-        <twig:block name="picto"><twig:Austral:Picto name="{{ field_picto }}"/></twig:block>
-      </twig:Austral:Tag>
+      <twig:Austral:Picto name="{{ field_picto }}" size="md"/>
+      <twig:Austral:Title htmlTag="span" size="md" value="{{ type_label }}" />
     </twig:block>
     <twig:block name="actions">
       {%- if values > 0 -%}

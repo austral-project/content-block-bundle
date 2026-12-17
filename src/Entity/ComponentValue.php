@@ -31,9 +31,11 @@ use Ramsey\Uuid\Uuid;
 /**
  * Austral ComponentValue Entity.
  *
- * Value of a field in a block. The image and the file are uploaded by entity-file-bundle (rules default_image and
- * default_file, as in 3.x), their names shown to the visitor and the alt of the image are in data (keys
- * imageReelname, imageAlt… see ComponentValueInterface).
+ * Value of a field in a block. The image and the file are uploaded by entity-file-bundle: the image with the public
+ * rule default_image (as in 3.x), the file (documents) with the private rule content_block_file of the bundle
+ * (config/austral_entity_file.yaml), sent after a vote on AUSTRAL_FILE_ACCESS (owner: Listener\FileOwnerListener).
+ * Their names shown to the visitor and the alt of the image are in data (keys imageReelname, imageAlt… see
+ * ComponentValueInterface).
  *
  * @template T of object
  *
@@ -136,7 +138,7 @@ abstract class ComponentValue extends Entity implements ComponentValueInterface,
    * @var string|null
    */
   #[ORM\Column(name: 'file', type: 'string', length: 255, nullable: true)]
-  #[AustralFile\UploadParameters(configName: 'default_file', virtualNameField: 'fileReelname')]
+  #[AustralFile\UploadParameters(configName: 'content_block_file', virtualNameField: 'fileReelname')]
   protected ?string $file = null;
 
   /**

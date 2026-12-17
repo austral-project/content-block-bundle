@@ -297,6 +297,7 @@ content_block:
     restrictions:
       include:                                  Only there
       exclude:                                  Never there
+      all:                                      All
     styles:
       enabled:                                  Used by this component
       values:                                   Values allowed
@@ -319,11 +320,11 @@ content_block:
       variants:                                 'Versions of the block showing more or fewer fields (e.g. simple, advanced); one is the default.'
       styles:                                   'Choose the axes used by the component, their values and one default value.'
       accepts:                                  'What a container accepts (empty: every block). A slot of a layout block has its own settings, on its group field.'
-      restrictions:                             'Where the block may go: owner class (short name or "all"), owner id ("all"), area and container ("all").'
-      restriction_owner:                        'Short classname of the owner (Page, Service…) or "all".'
+      restrictions:                             'Where the block may go: owner class, owner object, area (austral_content_block.areas) and container; "All" matches every value.'
+      restriction_owner:                        'Class of the owner (Page, Service…): its objects and its areas are offered next.'
       field_keyname:                            'Letters, digits, "_", "-": the name of the value in the templates.'
       field_variants:                           'Keynames of the variants separated by commas; empty: always shown.'
-      tags:                                     'HTML tags the editor can choose for the title, separated by commas (e.g. h2, h3, p); the first one is the default.'
+      tags:                                     'HTML tags the editor can choose for the title; the first one checked, in the order of the list, is the default. None checked: h2 to h6, p and span.'
       choices:                                  'One choice per line, written "value: Label" (e.g. "red: Red"); a value alone is also its label.'
       ratio:                                    'Proportions (width:height) of the video, the embedded page or the map: a value of the style axis "ratio" of the design system (e.g. square, widescreen). Empty: the default proportions.'
       palette:                                  'Names of the colors of the design system the editor can choose, separated by commas (e.g. primary, secondary). Empty: every color.'
@@ -442,3 +443,15 @@ errors:
 actions:
   picture:
     edit:                                       Edit the file
+
+configuration:
+  descriptions:
+    content_block:                              "The areas of the owners of content blocks (austral_content_block.areas): the area \"master\" is always declared."
+  categories:
+    content_block:                              "Content blocks"
+  check:
+    content_block:
+      areas:
+        title:                                  "Areas of the owners"
+        master:                                 "Declared for every owner"
+        undeclared:                             "This area has blocks but is not declared for this owner: the blocks are no longer edited. Add it to austral_content_block.areas or move its blocks."

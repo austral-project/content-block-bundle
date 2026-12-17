@@ -22,6 +22,7 @@ use Austral\ContentBlockBundle\Entity\Interfaces\ComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\ContentBlockBundle\Link\LinkPlaceholderResolver;
 use Austral\ContentBlockBundle\Loader\ComponentLoader;
+use Austral\ContentBlockBundle\Owner\OwnerClassResolver;
 use Austral\ContentBlockBundle\Render\ContentBlockRenderer;
 use Austral\ContentBlockBundle\Render\RenderContextFactory;
 use Austral\ContentBlockBundle\Tree\Block;
@@ -72,6 +73,7 @@ final class ContentBlockPreviewAdmin extends Admin
    * @param ModuleRegistry          $modules
    * @param ModuleAccess            $moduleAccess
    * @param Environment             $twig
+   * @param OwnerClassResolver      $ownerClassResolver
    */
   public function __construct(
     private readonly EntityManagerInterface $entityManager,
@@ -82,6 +84,7 @@ final class ContentBlockPreviewAdmin extends Admin
     private readonly ModuleRegistry $modules,
     private readonly ModuleAccess $moduleAccess,
     private readonly Environment $twig,
+    private readonly OwnerClassResolver $ownerClassResolver,
   ) {
   }
 
@@ -135,17 +138,10 @@ final class ContentBlockPreviewAdmin extends Admin
     {
       return null;
     }
-    foreach ($this->entityManager->getMetadataFactory()->getAllMetadata() as $metadata)
-    {
-      if (!$metadata->isMappedSuperclass && $metadata->getReflectionClass()->getShortName() === $classname && is_a($metadata->getName(), ComponentsInterface::class, true))
-      {
-        $owner = $this->entityManager->find($metadata->getName(), $id);
+    $class = $this->ownerClassResolver->resolve($classname);
+    $owner = null !== $class ? $this->entityManager->find($class, $id) : null;
 
-        return $owner instanceof ComponentsInterface ? $owner : null;
-      }
-    }
-
-    return null;
+    return $owner instanceof ComponentsInterface ? $owner : null;
   }
 
   /**

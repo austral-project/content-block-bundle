@@ -194,12 +194,33 @@ services:
 
   Austral\ContentBlockBundle\Owner\OwnerResolver: ~
 
+  ##### Class of an owner of blocks by its short classname, read once from the metadata of Doctrine (they do not change
+  ##### while the application runs): no kernel.reset
+  Austral\ContentBlockBundle\Owner\OwnerClassResolver:
+    arguments:
+      $entityManager: '@doctrine.orm.entity_manager'
+
+  ##### Owner of the image and the file of a value of a block, asked by the voters of the private files
+  ##### (FileOwnerEvent of entity-file-bundle, voter AUSTRAL_FILE_ACCESS of seo-bundle)
+  Austral\ContentBlockBundle\Listener\FileOwnerListener:
+    arguments:
+      $entityManager:      '@doctrine.orm.entity_manager'
+      $ownerClassResolver: '@Austral\ContentBlockBundle\Owner\OwnerClassResolver'
+      $logger:             '@?logger'
+    tags:
+      - { name: kernel.event_listener, event: 'austral.entity_file.file_owner', method: fileOwner }
+
   ##### Data providers of the dynamic blocks: found by their name (static getName()), called at each render. The data
   ##### providers of the application are tagged by autoconfiguration (DataProviderInterface).
   Austral\ContentBlockBundle\DataProvider\DataProviderRegistry:
     arguments:
       $providers: !tagged_locator { tag: austral_content_block.data_provider, index_by: name, default_index_method: getName }
       $logger:    '@?logger'
+
+  ##### Areas of the owners (austral_content_block.areas)
+  Austral\ContentBlockBundle\Area\AreaRegistry:
+    arguments:
+      $areas: '%austral_content_block.areas%'
 
   ##### What can go where (admin)
   Austral\ContentBlockBundle\Placement\PlacementRules:

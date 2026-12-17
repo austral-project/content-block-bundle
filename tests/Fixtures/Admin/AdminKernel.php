@@ -140,6 +140,8 @@ final class AdminKernel extends Kernel
           'resolve_target_entities' => [UserInterface::class => User::class, RoleInterface::class => Role::class, GroupInterface::class => Group::class],
         ],
       ]);
+      // The documents of the blocks are private (rule content_block_file): their folder, outside of the public folder
+      $container->loadFromExtension('austral_entity_file', ['private' => ['path' => sys_get_temp_dir().'/austral-content-block-admin-tests/storage']]);
       $container->loadFromExtension('austral_cache', []);
       $container->loadFromExtension('austral_content_block', [
         'entities' => [
@@ -153,6 +155,7 @@ final class AdminKernel extends Kernel
           'navigation_translate' => Entity\NavigationTranslate::class,
         ],
         'cache' => ['enabled' => true],
+        'areas' => ['WebPage' => ['sidebar']],
       ]);
       $container->loadFromExtension('austral_security', [
         'entities' => ['user' => User::class, 'role' => Role::class, 'group' => Group::class],

@@ -17,12 +17,14 @@ use Austral\AdminBundle\AustralAdminBundle;
 use Austral\CacheBundle\AustralCacheBundle;
 use Austral\CacheBundle\Cache\RenderCache;
 use Austral\CacheBundle\Event\CacheRebuildEvent;
+use Austral\ContentBlockBundle\Area\AreaRegistry;
 use Austral\ContentBlockBundle\AustralContentBlockBundle;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockCacheAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockPreviewAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\EditorComponentAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\LibraryAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\NavigationAdmin;
+use Austral\ContentBlockBundle\Bridge\Admin\Admin\RestrictionChoicesAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorStateFactory;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\LinkFieldFormBuilder;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormBuilderInterface;
@@ -35,8 +37,11 @@ use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockRowType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockStylesType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\EditorComponentFieldType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\StyleAxesType;
+use Austral\ContentBlockBundle\Bridge\Admin\Listener\AreasCheckListener;
 use Austral\ContentBlockBundle\Bridge\Admin\Listener\EditorSaveListener;
 use Austral\ContentBlockBundle\Bridge\Admin\Listener\InUseExceptionListener;
+use Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionChoices;
+use Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder;
 use Austral\ContentBlockBundle\Bridge\Domain\DomainFilterListener;
 use Austral\ContentBlockBundle\Bridge\Domain\DomainProvider;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItem;
@@ -92,10 +97,12 @@ use Austral\ContentBlockBundle\Link\LinkPlaceholderResolver;
 use Austral\ContentBlockBundle\Link\LinkSigner;
 use Austral\ContentBlockBundle\Listener\DoctrineListener;
 use Austral\ContentBlockBundle\Listener\EntityMappingListener;
+use Austral\ContentBlockBundle\Listener\FileOwnerListener;
 use Austral\ContentBlockBundle\Loader\ComponentLoader;
 use Austral\ContentBlockBundle\Loader\LibraryLoader;
 use Austral\ContentBlockBundle\Media\ImageUrlGenerator;
 use Austral\ContentBlockBundle\Object\ObjectResolver;
+use Austral\ContentBlockBundle\Owner\OwnerClassResolver;
 use Austral\ContentBlockBundle\Owner\OwnerResolver;
 use Austral\ContentBlockBundle\Placement\PlacementRules;
 use Austral\ContentBlockBundle\Render\ContentBlockRenderer;
@@ -115,6 +122,9 @@ use Austral\ContentBlockBundle\Video\VideoUrlParser;
 use Austral\DomainBundle\Services\DomainsManagement;
 use Austral\EntityBundle\Event\EntityMappingEvent;
 use Austral\EntityBundle\Mapping\Mapping;
+use Austral\EntityFileBundle\DependencyInjection\AustralEntityFileExtension;
+use Austral\EntityFileBundle\DependencyInjection\Compiler\EntityFileCompiler;
+use Austral\EntityFileBundle\Event\FileOwnerEvent;
 use Austral\EntityFileBundle\File\Link\Generator;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -176,10 +186,10 @@ final class ContainerTest extends TestCase
   private const array RESET_SERVICES = [DoctrineListener::class, LinkPlaceholderResolver::class, ObjectResolver::class, ContentBlockRenderer::class];
 
   /**
-   * Services that keep values read once for the whole application (the targets of the mapping of the entities):
-   * never reset, the only mutable properties allowed.
+   * Services that keep values read once for the whole application (the targets of the mapping of the entities, the
+   * classes of the owners of blocks in the metadata of Doctrine): never reset, the only mutable properties allowed.
    */
-  private const array MEMO_PROPERTIES = [ContentBlockTargets::class => ['targets']];
+  private const array MEMO_PROPERTIES = [ContentBlockTargets::class => ['targets'], OwnerClassResolver::class => ['classes']];
 
   /**
    * The built-in field types (tag austral_content_block.field_type).
@@ -254,7 +264,7 @@ final class ContainerTest extends TestCase
    */
   public function testTheAdminBridgeIsLoadedOnlyWithAdminBundle(): void
   {
-    $admins = [EditorComponentAdmin::class, LibraryAdmin::class, NavigationAdmin::class, ContentBlockCacheAdmin::class, ContentBlockPreviewAdmin::class];
+    $admins = [EditorComponentAdmin::class, LibraryAdmin::class, NavigationAdmin::class, ContentBlockCacheAdmin::class, ContentBlockPreviewAdmin::class, RestrictionChoicesAdmin::class];
     $without = self::loadExtension();
     foreach (array_keys($without->getDefinitions()) as $id)
     {
@@ -275,13 +285,16 @@ final class ContainerTest extends TestCase
     {
       self::assertTrue($with->getDefinition("austral.entity_manager.content_block.{$name}")->isPublic(), 'Fetched by its name by the admin.');
     }
-    foreach ([EditorStateFactory::class, TargetChoices::class] as $id)
+    foreach ([EditorStateFactory::class, TargetChoices::class, RestrictionChoices::class] as $id)
     {
       self::assertSame([['method' => 'reset']], $with->getDefinition($id)->getTag('kernel.reset'), $id);
       self::assertContains(ResetInterface::class, class_implements($id), $id);
     }
     self::assertTrue($with->getDefinition(EditorSaveListener::class)->hasTag('kernel.event_listener'));
     self::assertTrue($with->getDefinition(InUseExceptionListener::class)->hasTag('kernel.event_listener'));
+    self::assertSame([['event' => 'austral.admin.configuration_check', 'method' => 'configurationCheck']], $with->getDefinition(AreasCheckListener::class)->getTag('kernel.event_listener'), 'The areas on the configuration page.');
+    self::assertSame('%austral_content_block.areas%', $with->getDefinition(AreaRegistry::class)->getArgument('$areas'));
+    self::assertSame('%kernel.debug%', $with->getDefinition(ContentBlockEditorType::class)->getArgument('$debug'), 'An area not declared: an exception in debug.');
     self::assertArrayHasKey(FieldFormBuilderInterface::class, $with->getAutoconfiguredInstanceof(), 'The builders of the application.');
     self::assertTrue($with->getAutoconfiguredInstanceof()[FieldFormBuilderInterface::class]->hasTag(FieldFormBuilderInterface::TAG));
     self::assertFalse($with->hasDefinition(GraphicItemFieldFormBuilder::class));
@@ -672,6 +685,55 @@ final class ContainerTest extends TestCase
   }
 
   /**
+   * testTheOwnerOfTheFilesOfTheBlocksIsGivenToTheVoters
+   * The listener answers the FileOwnerEvent of entity-file-bundle (asked by the voter AUSTRAL_FILE_ACCESS of seo-bundle).
+   *
+   * @return void
+   */
+  public function testTheOwnerOfTheFilesOfTheBlocksIsGivenToTheVoters(): void
+  {
+    $container = self::loadExtension();
+
+    $listener = $container->getDefinition(FileOwnerListener::class);
+    self::assertSame([['event' => FileOwnerEvent::NAME, 'method' => 'fileOwner']], $listener->getTag('kernel.event_listener'));
+    self::assertSame('austral.entity_file.file_owner', FileOwnerEvent::NAME);
+    self::assertSame('doctrine.orm.entity_manager', (string) $listener->getArgument('$entityManager'));
+    self::assertSame(OwnerClassResolver::class, (string) $listener->getArgument('$ownerClassResolver'));
+    $logger = $listener->getArgument('$logger');
+    self::assertInstanceOf(Reference::class, $logger);
+    self::assertSame(ContainerInterface::IGNORE_ON_INVALID_REFERENCE, $logger->getInvalidBehavior());
+    self::assertSame('doctrine.orm.entity_manager', (string) $container->getDefinition(OwnerClassResolver::class)->getArgument('$entityManager'));
+    self::assertFalse($container->getDefinition(OwnerClassResolver::class)->hasTag('kernel.reset'), 'The metadata of Doctrine do not change.');
+
+    $admin = self::loadExtension(withAdmin: true);
+    self::assertSame(OwnerClassResolver::class, (string) $admin->getDefinition(ContentBlockPreviewAdmin::class)->getArgument('$ownerClassResolver'));
+    self::assertSame(OwnerClassResolver::class, (string) $admin->getDefinition(UsageFinder::class)->getArgument('$ownerClassResolver'));
+  }
+
+  /**
+   * testTheDocumentsOfTheBlocksArePrivateByDefault
+   * The rule content_block_file (file of the values of the blocks) is private, with the size and the types of
+   * default_file; the application can set it back to public.
+   *
+   * @return void
+   */
+  public function testTheDocumentsOfTheBlocksArePrivateByDefault(): void
+  {
+    $uploads = self::uploads([]);
+    $rule = $uploads['content_block_file'] ?? null;
+    self::assertIsArray($rule);
+    self::assertSame('private', $rule['visibility']);
+    self::assertSame($uploads['default_file']['size'], $rule['size']);
+    self::assertSame(array_values(array_unique($uploads['default_file']['mimeTypes'])), $rule['mimeTypes'], 'The types of default_file.');
+    self::assertArrayNotHasKey('visibility', $uploads['default_image'], 'The images stay public.');
+
+    $public = self::uploads([['uploads' => ['content_block_file' => ['visibility' => 'public']]]])['content_block_file'];
+    self::assertSame('public', $public['visibility'], 'The configuration of the application wins.');
+    self::assertSame($rule['size'], $public['size']);
+    self::assertSame($rule['mimeTypes'], $public['mimeTypes'], 'Only the visibility changes.');
+  }
+
+  /**
    * testTheInterfacesOfTheAssociationsAreResolvedToTheEntitiesOfTheApplication
    *
    * @return void
@@ -764,7 +826,10 @@ final class ContainerTest extends TestCase
       NoDomainProvider::class,
       LibraryLoader::class,
       OwnerResolver::class,
+      OwnerClassResolver::class,
+      FileOwnerListener::class,
       DataProviderRegistry::class,
+      AreaRegistry::class,
       PlacementRules::class,
       TemplateResolver::class,
       RenderContextFactory::class,
@@ -839,6 +904,26 @@ final class ContainerTest extends TestCase
     new AustralContentBlockExtension()->load($configs, $container);
 
     return $container;
+  }
+
+  /**
+   * uploads
+   * The rules of the uploads after the merge of entity-file-bundle (EntityFileCompiler): the rules of the bundles, then
+   * the configuration of the application.
+   *
+   * @param list<array<string, mixed>> $entityFileConfigs
+   *
+   * @return array<string, array<string, mixed>>
+   */
+  private static function uploads(array $entityFileConfigs): array
+  {
+    $container = self::loadExtension();
+    new AustralEntityFileExtension()->load($entityFileConfigs, $container);
+    new EntityFileCompiler()->process($container);
+    $uploads = $container->getParameter('austral_entity_file.uploads');
+    self::assertIsArray($uploads);
+
+    return $uploads;
   }
 
   /**

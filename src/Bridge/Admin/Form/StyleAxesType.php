@@ -87,8 +87,8 @@ final class StyleAxesType extends AbstractType
           'form_options' => ['property_path' => '[enabled]'],
           'attr' => [
             'data-view-by-choices-parent' => '.form-container',
-            'data-view-by-choices-children' => "view-element-by-choices-styles-choices-{$axis}",
-            'data-view-by-choices' => (string) json_encode([true => "styles-choices-{$axis}", false => '']),
+            'data-view-by-choices-children' => ".view-element-by-choices-styles-choices-{$axis}",
+            'data-view-by-choices' => (string) json_encode([true => "styles-choices-{$axis}"]),
           ],
         ]))
         ->addGroup("styles_choices_{$axis}")

@@ -297,6 +297,7 @@ content_block:
     restrictions:
       include:                                  Seulement là
       exclude:                                  Jamais là
+      all:                                      Tous
     styles:
       enabled:                                  Utilisé par ce composant
       values:                                   Valeurs autorisées
@@ -319,11 +320,11 @@ content_block:
       variants:                                 'Versions du bloc qui affichent plus ou moins de champs (ex. simple, avancé) ; une est la valeur par défaut.'
       styles:                                   'Choisissez les axes utilisés par le composant, leurs valeurs et une valeur par défaut.'
       accepts:                                  "Ce qu'un conteneur accepte (vide : tous les blocs). Un emplacement d'un bloc de mise en page a ses propres réglages, sur son champ groupe."
-      restrictions:                             'Où le bloc peut aller : classe de l''objet porteur (nom court ou « all »), id (« all »), zone et conteneur (« all »).'
-      restriction_owner:                        "Nom court de la classe de l'objet porteur (Page, Service…) ou « all »."
+      restrictions:                             'Où le bloc peut aller : classe de l''objet porteur, objet, zone (austral_content_block.areas) et conteneur ; « Tous » correspond à toutes les valeurs.'
+      restriction_owner:                        "Classe de l'objet porteur (Page, Service…) : ses objets et ses zones sont proposés ensuite."
       field_keyname:                            'Lettres, chiffres, « _ », « - » : le nom de la valeur dans les templates.'
       field_variants:                           'Clés des variantes séparées par des virgules ; vide : toujours affiché.'
-      tags:                                     'Balises HTML que le contributeur peut choisir pour le titre, séparées par des virgules (ex. h2, h3, p) ; la première est celle par défaut.'
+      tags:                                     'Balises HTML que le contributeur peut choisir pour le titre ; la première cochée, dans l''ordre de la liste, est celle par défaut. Aucune cochée : h2 à h6, p et span.'
       choices:                                  'Un choix par ligne, écrit « valeur: Libellé » (ex. « rouge: Rouge ») ; une valeur seule est aussi son libellé.'
       ratio:                                    "Proportions (largeur:hauteur) de la vidéo, de la page intégrée ou de la carte : une valeur de l'axe de style « ratio » du design system (ex. square, widescreen). Vide : les proportions par défaut."
       palette:                                  'Noms des couleurs du design system que le contributeur peut choisir, séparés par des virgules (ex. primary, secondary). Vide : toutes les couleurs.'
@@ -445,3 +446,15 @@ errors:
 actions:
   picture:
     edit:                                       Modifier le fichier
+
+configuration:
+  descriptions:
+    content_block:                              "Les zones des objets porteurs de blocs de contenu (austral_content_block.areas) : la zone « master » est toujours déclarée."
+  categories:
+    content_block:                              "Blocs de contenu"
+  check:
+    content_block:
+      areas:
+        title:                                  "Zones des objets porteurs"
+        master:                                 "Déclarée pour tous les objets porteurs"
+        undeclared:                             "Cette zone a des blocs mais n'est pas déclarée pour cet objet porteur : ses blocs ne sont plus modifiés. L'ajouter à austral_content_block.areas ou déplacer ses blocs."

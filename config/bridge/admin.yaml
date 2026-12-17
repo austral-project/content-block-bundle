@@ -37,9 +37,11 @@ services:
       $modules:              '@Austral\AdminBundle\Module\ModuleRegistry'
       $moduleAccess:         '@Austral\AdminBundle\Security\ModuleAccess'
       $urls:                 '@Austral\AdminBundle\Routing\AdminUrlGenerator'
+      $restrictionMapper:    '@Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionMapper'
       $channels:             '%austral_content_block.channels%'
       $cacheEnabled:         '%austral_content_block.cache.enabled%'
       $categories:           '%austral_content_block.categories%'
+      $titleTags:            '%austral_content_block.title_tags%'
       # The selector of pictos, with graphic-items-bundle only (config/bridge/admin_graphic_items.yaml)
       $graphicItemPicto:     '@?Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemPicto'
     tags:
@@ -54,6 +56,7 @@ services:
       $authorizationChecker: '@security.authorization_checker'
       $usageFinder:          '@Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder'
       $keynames:             '@Austral\ContentBlockBundle\Bridge\Admin\Model\KeynameGenerator'
+      $restrictionMapper:    '@Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionMapper'
     tags:
       - { name: austral.admin }
 
@@ -75,16 +78,26 @@ services:
       - { name: austral.admin }
 
   # Preview of a block of the editor (sandboxed frame, never cached)
+  Austral\ContentBlockBundle\Bridge\Admin\Admin\RestrictionChoicesAdmin:
+    arguments:
+      $choices:      '@Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionChoices'
+      $modules:      '@Austral\AdminBundle\Module\ModuleRegistry'
+      $moduleAccess: '@Austral\AdminBundle\Security\ModuleAccess'
+      $translator:   '@translator'
+    tags:
+      - { name: austral.admin }
+
   Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockPreviewAdmin:
     arguments:
-      $entityManager:   '@doctrine.orm.entity_manager'
-      $componentLoader: '@Austral\ContentBlockBundle\Loader\ComponentLoader'
-      $renderer:        '@Austral\ContentBlockBundle\Render\ContentBlockRenderer'
-      $contextFactory:  '@Austral\ContentBlockBundle\Render\RenderContextFactory'
-      $linkResolver:    '@Austral\ContentBlockBundle\Link\LinkPlaceholderResolver'
-      $modules:         '@Austral\AdminBundle\Module\ModuleRegistry'
-      $moduleAccess:    '@Austral\AdminBundle\Security\ModuleAccess'
-      $twig:            '@twig'
+      $entityManager:      '@doctrine.orm.entity_manager'
+      $componentLoader:    '@Austral\ContentBlockBundle\Loader\ComponentLoader'
+      $renderer:           '@Austral\ContentBlockBundle\Render\ContentBlockRenderer'
+      $contextFactory:     '@Austral\ContentBlockBundle\Render\RenderContextFactory'
+      $linkResolver:       '@Austral\ContentBlockBundle\Link\LinkPlaceholderResolver'
+      $modules:            '@Austral\AdminBundle\Module\ModuleRegistry'
+      $moduleAccess:       '@Austral\AdminBundle\Security\ModuleAccess'
+      $twig:               '@twig'
+      $ownerClassResolver: '@Austral\ContentBlockBundle\Owner\OwnerClassResolver'
     tags:
       - { name: austral.admin }
 
@@ -135,11 +148,12 @@ services:
 
   Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder:
     arguments:
-      $entityManager: '@doctrine.orm.entity_manager'
-      $modules:       '@Austral\AdminBundle\Module\ModuleRegistry'
-      $moduleAccess:  '@Austral\AdminBundle\Security\ModuleAccess'
-      $urls:          '@Austral\AdminBundle\Routing\AdminUrlGenerator'
-      $logger:        '@?logger'
+      $entityManager:      '@doctrine.orm.entity_manager'
+      $modules:            '@Austral\AdminBundle\Module\ModuleRegistry'
+      $moduleAccess:       '@Austral\AdminBundle\Security\ModuleAccess'
+      $urls:               '@Austral\AdminBundle\Routing\AdminUrlGenerator'
+      $ownerClassResolver: '@Austral\ContentBlockBundle\Owner\OwnerClassResolver'
+      $logger:             '@?logger'
 
   ##### Form types of the editor
   Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockEditorType:
@@ -147,6 +161,9 @@ services:
       $stateFactory: '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorStateFactory'
       $validator:    '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorValidator'
       $formFactory:  '@form.factory'
+      $areas:        '@Austral\ContentBlockBundle\Area\AreaRegistry'
+      $debug:        '%kernel.debug%'
+      $logger:       '@?logger'
     tags: [ form.type ]
 
   Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockBlockType:
@@ -237,6 +254,31 @@ services:
       $logger:        '@?logger'
     tags:
       - { name: kernel.reset, method: reset }
+
+  ##### Restrictions of the components and the libraries: their choices (one query by owner class for the request)
+  Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionChoices:
+    arguments:
+      $entityManager: '@doctrine.orm.entity_manager'
+      $areas:         '@Austral\ContentBlockBundle\Area\AreaRegistry'
+      $logger:        '@?logger'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionMapper:
+    arguments:
+      $choices:      '@Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionChoices'
+      $modules:      '@Austral\AdminBundle\Module\ModuleRegistry'
+      $moduleAccess: '@Austral\AdminBundle\Security\ModuleAccess'
+      $urls:         '@Austral\AdminBundle\Routing\AdminUrlGenerator'
+      $translator:   '@translator'
+
+  ##### Configuration page: the areas of the owners (category "content_block")
+  Austral\ContentBlockBundle\Bridge\Admin\Listener\AreasCheckListener:
+    arguments:
+      $areas:         '@Austral\ContentBlockBundle\Area\AreaRegistry'
+      $entityManager: '@doctrine.orm.entity_manager'
+    tags:
+      - { name: kernel.event_listener, event: austral.admin.configuration_check, method: configurationCheck }
 
   ##### Twig: URL of the preview of a block in the editor
   Austral\ContentBlockBundle\Bridge\Admin\Twig\ContentBlockAdminExtension:

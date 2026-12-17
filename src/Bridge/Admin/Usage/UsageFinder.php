@@ -21,6 +21,7 @@ use Austral\ContentBlockBundle\Entity\Interfaces\ComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentValueInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
+use Austral\ContentBlockBundle\Owner\OwnerClassResolver;
 use Austral\Contracts\Translate\TranslateChildInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
@@ -50,6 +51,7 @@ class UsageFinder
    * @param ModuleRegistry         $modules
    * @param ModuleAccess           $moduleAccess
    * @param AdminUrlGenerator      $urls
+   * @param OwnerClassResolver     $ownerClassResolver
    * @param LoggerInterface|null   $logger
    */
   public function __construct(
@@ -57,6 +59,7 @@ class UsageFinder
     private readonly ModuleRegistry $modules,
     private readonly ModuleAccess $moduleAccess,
     private readonly AdminUrlGenerator $urls,
+    private readonly OwnerClassResolver $ownerClassResolver,
     private readonly ?LoggerInterface $logger = null,
   ) {
   }
@@ -169,34 +172,24 @@ class UsageFinder
    */
   private function loadOwners(array $ids): array
   {
-    $classes = [];
-    foreach ($this->entityManager->getMetadataFactory()->getAllMetadata() as $metadata)
-    {
-      if (!$metadata->isMappedSuperclass)
-      {
-        $classes[$metadata->getReflectionClass()->getShortName()] ??= $metadata->getName();
-      }
-    }
     $owners = [];
     foreach ($ids as $shortName => $classIds)
     {
-      if (!isset($classes[$shortName]))
+      $class = $this->ownerClassResolver->resolve($shortName);
+      if (null === $class)
       {
         continue;
       }
       try
       {
-        foreach ($this->entityManager->getRepository($classes[$shortName])->findBy(['id' => $classIds]) as $owner)
+        foreach ($this->entityManager->getRepository($class)->findBy(['id' => $classIds]) as $owner)
         {
-          if (method_exists($owner, 'getId'))
-          {
-            $owners[$shortName][(string) $owner->getId()] = $owner;
-          }
+          $owners[$shortName][(string) $owner->getId()] = $owner;
         }
       }
       catch (\Throwable $exception)
       {
-        $this->logger?->warning('Content block: the owners {class} cannot be loaded: {message}', ['class' => $classes[$shortName], 'message' => $exception->getMessage()]);
+        $this->logger?->warning('Content block: the owners {class} cannot be loaded: {message}', ['class' => $class, 'message' => $exception->getMessage()]);
       }
     }
 

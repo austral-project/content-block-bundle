@@ -56,3 +56,63 @@
     display: none !important;
   }
 }
+
+.field-row {
+  &.field-row-styleAxes {
+    --field-background-color: var(--form-input-background-color, var(--section-neutral-light));
+    --field-border-color: var(--form-input-border-color, var(--base-200));
+    .fieldset-top {
+      padding-top: 3rem;
+    }
+    #form_styleAxes-fieldset-default {
+      gap: 0;
+      > li {
+        padding-bottom: 3rem;
+        border-bottom: 1px solid var(--field-border-color);
+      }
+    }
+  }
+}
+
+.field-container {
+  &.collection-editor-fields {
+    box-shadow: none;
+    > .field-content {
+      box-shadow: none;
+      background-color: transparent;
+    }
+    .collection-embed-forms {
+      padding: 0;
+      margin: 0;;
+      background-color: transparent;
+      > .collection-embed-element {
+        margin: 0;
+        padding: 0;
+        .card-header {
+        }
+        .card-content {
+          > .fields-container {
+            > .fieldset {
+              > .fieldset-content {
+                border-top: 1px solid var(--card-border-color);
+                padding-top: 2rem;
+              }
+            }
+          }
+        }
+      }
+    }
+    .field-row-optionTags {
+      .field-choice-list {
+        @include flex.direction(row);
+        li {
+          border-right: var(--field-border-size) solid var(--choice-list-separator-color);
+          border-bottom: none;
+          &:last-child {
+            border-right: none;
+          }
+        }
+      }
+    }
+  }
+}

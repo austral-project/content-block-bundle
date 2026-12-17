@@ -22,6 +22,7 @@ use Austral\AdminBundle\Event\QueryAdminEvent;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockField;
 use Austral\ContentBlockBundle\Bridge\Admin\Model\KeynameGenerator;
 use Austral\ContentBlockBundle\Bridge\Admin\Model\RestrictionModel;
+use Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionMapper;
 use Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
@@ -55,11 +56,13 @@ class LibraryAdmin extends Admin
    * @param AuthorizationCheckerInterface $authorizationChecker
    * @param UsageFinder                   $usageFinder
    * @param KeynameGenerator              $keynames
+   * @param RestrictionMapper             $restrictionMapper
    */
   public function __construct(
     private readonly AuthorizationCheckerInterface $authorizationChecker,
     private readonly UsageFinder $usageFinder,
     private readonly KeynameGenerator $keynames,
+    private readonly RestrictionMapper $restrictionMapper,
   ) {
   }
 
@@ -205,7 +208,7 @@ class LibraryAdmin extends Admin
       'label' => false,
       'helper' => 'content_block.editor_component.helpers.restrictions',
       'button' => 'content_block.editor_component.actions.add_restriction',
-      'entry' => ['mapper' => EditorComponentAdmin::restrictionMapper()],
+      'entry' => ['mapper' => $this->restrictionMapper->create()],
       'allow' => ['add' => true, 'delete' => true],
       'prototype' => ['name' => '__restrictions__'],
       'form_options' => ['by_reference' => false],

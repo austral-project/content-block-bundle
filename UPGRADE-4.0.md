@@ -99,6 +99,14 @@ Then:
 
    and remove its line from `config/bundles.php`.
 
+7. The documents of the blocks are private in 4.0 (see [Files of the blocks: private documents](#files-of-the-blocks-private-documents)). Configure the private storage of entity-file-bundle first (`austral_entity_file.private`: folder, volume, `x_accel_redirect`, see its README), then move the files of the values of the blocks to it, then clear the cache of the blocks:
+
+   ```bash
+   php bin/console austral:entity-file:visibility --dry-run
+   php bin/console austral:entity-file:visibility
+   php bin/console austral:cache:rebuild --render   # or the button "Clear the cache of the blocks" of the admin
+   ```
+
 > **Warning:** never run `doctrine:migrations:diff` before step 4. Doctrine does not rename a column: it drops the columns of 3.1 (`object_container_name`, `container_id`, `template_path`, `options`, `entitled`, `parameters`…) and the table `austral_content_block_component_values`, and their data is lost. No column needs to be renamed by hand: the upgrade copies the data into the new columns, and the migration of step 5 only drops the old ones.
 
 > **Warning:** the entities that carry blocks must stay mapped by Doctrine during the upgrade. A block is attached to its owner by the short class name of the owner (`object_classname`, kept as in 3.1) and its id: the blocks of a short class name that no entity has, or that two entities have, are not checked and are reported.
@@ -408,13 +416,21 @@ Catch `Austral\ContentBlockBundle\Exception\ContentBlockInUseException` where yo
 | `guideline.categories`, `guideline.sizes` | removed |
 | `title_tag_values`, `text_type_values` | removed |
 | `navigation` (themes) | removed: styles on the container of the navigation |
-| `container_by_entity` | removed |
+| `container_by_entity` | `areas`: the areas of the content blocks by short class name of the owner, `master` always declared |
 
 Remove these keys from `config/packages/austral_content_block.yaml`: an unknown key is refused.
 
+Declare every area other than `master` that an Admin gives to `ContentBlockField::create()`: with `kernel.debug`, the editor of an area that is not declared throws a `\LogicException`; otherwise a warning is logged. The page "Configuration status" lists the areas that have blocks but are not declared.
+
+```yaml
+austral_content_block:
+  areas:
+    Page: [sidebar, footer]
+```
+
 #### Keys added
 
-`entities`, `channels`, `template_root`, `template_namespaces`, `breakpoints`, `categories`, `style_axes`, `layout_max_depth`, `cache.enabled`, `embed.allowed_hosts`, `wysiwyg.sanitizer`: see the [README](README.md#configuration). The default channels, breakpoints, categories and style axes are merged with the ones of the project; remove a default style axis with `enabled: false`. An enabled style axis without values is refused.
+`entities`, `channels`, `template_root`, `template_namespaces`, `breakpoints`, `categories`, `style_axes`, `layout_max_depth`, `cache.enabled`, `embed.allowed_hosts`, `wysiwyg.sanitizer`, `areas`: see the [README](README.md#configuration). The default channels, breakpoints, categories and style axes are merged with the ones of the project; remove a default style axis with `enabled: false`. An enabled style axis without values is refused.
 
 #### Parameters
 
@@ -422,7 +438,7 @@ Remove these keys from `config/packages/austral_content_block.yaml`: an unknown 
 |-----|-----|
 | `austral.entity.<name>.class` (`component`, `library`…) | `austral.entity.content_block.<name>.class` |
 | `austral.entity.component_values.class` | removed |
-| `austral_content_block` (the whole configuration) | one parameter by key: `austral_content_block.channels`, `.template_root`, `.breakpoints`, `.categories`, `.style_axes`, `.layout_max_depth`, `.cache.enabled`, `.embed.allowed_hosts` |
+| `austral_content_block` (the whole configuration) | one parameter by key: `austral_content_block.channels`, `.template_root`, `.breakpoints`, `.categories`, `.style_axes`, `.layout_max_depth`, `.cache.enabled`, `.embed.allowed_hosts`, `.areas` |
 | `austral.resolve_target_entities.content_block` | removed: `resolve_target_entities` is added by `prepend()` |
 | `austral.admin.class.editor_component.class`, `.library.class`, `.navigation.class`, `.guideline.class`, `austral.admin.modules.content_block_bundle.*`, `austral_admin.modules.content_block_bundle` | removed (the admin comes later) |
 
@@ -430,6 +446,15 @@ Remove these keys from `config/packages/austral_content_block.yaml`: an unknown 
 grep -rlE 'austral\.entity\.(component|component_value|editor_component|editor_component_type|library|library_translate)\.class' src/ config/ \
   | xargs sed -i -E 's/austral\.entity\.(component|component_value|editor_component|editor_component_type|library|library_translate)\.class/austral.entity.content_block.\1.class/g'
 ```
+
+### Files of the blocks: private documents
+
+The file of a value (`ComponentValue::file`, the documents) no longer uses the rule `default_file`: it uses the rule `content_block_file` of the bundle (100M, the MIME types of `default_file`), with `visibility: private`. The image of a value keeps the public rule `default_image`.
+
+- The documents are stored in `austral_entity_file.private.path` (default `%kernel.project_dir%/storage`) and sent by entity-file-bundle after a vote on `AUSTRAL_FILE_ACCESS`. Configure the private storage of entity-file-bundle (folder, volume, `x_accel_redirect`): see its README.
+- With seo-bundle (voter `AUSTRAL_FILE_ACCESS`), a document of a block is open to everyone when the page that carries the block has a published and public URL; when this URL is protected, the rules of the page apply (its role, or its password once unlocked); for a draft, an unpublished URL or a page without URL, only the users with the role `austral_entity_file.private.access_role` of entity-file-bundle open it. A translation is judged on the URL of its own language. A document of a library or a navigation is open to everyone, even when the library or the navigation is placed on a protected page. Without seo-bundle or a voter of the application, only the users with `austral_entity_file.private.access_role` open them: set `austral_entity_file.uploads.content_block_file.visibility: public` to keep them public.
+- A change of `default_file` in the application no longer applies to the documents of the blocks: change `austral_entity_file.uploads.content_block_file`.
+- The files already sent are in the public folder: configure the private storage, then run `php bin/console austral:entity-file:visibility` (step 7). Until then, a document is not found: entity-file-bundle answers 404 and logs an error, and the value of the field `file` is `null` in the template of the block. Clear the cache of the blocks after the move (`php bin/console austral:cache:rebuild --render`): a block cached before it keeps its document without link.
 
 ### Services
 

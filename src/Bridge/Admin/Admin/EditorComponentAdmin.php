@@ -30,6 +30,7 @@ use Austral\ContentBlockBundle\Bridge\Admin\Model\Keyname;
 use Austral\ContentBlockBundle\Bridge\Admin\Model\RestrictionModel;
 use Austral\ContentBlockBundle\Bridge\Admin\Model\VariantModel;
 use Austral\ContentBlockBundle\Bridge\Admin\Module\AdminModules;
+use Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionMapper;
 use Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemPicto;
 use Austral\ContentBlockBundle\DataProvider\DataProviderRegistry;
@@ -208,10 +209,12 @@ class EditorComponentAdmin extends Admin
    * @param ModuleRegistry                      $modules
    * @param ModuleAccess                        $moduleAccess
    * @param AdminUrlGenerator                   $urls
-   * @param array<string, array<string, mixed>> $channels         austral_content_block.channels
-   * @param bool                                $cacheEnabled     the cache of the content blocks is enabled
-   * @param array<string, array<string, mixed>> $categories       austral_content_block.categories
-   * @param GraphicItemPicto|null               $graphicItemPicto the selector of pictos (graphic-items-bundle)
+   * @param RestrictionMapper                   $restrictionMapper
+   * @param array<string, array<string, mixed>> $channels          austral_content_block.channels
+   * @param bool                                $cacheEnabled      the cache of the content blocks is enabled
+   * @param array<string, array<string, mixed>> $categories        austral_content_block.categories
+   * @param GraphicItemPicto|null               $graphicItemPicto  the selector of pictos (graphic-items-bundle)
+   * @param list<string>                        $titleTags         austral_content_block.title_tags
    */
   public function __construct(
     private readonly EntityManagerInterface $entityManager,
@@ -223,10 +226,12 @@ class EditorComponentAdmin extends Admin
     private readonly ModuleRegistry $modules,
     private readonly ModuleAccess $moduleAccess,
     private readonly AdminUrlGenerator $urls,
+    private readonly RestrictionMapper $restrictionMapper,
     private readonly array $channels,
     private readonly bool $cacheEnabled = false,
     private readonly array $categories = [],
     private readonly ?GraphicItemPicto $graphicItemPicto = null,
+    private readonly array $titleTags = Configuration::DEFAULT_TITLE_TAGS,
   ) {
   }
 
@@ -581,7 +586,7 @@ class EditorComponentAdmin extends Admin
   private function addRestrictions(FormMapper $mapper): void
   {
     $mapper->addFieldset('restrictions', 'content_block.editor_component.fieldsets.restrictions')
-      ->add($this->collection('restrictions', self::restrictionMapper(), 'content_block.editor_component.actions.add_restriction', [
+      ->add($this->collection('restrictions', $this->restrictionMapper->create(), 'content_block.editor_component.actions.add_restriction', [
         'label' => 'content_block.editor_component.fields.restrictions',
         'helper' => 'content_block.editor_component.helpers.restrictions',
         'getter' => static fn (EditorComponentInterface $component): array => RestrictionModel::fromArray($component->getRestrictions()),
@@ -782,6 +787,7 @@ class EditorComponentAdmin extends Admin
       'master_children' => true,
       'sortable' => ['value' => 'position', 'editable' => true],
       'prototype' => ['name' => '__field__'],
+      'container_class' => 'collection-editor-fields',
       'form_options' => [
         'by_reference' => false,
         'entry_options' => [
@@ -816,8 +822,25 @@ class EditorComponentAdmin extends Admin
     $mapper->add($this->positionField())
       ->add($this->parentField($parents))
       ->add($this->typeField())
+      ->add(TextField::create('fieldVariants', [
+        'label' => 'content_block.editor_component.fields.field_variants',
+        'helper' => 'content_block.editor_component.helpers.field_variants',
+        'visible' => $hasVariants,
+        'label_position' => 'default',
+        'getter' => static fn (EditorComponentTypeInterface $field): string => implode(', ', array_map('strval', $field->getVariants())),
+        'setter' => static function (EditorComponentTypeInterface $field, mixed $variants): void {
+          $field->setVariants(Keyname::list($variants));
+        },
+      ]))
       ->addGroup('name_keyname')
         ->setAttr(['class' => 'group-editor-component'])
+        ->add(TextField::create('name', [
+          'required' => true,
+          'label_position' => 'default',
+          'label' => 'content_block.editor_component.fields.field_name',
+          'helper' => 'content_block.editor_component.helpers.field_name',
+          'constraints' => [new NotBlank(message: 'errors.required')],
+        ])->setSize(Group::SIZE_COL_7))
         ->add(TextField::create('keyname', [
           'required' => true,
           'label_position' => 'default',
@@ -825,29 +848,14 @@ class EditorComponentAdmin extends Admin
           'helper' => 'content_block.editor_component.helpers.field_keyname',
           'constraints' => [new NotBlank(message: 'errors.required')],
         ]))
-        ->add(TextField::create('name', [
-          'required' => true,
-          'label_position' => 'default',
-          'label' => 'content_block.editor_component.fields.field_name',
-          'helper' => 'content_block.editor_component.helpers.field_name',
-          'constraints' => [new NotBlank(message: 'errors.required')],
-        ]))
       ->end()
-      ->add(SwitchField::create('isRequired', ['label' => 'content_block.editor_component.fields.is_required', 'helper' => 'content_block.editor_component.helpers.is_required']))
-      ->add(TextField::create('fieldVariants', [
-        'label' => 'content_block.editor_component.fields.field_variants',
-        'helper' => 'content_block.editor_component.helpers.field_variants',
-        'visible' => $hasVariants,
-        'getter' => static fn (EditorComponentTypeInterface $field): string => implode(', ', array_map('strval', $field->getVariants())),
-        'setter' => static function (EditorComponentTypeInterface $field, mixed $variants): void {
-          $field->setVariants(Keyname::list($variants));
-        },
-      ]));
+    ;
     $this->addOptionFields($mapper, $type);
     if (GroupType::getName() === $type)
     {
       $this->addGroupFields($mapper, $componentKeynames);
     }
+    $mapper->add(SwitchField::create('isRequired', ['label' => 'content_block.editor_component.fields.is_required', 'helper' => 'content_block.editor_component.helpers.is_required']));
 
     return $mapper;
   }
@@ -914,7 +922,11 @@ class EditorComponentAdmin extends Admin
     $helper = 'content_block.editor_component.helpers.';
     /** @var array<string, \Closure(): Field> $fields */
     $fields = [
-      'tags' => fn (): Field => TextField::create('optionTags', $this->option('tags', $prefix.'tags', $helper.'tags', static fn (mixed $tags): ?array => [] === ($list = Keyname::list($tags)) ? null : $list, static fn (mixed $tags): string => implode(', ', \is_array($tags) ? array_map('strval', $tags) : []))),
+      // Checkboxes of the tags of the configuration (austral_content_block.title_tags), kept in its order
+      'tags' => fn (): Field => ChoiceField::create('optionTags', array_combine($this->titleTags, $this->titleTags), $this->option('tags', $prefix.'tags', $helper.'tags', $this->parseTags(...), static fn (mixed $tags): array => \is_array($tags) ? array_values(array_map('strval', $tags)) : []) + [
+        'multiple' => true,
+        'form_options' => ['choice_translation_domain' => false],
+      ]),
       'choices' => fn (): Field => TextareaField::create('optionChoices', TextareaField::HEIGHT_MIDDLE, $this->option('choices', $prefix.'choices', $helper.'choices', $this->parseChoices(...), $this->formatChoices(...))),
       'multiple' => fn (): Field => SwitchField::create('optionMultiple', $this->option('multiple', $prefix.'multiple', $helper.'multiple', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)),
       'expanded' => fn (): Field => SwitchField::create('optionExpanded', $this->option('expanded', $prefix.'expanded', $helper.'expanded', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)),
@@ -1044,6 +1056,23 @@ class EditorComponentAdmin extends Admin
         $field->setOptions($options);
       },
     ];
+  }
+
+  /**
+   * parseTags
+   * The tags checked of a field "title", in the order of austral_content_block.title_tags (the first one is the tag by
+   * default); none checked: the default tags of the field type (TitleType::DEFAULT_TAGS).
+   *
+   * @param mixed $tags
+   *
+   * @return list<string>|null
+   */
+  private function parseTags(mixed $tags): ?array
+  {
+    $checked = \is_array($tags) ? array_map('strval', $tags) : [];
+    $tags = array_values(array_intersect($this->titleTags, $checked));
+
+    return [] === $tags ? null : $tags;
   }
 
   /**
@@ -1343,7 +1372,7 @@ class EditorComponentAdmin extends Admin
       'button' => $button,
       'entry' => ['mapper' => $entry],
       'allow' => ['add' => true, 'delete' => true],
-      'sortable' => ['value' => 'position', 'editable' => false],
+      'sortable' => ['value' => 'position', 'editable' => true],
       'prototype' => ['name' => "__{$name}__"],
       'form_options' => ['by_reference' => false],
     ]);
@@ -1381,28 +1410,14 @@ class EditorComponentAdmin extends Admin
    */
   private function variantMapper(): FormMapper
   {
-    return new FormMapper('variant', VariantModel::class)
-      ->add($this->positionField())
-      ->add(TextField::create('keyname', ['required' => true, 'constraints' => [new Regex(pattern: Keyname::PATTERN, message: 'content_block.editor_component.errors.variant_keyname')]]))
-      ->add(TextField::create('label', ['label' => 'content_block.editor_component.fields.label']))
-      ->add(SwitchField::create('default', ['label' => 'content_block.editor_component.fields.default_variant']));
-  }
+    $formMapper = new FormMapper('variant', VariantModel::class);
+    $formMapper->add($this->positionField())
+      ->addGroup('content_block.editor_component.fields.variant')
+        ->add(TextField::create('keyname', ['label_position' => 'default', 'required' => true, 'constraints' => [new Regex(pattern: Keyname::PATTERN, message: 'content_block.editor_component.errors.variant_keyname')]]))
+        ->add(TextField::create('label', ['label' => 'content_block.editor_component.fields.label', 'label_position' => 'default']))
+        ->add(SwitchField::create('default', ['label' => 'content_block.editor_component.fields.default_variant', 'label_position' => 'default']))
+      ->end();
 
-  /**
-   * restrictionMapper
-   *
-   * @return FormMapper
-   */
-  public static function restrictionMapper(): FormMapper
-  {
-    return new FormMapper('restriction', RestrictionModel::class)
-      ->add(SelectField::create('condition', [
-        'content_block.editor_component.restrictions.include' => RestrictionModel::INCLUDE,
-        'content_block.editor_component.restrictions.exclude' => RestrictionModel::EXCLUDE,
-      ], ['label' => 'content_block.editor_component.fields.condition', 'required' => true]))
-      ->add(TextField::create('owner', ['label' => 'content_block.editor_component.fields.restriction_owner', 'helper' => 'content_block.editor_component.helpers.restriction_owner']))
-      ->add(TextField::create('ownerId', ['label' => 'content_block.editor_component.fields.restriction_owner_id']))
-      ->add(TextField::create('area', ['label' => 'content_block.editor_component.fields.restriction_area']))
-      ->add(TextField::create('container', ['label' => 'content_block.editor_component.fields.restriction_container']));
+    return $formMapper;
   }
 }

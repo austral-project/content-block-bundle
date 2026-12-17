@@ -56,6 +56,8 @@ final class ConfigurationTest extends TestCase
         'layout' => ['label' => 'content_block.categories.layout'],
         'other' => ['label' => 'content_block.categories.other'],
       ],
+      'title_tags' => ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span'],
+      'areas' => [],
       'style_axes' => Configuration::DEFAULT_STYLE_AXES,
       'layout_max_depth' => 2,
       'cache' => ['enabled' => false],
@@ -157,6 +159,33 @@ final class ConfigurationTest extends TestCase
       'slider' => ['label' => 'Sliders'],
       'form' => ['label' => null],
     ], $config['categories'], 'The defaults first, a label changed in place, the name as label by default.');
+  }
+
+  /**
+   * testTheTitleTagsOfTheProjectReplaceTheDefaults
+   * The list of the project replaces the default one and the one of an earlier file: lowercase, without duplicate,
+   * in its order.
+   *
+   * @return void
+   */
+  public function testTheTitleTagsOfTheProjectReplaceTheDefaults(): void
+  {
+    $config = self::process([['title_tags' => ['h1', 'div']], ['title_tags' => ['H3', ' p ', 'h2', 'h3']]]);
+
+    self::assertSame(['h3', 'p', 'h2'], $config['title_tags']);
+  }
+
+  /**
+   * testTheAreasOfTheOwners
+   * The areas by short classname of the owner: trimmed, without duplicate in a file, added by owner.
+   *
+   * @return void
+   */
+  public function testTheAreasOfTheOwners(): void
+  {
+    $config = self::process([['areas' => ['Page' => ['sidebar']]], ['areas' => ['Page' => [' footer ', 'footer'], 'Service' => ['aside']]]]);
+
+    self::assertSame(['Page' => ['sidebar', 'footer'], 'Service' => ['aside']], $config['areas'], 'The areas of an owner of several files are added.');
   }
 
   /**
@@ -283,6 +312,10 @@ final class ConfigurationTest extends TestCase
     yield 'namespace with a path' => [['template_namespaces' => ['A/B']], 'contains Twig namespaces only'];
     yield 'namespace with a trailing new line' => [['template_namespaces' => ["App\n"]], 'contains Twig namespaces only'];
     yield 'namespace with a dash' => [['template_namespaces' => ['My-App']], 'contains Twig namespaces only'];
+    yield 'title tag not allowed' => [['title_tags' => ['h2', 'script']], '"austral_content_block.title_tags" is a non empty list of the tags h1, h2, h3, h4, h5, h6, p, span, div, strong'];
+    yield 'empty title tags' => [['title_tags' => []], '"austral_content_block.title_tags" is a non empty list of the tags'];
+    yield 'area with a space' => [['areas' => ['Page' => ['side bar']]], 'The areas of "austral_content_block.areas" are names'];
+    yield 'owner not a classname' => [['areas' => ['App\\Entity\\Page' => ['sidebar']]], 'The keys of "austral_content_block.areas" are short classnames'];
     yield 'unknown option' => [['unknown' => true], 'Unrecognized option "unknown" under "austral_content_block"'];
   }
 

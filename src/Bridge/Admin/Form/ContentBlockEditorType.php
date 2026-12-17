@@ -13,12 +13,16 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Bridge\Admin\Form;
 
+use Austral\ContentBlockBundle\Area\AreaRegistry;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorBlock;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorState;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorStateFactory;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorSubmission;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorValidator;
+use Austral\ContentBlockBundle\DependencyInjection\Configuration;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
+use Austral\ContentBlockBundle\Placement\ParentContext;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\DataMapperInterface;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
@@ -63,7 +67,7 @@ final class ContentBlockEditorType extends AbstractType implements DataMapperInt
   /**
    * Pattern of the name of an area.
    */
-  public const string AREA_PATTERN = '/^[A-Za-z0-9_-]{1,64}\z/';
+  public const string AREA_PATTERN = Configuration::AREA_PATTERN;
 
   /**
    * ContentBlockEditorType constructor
@@ -71,11 +75,17 @@ final class ContentBlockEditorType extends AbstractType implements DataMapperInt
    * @param EditorStateFactory   $stateFactory
    * @param EditorValidator      $validator
    * @param FormFactoryInterface $formFactory
+   * @param AreaRegistry         $areas
+   * @param bool                 $debug        an area not declared: an exception (debug), a warning in the logs otherwise
+   * @param LoggerInterface|null $logger
    */
   public function __construct(
     private readonly EditorStateFactory $stateFactory,
     private readonly EditorValidator $validator,
     private readonly FormFactoryInterface $formFactory,
+    private readonly AreaRegistry $areas,
+    private readonly bool $debug = false,
+    private readonly ?LoggerInterface $logger = null,
   ) {
   }
 
@@ -114,6 +124,10 @@ final class ContentBlockEditorType extends AbstractType implements DataMapperInt
     if (!$data instanceof EditorState)
     {
       $ownerObject = \is_object($data) ? EditorStateFactory::owner($data, $owner) : null;
+      if ($ownerObject instanceof ComponentsInterface)
+      {
+        $this->checkArea($ownerObject, $area);
+      }
       $data = $ownerObject instanceof ComponentsInterface ? $this->stateFactory->create($ownerObject, $area) : null;
       $event->setData($data);
     }
@@ -127,6 +141,33 @@ final class ContentBlockEditorType extends AbstractType implements DataMapperInt
     {
       $form->get(self::BLOCKS)->add($key, ContentBlockBlockType::class, ['block' => $block, 'state' => $data]);
     }
+  }
+
+  /**
+   * checkArea
+   * The area of the editor is declared for the class of the owner (austral_content_block.areas): an exception in
+   * debug, a warning in the logs otherwise (the editor is shown).
+   *
+   * @param ComponentsInterface $owner
+   * @param string              $area
+   *
+   * @return void
+   *
+   * @throws \LogicException in debug, when the area is not declared for the owner
+   */
+  private function checkArea(ComponentsInterface $owner, string $area): void
+  {
+    $classes = ParentContext::forOwner($owner, $area)->ownerClasses;
+    if ($this->areas->isDeclared($classes, $area))
+    {
+      return;
+    }
+    $message = \sprintf('The area "%s" of the content blocks of "%s" is not declared: add it to "austral_content_block.areas.%s".', $area, $classes[0], $classes[0]);
+    if ($this->debug)
+    {
+      throw new \LogicException($message);
+    }
+    $this->logger?->warning($message, ['area' => $area, 'owner' => $classes[0]]);
   }
 
   /**

@@ -16,6 +16,7 @@ namespace Austral\ContentBlockBundle\DependencyInjection;
 use Austral\ContentBlockBundle\Entity\ContentBlockEntities;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
+use Austral\ContentBlockBundle\Value\Title;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\ScalarNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
@@ -34,7 +35,12 @@ use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
  *   breakpoints:       responsive breakpoints, mobile first, by name used by the CSS classes (default lg "Desktop")
  *   style_axes:        catalogue of the style axes, by name: responsive or not, allowed values
  *   categories:        categories of the EditorComponents, by name (container, text, media, layout, other by default)
+ *   title_tags:        HTML tags offered in the admin for the option "tags" of a field "title" (h1 to h6, p, span by
+ *                      default), in this order; each one is a tag of Title::TAGS
  *     slider: { label: Sliders }
+ *   areas:             areas of the owners, by short classname of the owner (the area "master" is always declared):
+ *     Page: [sidebar]  the editors of the admin, the restrictions of the components and the configuration page use
+ *                      them (an area of an editor not declared: an exception in debug, a warning otherwise)
  *   layout_max_depth:  maximum depth of the layout blocks (default 2)
  *   cache:
  *     enabled:         cache of the blocks (also needs austral_cache.enabled)
@@ -101,6 +107,11 @@ class Configuration implements ConfigurationInterface
   ];
 
   /**
+   * Default HTML tags offered for the option "tags" of a field "title" (a subset of Title::TAGS).
+   */
+  public const array DEFAULT_TITLE_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span'];
+
+  /**
    * Default style axes: responsive or not, allowed values.
    */
   public const array DEFAULT_STYLE_AXES = [
@@ -134,6 +145,11 @@ class Configuration implements ConfigurationInterface
   ];
 
   /**
+   * Pattern of the name of an area.
+   */
+  public const string AREA_PATTERN = '/^[A-Za-z0-9_-]{1,64}\z/';
+
+  /**
    * Namespace of the templates of the bundle, always allowed in the templates of the components.
    */
   public const string TEMPLATE_NAMESPACE = 'AustralContentBlock';
@@ -158,6 +174,8 @@ class Configuration implements ConfigurationInterface
         ->append($this->templateNamespacesNode())
         ->append($this->breakpointsNode())
         ->append($this->categoriesNode())
+        ->append($this->titleTagsNode())
+        ->append($this->areasNode())
         ->append($this->styleAxesNode())
         ->integerNode('layout_max_depth')
           ->info('Maximum depth of the layout blocks placed in each other')
@@ -332,6 +350,66 @@ class Configuration implements ConfigurationInterface
         ->children()
           ->scalarNode('label')->defaultNull()->info('Label of the admin (translation key or text), the name by default')->end()
         ->end()
+      ->end();
+
+    return $node;
+  }
+
+  /**
+   * titleTagsNode
+   * The list given by the project replaces the default one (and the one of another file): written in lowercase,
+   * without duplicate, in its order.
+   *
+   * @return ArrayNodeDefinition
+   */
+  private function titleTagsNode(): ArrayNodeDefinition
+  {
+    $node = new ArrayNodeDefinition('title_tags');
+    $node
+      ->info('HTML tags offered in the admin for the option "tags" of a field "title", in this order (tags of '.Title::class.'::TAGS)')
+      ->defaultValue(self::DEFAULT_TITLE_TAGS)
+      // The list of the last file replaces the others (no merge of the lists)
+      ->performNoDeepMerging()
+      ->beforeNormalization()
+        ->ifArray()
+        ->then(static fn (array $tags): array => array_values(array_unique(array_map(static fn (mixed $tag): mixed => \is_string($tag) ? strtolower(trim($tag)) : $tag, $tags), \SORT_REGULAR)))
+      ->end()
+      ->validate()
+        ->ifTrue(static fn (array $tags): bool => [] === $tags || [] !== array_diff($tags, Title::TAGS))
+        ->thenInvalid('"austral_content_block.title_tags" is a non empty list of the tags '.implode(', ', Title::TAGS).': %s')
+      ->end()
+      ->scalarPrototype()->end();
+
+    return $node;
+  }
+
+  /**
+   * areasNode
+   * The areas of the owners, by short classname of the owner: list of area names (AREA_PATTERN), the area "master"
+   * is always declared.
+   *
+   * @return ArrayNodeDefinition
+   */
+  private function areasNode(): ArrayNodeDefinition
+  {
+    $node = new ArrayNodeDefinition('areas');
+    $node
+      ->info('Areas of the owners, by short classname of the owner (Page: [sidebar]); the area "'.ComponentsInterface::DEFAULT_AREA.'" is always declared')
+      ->useAttributeAsKey('owner')
+      ->validate()
+        ->ifTrue(static fn (array $areas): bool => [] !== array_filter(array_keys($areas), static fn (int|string $owner): bool => 1 !== preg_match('/^[A-Za-z][A-Za-z0-9_]*\z/', (string) $owner)))
+        ->thenInvalid('The keys of "austral_content_block.areas" are short classnames of owners: %s')
+      ->end()
+      ->arrayPrototype()
+        ->beforeNormalization()
+          ->ifArray()
+          ->then(static fn (array $areas): array => array_values(array_unique(array_map(static fn (mixed $area): mixed => \is_string($area) ? trim($area) : $area, $areas), \SORT_REGULAR)))
+        ->end()
+        ->validate()
+          ->ifTrue(static fn (array $areas): bool => [] !== array_filter($areas, static fn (mixed $area): bool => !\is_string($area) || 1 !== preg_match(self::AREA_PATTERN, $area)))
+          ->thenInvalid('The areas of "austral_content_block.areas" are names of letters, digits, "_" and "-": %s')
+        ->end()
+        ->scalarPrototype()->end()
       ->end();
 
     return $node;

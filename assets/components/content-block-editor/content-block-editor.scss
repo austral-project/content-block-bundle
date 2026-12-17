@@ -200,21 +200,12 @@
 }
 
 // Preview of a block (a dialog of the page, its frame and its close button)
-.content-block-preview-dialog {
-  width: min(70rem, 95vw);
-  height: min(50rem, 90vh);
-  padding: var(--margin-xl) var(--margin-sm) var(--margin-sm);
-
-  iframe {
-    width: 100%;
-    height: 100%;
-  }
-
-  .content-block-preview-close {
-    position: absolute;
-    top: var(--margin-xs);
-    right: var(--margin-xs);
-  }
+// The preview of a block: the iframe fills the content of the Austral:Modal "full"
+.content-block-preview-frame {
+  width: 100%;
+  height: 100%;
+  min-height: 70vh;
+  border: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -64,7 +64,7 @@ To upgrade a 3.1 site, do not run these commands first: follow [UPGRADE-4.0](UPG
 
 ## Configuration
 
-All the keys are optional. The values below are the defaults, except the `email` channel, the `App` namespace, the `border` axis and the sanitizer, given as examples:
+All the keys are optional. The values below are the defaults, except the `email` channel, the `App` namespace, the `border` axis, the areas and the sanitizer, given as examples:
 
 ```yaml
 # config/packages/austral_content_block.yaml
@@ -83,6 +83,9 @@ austral_content_block:
   categories:                     # categories of the EditorComponents, by name
     container: { label: content_block.categories.container }
     slider: { label: Sliders }    # (example) a category of the project
+  title_tags: [h1, h2, h3, h4, h5, h6, p, span]  # tags offered for the option "tags" of a field "title"
+  areas:                          # areas of the content blocks by short class name of the owner; "master" always
+    Page: [sidebar, footer]
   style_axes:                     # catalogue of the style axes
     align: { responsive: true, values: [left, center, right] }
     border: { responsive: false, values: [none, thin] }
@@ -104,6 +107,8 @@ austral_content_block:
 - `template_namespaces`: the Twig namespaces (with or without `@`; letters, digits and `_`) that a template stored in the database may use. `AustralContentBlock` is always allowed. Default: `[AustralContentBlock]`.
 - `breakpoints`: merged with the default `lg` ("Desktop"). A name cannot be `base`: `base` is the key of the value for every width.
 - `categories`: the categories of the components (lowercase letters, digits, `_` and `-`), with a label for the admin (a translation key of the domain `austral` or a text, the name by default). Merged with the defaults `container`, `text`, `media`, `layout`, `other` (labels `content_block.categories.<name>`): a project adds a category or changes a label. They are the choices of the category of a component, the groups of the panel "add a block" of the editor and the choices of the categories accepted by a slot.
+- `title_tags`: the HTML tags offered in the admin for the option `tags` of a field `title`, as checkboxes, in this order (default `h1` to `h6`, `p`, `span`). Each one is a tag of `Title::TAGS` (`h1` to `h6`, `p`, `span`, `div`, `strong`); the list of the project replaces the default one. The tags checked are saved in this order and the first one is the tag by default; none checked: `h2` to `h6`, `p` and `span`.
+- `areas`: the areas other than `master` (always declared) that the Admins give to `ContentBlockField::create()`, by short class name of the owner (letters, digits, `_` and `-`); the lists of several files are added together. They are the choices of the area of a restriction. With `kernel.debug`, the editor of an area that is not declared for its owner (or for its master class, for a translation) throws a `\LogicException`; otherwise a warning is logged and the editor is shown. The page "Configuration status" lists the declared areas and warns about the areas that have blocks but are not declared.
 - `style_axes`: merged with the default axes, key by key. A project adds an axis, changes the values of a default axis (the other keys are kept), or removes a default axis with `enabled: false`. An enabled axis without values is refused (`values: []` included). The default axes:
 
   | Axis | Responsive | Values |
@@ -125,9 +130,19 @@ austral_content_block:
 - `embed.allowed_hosts`: host names only (no scheme, path, port or wildcard). The list replaces the default one: `www.youtube.com`, `youtube.com`, `youtu.be`, `www.youtube-nocookie.com`, `youtube-nocookie.com`, `vimeo.com`, `player.vimeo.com`, `www.google.com`, `www.openstreetmap.org`. It is also the list of the hosts of the HLS streams and video files given by an https URL: add the host of your media or of your CDN.
 - `wysiwyg.sanitizer`: the service id of a `Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface` (for example one of `framework.html_sanitizer.sanitizers`) used to clean the wysiwyg texts at render. Default `null`: the rule `html` of entity-bundle.
 
-The values are exposed as container parameters: `austral_content_block.channels`, `.template_root`, `.template_namespaces`, `.breakpoints`, `.categories`, `.style_axes`, `.layout_max_depth`, `.cache.enabled`, `.embed.allowed_hosts`, and `austral.entity.content_block.<name>.class` for each entity.
+The values are exposed as container parameters: `austral_content_block.channels`, `.template_root`, `.template_namespaces`, `.breakpoints`, `.categories`, `.title_tags`, `.areas`, `.style_axes`, `.layout_max_depth`, `.cache.enabled`, `.embed.allowed_hosts`, and `austral.entity.content_block.<name>.class` for each entity.
 
-The images of the `EditorComponent` and `LibraryTranslate` entities use the upload rule `editor_component` of entity-file-bundle (8M, JPEG, PNG, GIF, SVG): change it in `austral_entity_file.uploads.editor_component`. The image and the file of a value (`ComponentValue`) use the default rules `default_image` and `default_file`.
+The images of the `EditorComponent` and `LibraryTranslate` entities use the upload rule `editor_component` of entity-file-bundle (8M, JPEG, PNG, GIF, SVG): change it in `austral_entity_file.uploads.editor_component`. The image of a value (`ComponentValue`) uses the default rule `default_image` of entity-file-bundle: public. The file of a value (the documents) uses the rule `content_block_file` of the bundle (100M, the MIME types of `default_file`), **private**: it is stored in `austral_entity_file.private.path` and sent by entity-file-bundle after a vote on `AUSTRAL_FILE_ACCESS`. The bundle answers the event `austral.entity_file.file_owner` with the owner of the block (and its master for a translation). With seo-bundle (voter `AUSTRAL_FILE_ACCESS`), a document of a block is open to everyone when the page that carries the block has a published and public URL; when this URL is protected, the rules of the page apply (its role, or its password once unlocked); for a draft, an unpublished URL or a page without URL, only the users with the role `austral_entity_file.private.access_role` of entity-file-bundle open it. A translation is judged on the URL of its own language. A document of a library or a navigation is open to everyone, even when the library or the navigation is placed on a protected page. Without seo-bundle (or another voter of the application), only the users with `austral_entity_file.private.access_role` can open them: keep the documents public in this case:
+
+```yaml
+# config/packages/austral_entity_file.yaml
+austral_entity_file:
+  uploads:
+    content_block_file:
+      visibility: public
+```
+
+After a change of the visibility, move the files already sent with `php bin/console austral:entity-file:visibility` (see the README of entity-file-bundle).
 
 ## Usage
 
