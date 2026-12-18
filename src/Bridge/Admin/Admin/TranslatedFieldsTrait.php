@@ -16,7 +16,7 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\Admin;
 use Austral\ContentBlockBundle\Entity\Interfaces\LibraryTranslateInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\NavigationTranslateInterface;
 use Austral\Contracts\Translate\TranslateMasterInterface;
-use Austral\FormBundle\Field\ChoiceField;
+use Austral\FormBundle\Field\SwitcherField;
 use Austral\FormBundle\Field\TextField;
 use Symfony\Component\Validator\Constraints\NotBlank;
 
@@ -50,11 +50,11 @@ trait TranslatedFieldsTrait
   /**
    * translatedEnabled
    *
-   * @return ChoiceField
+   * @return SwitcherField
    */
-  private function translatedEnabled(): ChoiceField
+  private function translatedEnabled(): SwitcherField
   {
-    return ChoiceField::create('isEnabled', [
+    return SwitcherField::create('isEnabled', [
       'choices.status.no' => ['value' => false, 'colors' => [
         'backgroundHighlight' => 'var(--color-2-10)',
         'colorChecked' => 'var(--color-2-md)',
@@ -66,7 +66,6 @@ trait TranslatedFieldsTrait
         'colorHover' => 'var(--others-info-succes-sg)',
       ]],
     ], [
-      'direction' => ChoiceField::DIRECTION_VERTICAL,
       'getter' => fn (TranslateMasterInterface $master): bool => (bool) $this->translation($master)?->getIsEnabled(),
       'setter' => function (TranslateMasterInterface $master, mixed $enabled): void {
         $this->translation($master)?->setIsEnabled((bool) $enabled);

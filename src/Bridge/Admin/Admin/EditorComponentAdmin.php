@@ -47,6 +47,7 @@ use Austral\FormBundle\Field\ChoiceField;
 use Austral\FormBundle\Field\CollectionEmbedField;
 use Austral\FormBundle\Field\Field;
 use Austral\FormBundle\Field\SelectField;
+use Austral\FormBundle\Field\SwitcherField;
 use Austral\FormBundle\Field\SwitchField;
 use Austral\FormBundle\Field\SymfonyField;
 use Austral\FormBundle\Field\TemplateField;
@@ -343,7 +344,7 @@ class EditorComponentAdmin extends Admin
     $acceptsToggle = (string) json_encode(['name' => self::ACCEPTS_TOGGLE, 'view' => '1', 'hide' => '0']);
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
       ->setTheme(Fieldset::THEME_PRIMARY)
-      ->add(ChoiceField::create('isEnabled', [
+      ->add(SwitcherField::create('isEnabled', [
         'choices.status.no' => ['value' => false, 'colors' => [
           'backgroundHighlight' => 'var(--color-2-10)',
           'colorChecked' => 'var(--color-2-md)',
@@ -354,8 +355,8 @@ class EditorComponentAdmin extends Admin
           'colorChecked' => 'var(--others-info-succes-sg)',
           'colorHover' => 'var(--others-info-succes-sg)',
         ]],
-      ], ['direction' => ChoiceField::DIRECTION_VERTICAL]))
-      ->add(ChoiceField::create('isContainer', [
+      ]))
+      ->add(SwitcherField::create('isContainer', [
         'choices.status.no' => ['value' => false, 'colors' => [
           'backgroundHighlight' => 'var(--color-2-10)',
           'colorChecked' => 'var(--color-2-md)',
@@ -367,7 +368,6 @@ class EditorComponentAdmin extends Admin
           'colorHover' => 'var(--others-info-succes-sg)',
         ]],
       ], [
-        'direction' => ChoiceField::DIRECTION_VERTICAL,
         'label' => 'content_block.editor_component.fields.is_container',
         'helper' => 'content_block.editor_component.helpers.is_container',
         // The attributes of the radios (the switcher of design-bundle renders them): the first one carries data-toggle
@@ -377,7 +377,7 @@ class EditorComponentAdmin extends Admin
           'data-toggle' => $acceptsToggle,
         ]],
       ]))
-      ->add(ChoiceField::create('renderCache', [
+      ->add(SwitcherField::create('renderCache', [
         'choices.status.no' => ['value' => false, 'colors' => [
           'backgroundHighlight' => 'var(--color-2-10)',
           'colorChecked' => 'var(--color-2-md)',
@@ -389,7 +389,6 @@ class EditorComponentAdmin extends Admin
           'colorHover' => 'var(--others-info-succes-sg)',
         ]],
       ], [
-        'direction' => ChoiceField::DIRECTION_VERTICAL,
         'label' => 'content_block.editor_component.fields.render_cache',
         'helper' => 'content_block.editor_component.helpers.render_cache',
       ]));

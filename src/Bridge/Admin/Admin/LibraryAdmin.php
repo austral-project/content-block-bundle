@@ -27,8 +27,8 @@ use Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
 use Austral\FilterBundle\Filter\SearchFilter;
-use Austral\FormBundle\Field\ChoiceField;
 use Austral\FormBundle\Field\CollectionEmbedField;
+use Austral\FormBundle\Field\SwitcherField;
 use Austral\FormBundle\Field\TemplateField;
 use Austral\FormBundle\Field\TextField;
 use Austral\FormBundle\Layout\Fieldset;
@@ -148,7 +148,7 @@ class LibraryAdmin extends Admin
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
       ->setTheme(Fieldset::THEME_PRIMARY)
       ->add($this->translatedEnabled())
-      ->add(ChoiceField::create('accessibleInContent', [
+      ->add(SwitcherField::create('accessibleInContent', [
         'choices.status.no' => ['value' => false, 'colors' => [
           'backgroundHighlight' => 'var(--color-2-10)',
           'colorChecked' => 'var(--color-2-md)',
@@ -160,11 +160,10 @@ class LibraryAdmin extends Admin
           'colorHover' => 'var(--others-info-succes-sg)',
         ]],
       ], [
-        'direction' => ChoiceField::DIRECTION_VERTICAL,
         'label' => 'content_block.library.fields.accessible_in_content',
         'helper' => 'content_block.library.helpers.accessible_in_content',
       ]))
-      ->add(ChoiceField::create('renderCache', [
+      ->add(SwitcherField::create('renderCache', [
         'choices.status.no' => ['value' => false, 'colors' => [
           'backgroundHighlight' => 'var(--color-2-10)',
           'colorChecked' => 'var(--color-2-md)',
@@ -176,7 +175,6 @@ class LibraryAdmin extends Admin
           'colorHover' => 'var(--others-info-succes-sg)',
         ]],
       ], [
-        'direction' => ChoiceField::DIRECTION_VERTICAL,
         'label' => 'content_block.editor_component.fields.render_cache',
         'helper' => 'content_block.editor_component.helpers.render_cache',
       ]));

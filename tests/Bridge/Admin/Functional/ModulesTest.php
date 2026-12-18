@@ -276,6 +276,8 @@ final class ModulesTest extends AdminTestCase
     self::assertNotNull($form);
     self::assertSame(2, $form->querySelectorAll('input[type="radio"][name$="[isEnabled]"]')->length, 'The choice only (no switch of the same name).');
     self::assertSame(0, $form->querySelectorAll('input[type="checkbox"][name$="[isEnabled]"]')->length);
+    self::assertSame(2, $form->querySelectorAll('.field-row-switcher [data-switcher] input[type="radio"][name$="[isEnabled]"]')->length, 'A SwitcherField: the switcher of design-bundle.');
+    self::assertSame(2, $form->querySelectorAll('.field-row-switcher [data-switcher] input[type="radio"][name$="[isContainer]"]')->length);
     $options = [];
     foreach ($form->querySelectorAll('select[name$="[category]"] option') as $option)
     {
