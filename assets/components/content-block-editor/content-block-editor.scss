@@ -184,6 +184,89 @@
   list-style: none;
 }
 
+// Link of a field "button": the text, the button of its modal, its summary under the text
+.content-block-link-edit {
+  @include flex.align-self(flex-end);
+}
+
+.content-block-link-summary {
+  margin-top: var(--margin-xs);
+}
+
+// Modal of a link: the types on the left, the target and the settings on the right, the buttons at the bottom; wider
+// than a modal "center", its content scrolled in the height of the window
+.content-block-link-modal {
+  --modal-width-center: 760;
+
+  .modal-container {
+    max-height: 100%;
+  }
+
+  .modal-content {
+    min-height: 0;
+  }
+}
+
+.content-block-link-target {
+  @include flex.display();
+  @include flex.wrap(wrap);
+  @include flex.align-items(center);
+  gap: var(--margin-sm);
+}
+
+.content-block-link-actions {
+  list-style: none;
+  margin-top: var(--margin-md);
+}
+
+// Selector of the internal links: the groups on the left, the items of the group on the right
+.content-block-link-selector .modal-content {
+  @include flex.direction(row);
+  @include flex.align-items(flex-start);
+  gap: var(--margin-lg);
+}
+
+.content-block-link-selector-groups {
+  @include flex.flex(0 0 16rem);
+  @include flex.display();
+  @include flex.direction(column);
+  gap: var(--margin-sm);
+}
+
+.content-block-link-selector-group-list,
+.content-block-link-selector-list,
+.content-block-link-selector-children {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.content-block-link-selector-items {
+  @include flex.flex(1 1 auto);
+  // Room for the close button of the modal, at the top right
+  padding-right: 5rem;
+  @include flex.display();
+  @include flex.direction(column);
+  gap: var(--margin-sm);
+  min-width: 0;
+}
+
+.content-block-link-selector-item-row {
+  @include flex.display();
+  @include flex.align-items(center);
+  gap: var(--margin-sm);
+  padding: var(--margin-xs) 0;
+}
+
+.content-block-link-selector-item-text {
+  @include flex.flex(1 1 auto);
+  min-width: 0;
+}
+
+.content-block-link-selector-children {
+  padding-left: var(--margin-lg);
+}
+
 // Used by
 .content-block-used-by {
   list-style: none;

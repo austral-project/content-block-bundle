@@ -16,6 +16,7 @@ namespace Austral\ContentBlockBundle\Tests\Fixtures\Admin;
 use Austral\AdminBundle\AustralAdminBundle;
 use Austral\CacheBundle\AustralCacheBundle;
 use Austral\ContentBlockBundle\AustralContentBlockBundle;
+use Austral\ContentBlockBundle\Link\Selector\LinkSelectorProviderInterface;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\Group;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\Role;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\User;
@@ -204,6 +205,11 @@ final class AdminKernel extends Kernel
         ->setArguments([new Reference('doctrine.orm.entity_manager'), new Reference('event_dispatcher'), WebPage::class])
         ->setPublic(true);
       $container->register(PageAdmin::class, PageAdmin::class)->addTag('austral.admin')->setPublic(true);
+      // The pages of a site in the selector of the internal links (a tree, as website-bundle), instead of the group of
+      // the target WebPage of content-block
+      $container->register(SiteLinkSelectorProvider::class, SiteLinkSelectorProvider::class)
+        ->setArgument('$entityManager', new Reference('doctrine.orm.entity_manager'))
+        ->addTag(LinkSelectorProviderInterface::TAG, ['priority' => 10]);
     });
   }
 

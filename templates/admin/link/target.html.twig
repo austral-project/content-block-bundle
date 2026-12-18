@@ -1,0 +1,26 @@
+{#
+ # This file is part of the Austral ContentBlock Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # For the full copyright and license information, please view the LICENSE
+ # file that was distributed with this source code.
+ #
+ # Row of the target of an internal link (LinkFieldFormBuilder), shown for the type "internal": the label of the chosen
+ # item and the button that opens the selector of the internal links of the editor, when the user can use it (module
+ # content-block-link-selector). Its key is in the hidden input linkEntityKey. form: the value; row_class: the classes
+ # of view-by-choices.
+ #}
+{%- set key = form.linkEntityKey.vars.value ?? null -%}
+{%- set label = key ? austral_content_block_link_label(key) : null -%}
+<li class="field-row field-row-link-target {{ row_class }}">
+  <twig:Austral:Form:Label tag="span" entitled="{{ 'content_block.editor.fields.link_internal'|trans({}, 'austral')|e }}"/>
+  <div class="content-block-link-target">
+    <twig:Austral:Text class="content-block-link-target-label" size="sm" value="{{ (label ?? 'content_block.editor.link.none'|trans({}, 'austral'))|e }}" data-content-block-link-label=""/>
+    {%- if austral_content_block_link_selector_url() -%}
+      <twig:Austral:Button htmlTag="button" type="button" theme="outline" size="sm" isInternal="{{ false }}" entitled="{{ 'content_block.editor.link.choose'|trans({}, 'austral') }}" data-content-block-link-choose="">
+        <twig:block name="picto"><twig:Austral:Picto name="austral-picto/search"/></twig:block>
+      </twig:Austral:Button>
+    {%- endif -%}
+  </div>
+</li>

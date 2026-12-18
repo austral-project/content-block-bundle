@@ -52,6 +52,10 @@
         data-content-block-places="{{ state.placements|json_encode }}"
         data-content-block-labels="{{ {
           add_block: 'content_block.editor.add_block'|trans({}, 'austral'),
+          link_none: 'content_block.editor.link.none'|trans({}, 'austral'),
+          link_selector_loading: 'content_block.editor.link_selector.loading'|trans({}, 'austral'),
+          link_selector_empty: 'content_block.editor.link_selector.empty'|trans({}, 'austral'),
+          link_selector_error: 'content_block.editor.link_selector.error'|trans({}, 'austral'),
           add_container: 'content_block.editor.add_container'|trans({}, 'austral'),
           added: 'content_block.editor.announce.added'|trans({}, 'austral'),
           moved: 'content_block.editor.announce.moved'|trans({}, 'austral'),
@@ -89,6 +93,7 @@
         <twig:Austral:Modal modalId="{{ id ~ '_preview' }}" theme="full" hasLoader="{{ false }}" classValue="content-block-preview-modal" data-content-block-preview-modal="">
           <twig:block name="content"><iframe class="content-block-preview-frame" title="" sandbox="" referrerpolicy="same-origin" data-content-block-preview-frame=""></iframe></twig:block>
         </twig:Austral:Modal>
+        {{- editor.link_selector(id) -}}
         <div class="content-block-editor-live visually-hidden" aria-live="polite" data-content-block-live=""></div>
       </div>
       {%- do form.blocks.setRendered() -%}
@@ -440,6 +445,53 @@
       <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
     </twig:Austral:Button>
   </div>
+{%- endmacro %}
+
+{#- The selector of the internal links of the fields "button" (an Austral:Modal "full" of design-bundle), when the user
+ # can use it (module content-block-link-selector): the groups of the providers on the left, the items of the chosen
+ # group on the right (search, children of an item, "Select"), read in JSON and written by content-block-editor.js
+ # from the templates below. -#}
+{% macro link_selector(id) -%}
+  {%- import _self as editor -%}
+  {%- set url = austral_content_block_link_selector_url() -%}
+  {%- if url -%}
+    {#- The blocks of a component do not see the macros imported here: the button is rendered before it -#}
+    {%- set children_button -%}{{ editor.icon_button('content_block.editor.link_selector.children'|trans({}, 'austral'), 'austral-picto/simply-down', {'data-content-block-link-children': '', 'aria-expanded': 'false'}) }}{%- endset -%}
+    <twig:Austral:Modal modalId="{{ id ~ '_link_selector' }}" theme="full" hasLoader="{{ false }}" classValue="content-block-link-selector" aria-labelledby="{{ id ~ '_link_selector_title' }}" data-content-block-link-selector="{{ url }}">
+      <twig:block name="content">
+        <div class="content-block-link-selector-groups">
+          <twig:Austral:Title htmlTag="h2" size="sm" value="{{ 'content_block.editor.link_selector.title'|trans({}, 'austral') }}" id="{{ id ~ '_link_selector_title' }}"/>
+          <ul class="content-block-link-selector-group-list" data-content-block-link-selector-groups=""></ul>
+        </div>
+        <div class="content-block-link-selector-items">
+          <twig:Austral:Form:Row typeField="text" name="{{ id ~ '_link_selector_search' }}" class="content-block-link-selector-search">
+            <twig:block name="label_external"><twig:Austral:Form:Label tag="label" entitled="{{ 'content_block.editor.link_selector.search'|trans({}, 'austral') }}" for="{{ id ~ '_link_selector_search' }}"/></twig:block>
+            <twig:block name="field"><twig:Austral:Form:Fields:Input type="search" id="{{ id ~ '_link_selector_search' }}" autocomplete="off" data-content-block-link-selector-search=""/></twig:block>
+          </twig:Austral:Form:Row>
+          <twig:Austral:Text class="content-block-link-selector-status" size="sm" value="" aria-live="polite" data-content-block-link-selector-status=""/>
+          <ul class="content-block-link-selector-list" data-content-block-link-selector-list=""></ul>
+        </div>
+        <template data-content-block-link-selector-group-template="">
+          <li><twig:Austral:Button htmlTag="button" type="button" theme="link" isInternal="{{ false }}" entitled="" data-content-block-link-group=""/></li>
+        </template>
+        <template data-content-block-link-selector-item-template="">
+          <li class="content-block-link-selector-item" data-content-block-link-item="">
+            <div class="content-block-link-selector-item-row">
+              {{- children_button -}}
+              <div class="content-block-link-selector-item-text">
+                <twig:Austral:Text size="md" value="" class="content-block-link-selector-item-label" data-content-block-link-item-label=""/>
+                <twig:Austral:Text size="sm" value="" class="content-block-link-selector-item-url" data-content-block-link-item-url=""/>
+              </div>
+              <twig:Austral:Button htmlTag="button" type="button" size="sm" isInternal="{{ false }}" entitled="{{ 'content_block.editor.link_selector.select'|trans({}, 'austral') }}" data-content-block-link-select="">
+                <twig:block name="picto"><twig:Austral:Picto name="austral-picto/arrow-right"/></twig:block>
+              </twig:Austral:Button>
+            </div>
+            <ul class="content-block-link-selector-children" data-content-block-link-item-children="" hidden></ul>
+          </li>
+        </template>
+      </twig:block>
+    </twig:Austral:Modal>
+  {%- endif -%}
 {%- endmacro %}
 
 {#- An icon-only button of the editor (Austral:Button of design-bundle, its label hidden, in its title and aria-label):

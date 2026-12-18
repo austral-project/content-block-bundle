@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity;
 
+use Austral\ContentBlockBundle\Attribute\ContentBlockTarget;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\ContentBlockBundle\Entity\Traits\EntityComponentsTrait;
 use Austral\EntityBundle\Entity\Entity;
@@ -24,6 +25,7 @@ use Ramsey\Uuid\Uuid;
  *
  * @extends Entity<object>
  */
+#[ContentBlockTarget(label: 'Pages', object: false)]
 #[ORM\Table(name: 'test_web_page')]
 #[ORM\Entity(repositoryClass: WebPageRepository::class)]
 class WebPage extends Entity implements ComponentsInterface

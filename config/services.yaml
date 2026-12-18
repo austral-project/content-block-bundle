@@ -116,6 +116,30 @@ services:
       $linkSigner:        '@Austral\ContentBlockBundle\Link\LinkSigner'
       $targets:           '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
 
+  ##### Selector of the internal links of the admin (field "button"): the groups of the providers, the highest priority
+  ##### first (website-bundle, the application); content-block gives the targets with link: true (priority 0)
+  Austral\ContentBlockBundle\Target\TargetEntities:
+    arguments:
+      $entityManager: '@doctrine.orm.entity_manager'
+      $logger:        '@?logger'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  Austral\ContentBlockBundle\Link\Selector\TargetLinkSelectorProvider:
+    arguments:
+      $targets:    '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+      $entities:   '@Austral\ContentBlockBundle\Target\TargetEntities'
+      $translator: '@?translator'
+    tags:
+      - { name: austral_content_block.link_selector_provider, priority: 0 }
+
+  Austral\ContentBlockBundle\Link\Selector\LinkSelector:
+    arguments:
+      $providers:   !tagged_iterator austral_content_block.link_selector_provider
+      $linkFactory: '@Austral\ContentBlockBundle\Link\LinkFactory'
+    tags:
+      - { name: kernel.reset, method: reset }
+
   ##### Internal links resolved at output by the link resolver of the application (seo-bundle), when there is one,
   ##### only for the targets with link: true
   Austral\ContentBlockBundle\Link\LinkPlaceholderResolver:

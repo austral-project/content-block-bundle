@@ -197,7 +197,8 @@ class EditorStateFactory implements ResetInterface
 
   /**
    * editorComponentCandidates
-   * The EditorComponents with their fields (one query).
+   * The EditorComponents with their fields (one query), in the order of the categories of the configuration (the
+   * categories that are not configured after them, by name), then by position and name.
    *
    * @return list<EditorCandidate>
    */
@@ -227,6 +228,8 @@ class EditorStateFactory implements ResetInterface
         );
       }
     }
+    $order = array_flip(array_keys($this->categories));
+    usort($candidates, static fn (EditorCandidate $a, EditorCandidate $b): int => ($order[$a->category] ?? \PHP_INT_MAX) <=> ($order[$b->category] ?? \PHP_INT_MAX));
 
     return $candidates;
   }

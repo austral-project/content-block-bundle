@@ -549,6 +549,184 @@ final class EditorTest extends AdminTestCase
   }
 
   /**
+   * testTheCategoriesOfThePanelFollowTheConfiguration
+   * The categories of the panel "add a block" in the order of austral_content_block.categories (container, text, media,
+   * layout, other), then the categories that are not configured, then the libraries.
+   *
+   * @return void
+   */
+  public function testTheCategoriesOfThePanelFollowTheConfiguration(): void
+  {
+    $section = $this->doctrine()->find(EditorComponent::class, $this->ids['section']);
+    $text = $this->doctrine()->find(EditorComponent::class, $this->ids['text']);
+    self::assertInstanceOf(EditorComponent::class, $section);
+    self::assertInstanceOf(EditorComponent::class, $text);
+    $section->setCategory('other');
+    $text->setCategory('text');
+    $this->editorComponent('image')->setCategory('media');
+    $this->editorComponent('quote')->setCategory('custom');
+    $this->doctrine()->flush();
+    $this->login('root');
+
+    $panel = self::html($this->request('GET', $this->editUrl()))->querySelector('[data-content-block-panel="add"]');
+
+    self::assertNotNull($panel);
+    $categories = array_map(static fn (\Dom\Element $group): string => (string) $group->getAttribute('data-content-block-category'), iterator_to_array($panel->querySelectorAll('[data-content-block-category]')));
+    self::assertSame(['text', 'media', 'other', 'custom'], array_values(array_filter($categories, static fn (string $category): bool => 'library' !== $category)));
+  }
+
+  /**
+   * testTheLinkIsEditedInItsModal
+   * A field "button": its text, the button of its modal and its summary; in the modal, the types (radios that show the
+   * target of the checked type), the target of each type, the settings and the buttons; the internal link: a hidden
+   * input, the label of the chosen item and the button of the selector of the internal links of the editor.
+   *
+   * @return void
+   */
+  public function testTheLinkIsEditedInItsModal(): void
+  {
+    $this->login('root');
+    $html = self::html($this->request('GET', $this->editUrl()));
+    $link = (string) $this->field('text', 'link')->getId();
+    $prefix = self::PREFIX."[{$this->ids['block']}][values][{$link}]";
+
+    $text = $html->querySelector("input[name=\"{$prefix}[content]\"]");
+    self::assertNotNull($text);
+    $value = $text->closest('[data-content-block-link]');
+    self::assertNotNull($value, 'The text with the button of its modal.');
+    $summary = $value->querySelector('[data-content-block-link-summary]');
+    self::assertNotNull($summary, 'The summary of the link.');
+    self::assertTrue($summary->hasAttribute('hidden'), 'No link: no summary.');
+    $open = $value->querySelector('button[data-modal-open]');
+    self::assertNotNull($open);
+    $modal = $html->getElementById((string) $open->getAttribute('data-modal-open'));
+    self::assertNotNull($modal, 'The button opens the modal of the link.');
+    self::assertNotNull($modal->closest('form#austral-admin-form'), 'Its inputs are sent with the form.');
+
+    $types = array_map(static fn (\Dom\Element $radio): string => (string) $radio->getAttribute('value'), iterator_to_array($modal->querySelectorAll("input[type=\"radio\"][name=\"{$prefix}[linkType]\"]")));
+    self::assertSame(['internal', 'external', 'file', 'phone', 'email'], $types, 'The types, none checked.');
+    self::assertNull($modal->querySelector('input[type="radio"]:checked'));
+    $views = $modal->querySelector('[data-view-by-choices]');
+    self::assertNotNull($views?->querySelector('input[type="radio"]'), 'The checked type shows its target.');
+    self::assertSame(['internal' => 'content-block-link-type-internal', 'external' => 'content-block-link-type-external', 'file' => 'content-block-link-type-file', 'phone' => 'content-block-link-type-phone', 'email' => 'content-block-link-type-email'], json_decode((string) $views->getAttribute('data-view-by-choices'), true));
+    foreach (['linkUrl' => 'external', 'linkPhone' => 'phone', 'linkEmail' => 'email'] as $name => $type)
+    {
+      self::assertNotNull($modal->querySelector(".content-block-link-type-{$type} input[name=\"{$prefix}[{$name}]\"]"), $name);
+    }
+    foreach (['anchor', 'title', 'target', 'linkPicto'] as $name)
+    {
+      self::assertNotNull($modal->querySelector("[name=\"{$prefix}[{$name}]\"]"), $name);
+    }
+    $key = $modal->querySelector("input[type=\"hidden\"][name=\"{$prefix}[linkEntityKey]\"][data-content-block-link-key]");
+    self::assertNotNull($key, 'The key of an internal link: a hidden input.');
+    self::assertNotNull($modal->querySelector('.content-block-link-type-internal [data-content-block-link-label]'));
+    self::assertNotNull($modal->querySelector('.content-block-link-type-internal button[data-content-block-link-choose]'), 'The button of the selector.');
+    self::assertNotNull($modal->querySelector('button[data-content-block-link-clear]'));
+    self::assertNotNull($modal->querySelector('button[data-modal-close]'));
+
+    $selector = $html->querySelector('[data-content-block-link-selector]');
+    self::assertNotNull($selector, 'The selector of the internal links of the editor.');
+    self::assertSame('/austral-admin/content-block-link-selector', $selector->getAttribute('data-content-block-link-selector'));
+    self::assertNotNull($selector->querySelector('[data-content-block-link-selector-search]'));
+    self::assertNotNull($selector->querySelector('template[data-content-block-link-selector-item-template]'));
+  }
+
+  /**
+   * testTheSelectorOfTheInternalLinks
+   * The groups of the providers (a group of a higher priority replaces the group of the same id: the pages of a site,
+   * as a tree, instead of the flat list of the target WebPage), the items of a group, the children of an item, the
+   * search; an item whose key is not an internal link is dropped.
+   *
+   * @return void
+   */
+  public function testTheSelectorOfTheInternalLinks(): void
+  {
+    $contact = new WebPage('Home / Contact');
+    $this->doctrine()->persist($contact);
+    $this->doctrine()->flush();
+    $this->login('root');
+    $json = function (string $query): array {
+      $response = $this->request('GET', '/austral-admin/content-block-link-selector'.$query);
+      self::assertSame(200, $response->getStatusCode());
+      self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+
+      return json_decode((string) $response->getContent(), true);
+    };
+    $home = 'WebPage:'.$this->ids['page'];
+    $contactKey = 'WebPage:'.$contact->getId();
+
+    self::assertSame([['id' => 'WebPage', 'label' => 'Site', 'description' => 'www.example.com'], ['id' => 'Other', 'label' => 'Not a link', 'description' => null]], $json('')['groups']);
+    self::assertSame([['key' => $home, 'label' => 'Home', 'url' => '/home', 'hasChildren' => true, 'enabled' => true]], $json('?group=WebPage')['items'], 'The first level.');
+    self::assertSame([$contactKey], array_column($json('?group=WebPage&parent='.rawurlencode($home))['items'], 'key'), 'The children of an item.');
+    self::assertSame([$contactKey], array_column($json('?group=WebPage&search=CONT')['items'], 'key'), 'The search, at every level.');
+    self::assertSame([], $json('?group=Other')['items'], 'Not the key of an internal link.');
+    self::assertSame([], $json('?group=Unknown')['items']);
+  }
+
+  /**
+   * testAnInternalLinkIsSaved
+   * The key of an internal link known by the selector is stored, with its type; the summary and the target show the
+   * label of the item; a key that no provider knows is not stored.
+   *
+   * @return void
+   */
+  public function testAnInternalLinkIsSaved(): void
+  {
+    $contact = new WebPage('Home / Contact');
+    $this->doctrine()->persist($contact);
+    $this->doctrine()->flush();
+    $this->login('root');
+    $link = (string) $this->field('text', 'link')->getId();
+    $save = function (string $key) use ($link): void {
+      $response = $this->submit(function (array &$values) use ($link, $key): void {
+        $this->set($values, "[{$this->ids['block']}][values][{$link}][content]", 'Contact us');
+        $this->set($values, "[{$this->ids['block']}][values][{$link}][linkType]", 'internal');
+        $this->set($values, "[{$this->ids['block']}][values][{$link}][linkEntityKey]", $key);
+      });
+      self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+      $this->doctrine()->clear();
+    };
+    $stored = function () use ($link): ComponentValue {
+      $value = $this->doctrine()->getRepository(ComponentValue::class)->findOneBy(['component' => $this->ids['block'], 'editorComponentType' => $link]);
+      self::assertInstanceOf(ComponentValue::class, $value);
+
+      return $value;
+    };
+
+    $save('WebPage:'.$contact->getId());
+    self::assertSame('internal', $stored()->getLinkType());
+    self::assertSame('WebPage:'.$contact->getId(), $stored()->getLinkEntityKey());
+    $html = self::html($this->request('GET', $this->editUrl()));
+    $prefix = self::PREFIX."[{$this->ids['block']}][values][{$link}]";
+    $value = $html->querySelector("input[name=\"{$prefix}[content]\"]")?->closest('[data-content-block-link]');
+    $summary = $value?->querySelector('[data-content-block-link-summary]');
+    self::assertFalse((bool) $summary?->hasAttribute('hidden'));
+    self::assertSame('Internal link · Home / Contact', trim((string) $summary?->textContent));
+    self::assertSame('Home / Contact', trim((string) $value?->closest('.content-block-value')?->querySelector('.content-block-link-type-internal [data-content-block-link-label]')?->textContent));
+
+    $save('WebPage:unknown');
+    self::assertNull($stored()->getLinkEntityKey(), 'A key that no provider knows.');
+  }
+
+  /**
+   * testTheSelectorNeedsItsRole
+   * Without the role of the module content-block-link-selector (the editor of the pages): no selector, no button, the
+   * module refused.
+   *
+   * @return void
+   */
+  public function testTheSelectorNeedsItsRole(): void
+  {
+    $this->login('editor');
+
+    $html = self::html($this->request('GET', $this->editUrl()));
+    self::assertNotNull($html->querySelector('[data-content-block-link]'), 'The link is still edited.');
+    self::assertNull($html->querySelector('[data-content-block-link-selector]'));
+    self::assertNull($html->querySelector('[data-content-block-link-choose]'));
+    self::assertSame(403, $this->request('GET', '/austral-admin/content-block-link-selector')->getStatusCode());
+  }
+
+  /**
    * testASlotGroupShowsItsFieldsThenItsBlocks
    * "Two columns": the group of the layout block lays out its children in a row; each slot group shows its fields,
    * then the zone of its blocks (data-slot = keyname of the group), in the prototype too; a save keeps the block in

@@ -78,6 +78,19 @@ austral_admin:
         enabled:                  false
       actions:
         index:                    choices
+    # Page module of the selector of the internal links of the editor (GET, JSON read by the field "button": the groups
+    # of the providers, the items of a group, the children of an item, a search). Found by its Admin class
+    # (AdminModules::byAdmin()); without its role, the internal links cannot be chosen.
+    content-block-link-selector:
+      name:                       Content Block link selector
+      picto:                      austral-picto/link
+      route:                      content-block-link-selector
+      class:                      Austral\ContentBlockBundle\Bridge\Admin\Admin\LinkSelectorAdmin
+      translate:                  male_c
+      navigation:
+        enabled:                  false
+      actions:
+        index:                    selector
     # Page module of the preview of a block in the editor (GET, HTML of a sandboxed frame). The user also needs the right
     # to edit the owner of the block. Found by its Admin class (AdminModules::byAdmin()).
     content-block-preview:

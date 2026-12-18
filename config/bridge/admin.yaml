@@ -78,6 +78,12 @@ services:
       - { name: austral.admin }
 
   # Preview of a block of the editor (sandboxed frame, never cached)
+  Austral\ContentBlockBundle\Bridge\Admin\Admin\LinkSelectorAdmin:
+    arguments:
+      $linkSelector: '@Austral\ContentBlockBundle\Link\Selector\LinkSelector'
+    tags:
+      - { name: austral.admin }
+
   Austral\ContentBlockBundle\Bridge\Admin\Admin\RestrictionChoicesAdmin:
     arguments:
       $choices:      '@Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionChoices'
@@ -238,7 +244,7 @@ services:
       - { name: austral_content_block.field_form_builder, priority: -100 }
   Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\LinkFieldFormBuilder:
     arguments:
-      $targetChoices: '@Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices'
+      $linkSelector: '@Austral\ContentBlockBundle\Link\Selector\LinkSelector'
     tags:
       - { name: austral_content_block.field_form_builder, priority: -100 }
   Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\AddressFieldFormBuilder:
@@ -248,12 +254,9 @@ services:
   # Entities of the pickers (objects, internal links): one query by class of target for the request
   Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices:
     arguments:
-      $targets:       '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
-      $entityManager: '@doctrine.orm.entity_manager'
-      $translator:    '@translator'
-      $logger:        '@?logger'
-    tags:
-      - { name: kernel.reset, method: reset }
+      $targets:    '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+      $entities:   '@Austral\ContentBlockBundle\Target\TargetEntities'
+      $translator: '@translator'
 
   ##### Restrictions of the components and the libraries: their choices (one query by owner class for the request)
   Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionChoices:
@@ -286,6 +289,7 @@ services:
       $modules:      '@Austral\AdminBundle\Module\ModuleRegistry'
       $moduleAccess: '@Austral\AdminBundle\Security\ModuleAccess'
       $urls:         '@Austral\AdminBundle\Routing\AdminUrlGenerator'
+      $linkSelector: '@Austral\ContentBlockBundle\Link\Selector\LinkSelector'
     tags: [ twig.extension ]
 
   # Objects of a field "objects", in the order chosen by the editor

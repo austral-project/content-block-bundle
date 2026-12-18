@@ -19,6 +19,7 @@
     "require": {
         "php": ">=8.4 <9.0",
         "ext-filter": "*",
+        "ext-mbstring": "*",
         "austral/admin-bundle": "^4.0",
         "austral/cache-bundle": "^4.0",
         "austral/contracts": "^4.0",

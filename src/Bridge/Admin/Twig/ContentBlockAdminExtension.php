@@ -18,16 +18,23 @@ use Austral\AdminBundle\Module\ModuleRegistry;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
 use Austral\AdminBundle\Security\ModuleAccess;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockPreviewAdmin;
+use Austral\ContentBlockBundle\Bridge\Admin\Admin\LinkSelectorAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Module\AdminModules;
+use Austral\ContentBlockBundle\Link\Selector\LinkSelector;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
 /**
  * Austral ContentBlock Admin Extension.
  *
- * Twig function of the editor of the blocks: austral_content_block_preview_url(id) gives the URL of the preview of a
- * saved block when the user has the role of the module content-block-preview (the right to edit the owner is checked
- * by the preview itself), null otherwise (no button).
+ * Twig functions of the editor of the blocks:
+ * - austral_content_block_preview_url(id): the URL of the preview of a saved block when the user has the role of the
+ *   module content-block-preview (the right to edit the owner is checked by the preview itself), null otherwise (no
+ *   button);
+ * - austral_content_block_link_selector_url(): the URL of the selector of the internal links when the user has the
+ *   role of the module content-block-link-selector, null otherwise (no selector);
+ * - austral_content_block_link_label(key): the label of the target of an internal link ("<short classname>:<id>"),
+ *   null when no provider of the selector knows it.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -39,11 +46,13 @@ final class ContentBlockAdminExtension extends AbstractExtension
    * @param ModuleRegistry    $modules
    * @param ModuleAccess      $moduleAccess
    * @param AdminUrlGenerator $urls
+   * @param LinkSelector      $linkSelector
    */
   public function __construct(
     private readonly ModuleRegistry $modules,
     private readonly ModuleAccess $moduleAccess,
     private readonly AdminUrlGenerator $urls,
+    private readonly LinkSelector $linkSelector,
   ) {
   }
 
@@ -54,6 +63,8 @@ final class ContentBlockAdminExtension extends AbstractExtension
   {
     return [
       new TwigFunction('austral_content_block_preview_url', $this->previewUrl(...)),
+      new TwigFunction('austral_content_block_link_selector_url', $this->linkSelectorUrl(...)),
+      new TwigFunction('austral_content_block_link_label', $this->linkLabel(...)),
     ];
   }
 
@@ -69,5 +80,29 @@ final class ContentBlockAdminExtension extends AbstractExtension
     $definition = AdminModules::byAdmin($this->modules, ContentBlockPreviewAdmin::class);
 
     return null !== $definition && $this->moduleAccess->isGranted($definition, ModuleAction::LIST) ? $this->urls->definition($definition, ModuleAction::LIST, ['block' => $id]) : null;
+  }
+
+  /**
+   * linkSelectorUrl
+   *
+   * @return string|null
+   */
+  public function linkSelectorUrl(): ?string
+  {
+    $definition = AdminModules::byAdmin($this->modules, LinkSelectorAdmin::class);
+
+    return null !== $definition && $this->moduleAccess->isGranted($definition, ModuleAction::LIST) ? $this->urls->definition($definition, ModuleAction::LIST) : null;
+  }
+
+  /**
+   * linkLabel
+   *
+   * @param string|null $key "<short classname>:<id>"
+   *
+   * @return string|null
+   */
+  public function linkLabel(?string $key): ?string
+  {
+    return $this->linkSelector->describe($key)?->label;
   }
 }

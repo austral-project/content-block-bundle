@@ -196,7 +196,7 @@ content_block:
       title_tag:                                Balise du titre
       period_start:                             Début
       period_end:                               Fin
-      link_type:                                Lien
+      link_type:                                Type de lien
       link_internal:                            Page ou contenu
       link_url:                                 URL
       link_file:                                Fichier
@@ -220,6 +220,21 @@ content_block:
       file:                                     Fichier
       phone:                                    Téléphone
       email:                                    Email
+    link:
+      title:                                    Lien
+      edit:                                     Modifier le lien
+      none:                                     Aucun élément choisi
+      choose:                                   Choisir
+      remove:                                   Supprimer le lien
+      validate:                                 Valider
+    link_selector:
+      title:                                    Sélecteur de lien
+      search:                                   Rechercher
+      children:                                 Afficher les éléments contenus
+      select:                                   Sélectionner
+      empty:                                    Aucun élément.
+      loading:                                  Chargement…
+      error:                                    Les éléments ne peuvent pas être chargés.
     objects:
       chosen:                                   Objets choisis, dans leur ordre
       choose:                                   Objet à ajouter

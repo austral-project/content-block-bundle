@@ -395,6 +395,50 @@ An internal link is stored unsigned: `link_entity_key` `<Class>:<id>` for a butt
 - A placeholder written by an editor or a visitor in a text, or returned by a data provider, is not signed: it stays plain text. A signed placeholder found in a stored text becomes `#`.
 - In a template, print `link.href` with the default escaping of Twig (`{{ link.href }}`): it keeps the placeholder intact. `|url_encode` and the `js` or `url` escaping strategies break it.
 
+### The selector of the internal links
+
+The internal link of a `button` field is chosen in the selector of the admin. Its groups (left column: a site, a type of content…) and their items (right column, with the children of an item and a search) come from the providers `Austral\ContentBlockBundle\Link\Selector\LinkSelectorProviderInterface`, read in JSON from the page module `content-block-link-selector`:
+
+- content-block gives one group by target with `link: true` (its id: the short classname; its label: the label of `ContentBlockTarget`), its enabled entities as a flat list (`TargetLinkSelectorProvider`, priority 0);
+- a provider with a higher priority replaces a group with the same id (website-bundle: the pages of each site as a tree, with their URL);
+- a provider of the application adds its groups. Its class implementing the interface is tagged `austral_content_block.link_selector_provider` (automatic); give a priority with the tag.
+
+The key of an item is the key of the internal link, `<ShortClass>:<id>` of a target with `link: true`: the other items are dropped. A key that no provider knows (`describe()`) is not stored.
+
+```php
+use Austral\ContentBlockBundle\Link\Selector\LinkSelectorGroup;
+use Austral\ContentBlockBundle\Link\Selector\LinkSelectorItem;
+use Austral\ContentBlockBundle\Link\Selector\LinkSelectorProviderInterface;
+
+final class ServiceLinkSelectorProvider implements LinkSelectorProviderInterface
+{
+  public function groups(): iterable
+  {
+    yield new LinkSelectorGroup('Service', 'Expertises', priority: 10);
+  }
+
+  public function items(string $group, ?string $parent = null, ?string $search = null): iterable
+  {
+    foreach ($this->services->find($search) as $service)
+    {
+      yield new LinkSelectorItem('Service:'.$service->getId(), $service->getName(), $service->getPath());
+    }
+  }
+
+  public function describe(string $key): ?LinkSelectorItem
+  {
+    // The label and the URL of a stored key, null when it is not one of its items
+  }
+}
+```
+
+```yaml
+services:
+  App\ContentBlock\ServiceLinkSelectorProvider:
+    tags:
+      - { name: austral_content_block.link_selector_provider, priority: 10 }
+```
+
 ### Videos and embeds
 
 - `video`: a YouTube URL (`watch?v=`, `youtu.be/`, `embed/`, `shorts/`, played with youtube-nocookie.com) or a Vimeo URL on a host of `embed.allowed_hosts`; an HLS stream (`.m3u8`) or a video file (`.mp4`, `.webm`, `.ogv`, `.ogg`, `.mov`) given by a path of the site (`/media/movie.mp4`) or by an https URL on a host of `embed.allowed_hosts`, without `.` or `..` segment. The URL is parsed again when the tree is built; no HTTP call is made at render. The title and the thumbnail are read with oEmbed when the value is saved (`Video\OEmbedResolver`: fixed YouTube and Vimeo endpoints, no private network, no redirection, short timeouts), and stored in the data of the value: the admin reads it again when the URL of a video changes.
@@ -539,8 +583,9 @@ With [austral/admin-bundle](https://github.com/austral-project/admin-bundle), th
 | Library | `content-block/library` | `ROLE_CONTENT_BLOCK_LIBRARY`… | the reusable fragments, by domain and language, and the editor of their blocks |
 | Content Block cache (page module, not in the navigation) | `content-block/cache` | `ROLE_CONTENT_BLOCK_CACHE`… | the button "Clear the cache of the blocks" |
 | Content Block preview (page module, not in the navigation) | `content-block-preview` | `ROLE_CONTENT_BLOCK_PREVIEW`… | the preview of a block in the editor |
+| Content Block link selector (page module, not in the navigation) | `content-block-link-selector` | `ROLE_CONTENT_BLOCK_LINK_SELECTOR` | the selector of the internal links of the fields `button` (JSON) |
 
-The roles follow the paths, as every module of admin-bundle (`ROLE_<PATH>`, then `_CREATE`, `_EDIT`, `_DELETE`… for the actions): `php bin/console austral:admin:roles` creates them. Give the roles of the preview and of the cache to the groups that edit blocks and manage the components. Change or disable a module in the configuration of admin-bundle:
+The roles follow the paths, as every module of admin-bundle (`ROLE_<PATH>`, then `_CREATE`, `_EDIT`, `_DELETE`… for the actions): `php bin/console austral:admin:roles` creates them. Give the roles of the preview, of the link selector and of the cache to the groups that edit blocks and manage the components. Change or disable a module in the configuration of admin-bundle:
 
 ```yaml
 austral_admin:
@@ -628,11 +673,12 @@ Each field type has its admin form, built with the fields of form-bundle by a `F
 | `choice`, `switch` | the choices of the field, a switch |
 | `image`, `file` | the upload fields of entity-file-bundle (croppers, alternative text, name) |
 | `object`, `objects` | the enabled entities of the targets with `object: true`; `objects` keeps the order given in the editor (up / down / remove) |
-| `button` | the text, the type among the closed list, and for each type its target (an entity of a target with `link: true`, stored `<Class>:<id>`; a URL; a file; a phone; an email), anchor, title, new window, picto |
+| `button` | the text, the button of its modal and the summary of the link; in the modal, the type among the closed list (radios) and its target (an internal link chosen in the selector of the internal links, stored `<ShortClass>:<id>`; a URL; a file; a phone; an email), anchor, title, new window, picto |
 | `address` | the address and its coordinates |
 | `list`, `group` | the rows of the child fields (add, remove, sort with buttons) |
 | `graphicItem` | the field of a picto of design-bundle (`GraphicItemField` of graphic-items-bundle; also for the picto of a `button`) |
 
+- Selector of the internal links of a `button` field: an Austral:Modal "full" of the editor, with the groups of the providers on the left and the items of the chosen group on the right (search, children of an item). See [The selector of the internal links](#the-selector-of-the-internal-links).
 - Tool of the internal links of a `wysiwyg` field: choose a target, copy its placeholder `#INTERNAL_LINK_<Class>:<id>#` and paste it as the URL of a link of the text. It is stored unsigned and signed at render.
 - The value is normalised by its field type when the form is submitted: an error of `normalize()` is shown on the field. The oEmbed of a video is read again when its URL changes.
 - Only the `wysiwyg` values are cleaned by the HTML sanitizer when they are saved (and again at render). The other values are stored as typed and escaped by Twig.

@@ -196,7 +196,7 @@ content_block:
       title_tag:                                Tag of the title
       period_start:                             Start
       period_end:                               End
-      link_type:                                Link
+      link_type:                                Type of link
       link_internal:                            Page or content
       link_url:                                 URL
       link_file:                                File
@@ -220,6 +220,21 @@ content_block:
       file:                                     File
       phone:                                    Phone
       email:                                    Email
+    link:
+      title:                                    Link
+      edit:                                     Edit the link
+      none:                                     Nothing chosen
+      choose:                                   Choose
+      remove:                                   Delete the link
+      validate:                                 Validate
+    link_selector:
+      title:                                    Link selector
+      search:                                   Search
+      children:                                 Show the elements it contains
+      select:                                   Select
+      empty:                                    No element.
+      loading:                                  Loading…
+      error:                                    The elements cannot be loaded.
     objects:
       chosen:                                   Objects chosen, in their order
       choose:                                   Object to add

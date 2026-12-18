@@ -23,12 +23,12 @@ use Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockCacheAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockPreviewAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\EditorComponentAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\LibraryAdmin;
+use Austral\ContentBlockBundle\Bridge\Admin\Admin\LinkSelectorAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\NavigationAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\RestrictionChoicesAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorStateFactory;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\LinkFieldFormBuilder;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormBuilderInterface;
-use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockBlockType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockEditorType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockObjectsType;
@@ -95,6 +95,9 @@ use Austral\ContentBlockBundle\Html\WysiwygSanitizer;
 use Austral\ContentBlockBundle\Link\LinkFactory;
 use Austral\ContentBlockBundle\Link\LinkPlaceholderResolver;
 use Austral\ContentBlockBundle\Link\LinkSigner;
+use Austral\ContentBlockBundle\Link\Selector\LinkSelector;
+use Austral\ContentBlockBundle\Link\Selector\LinkSelectorProviderInterface;
+use Austral\ContentBlockBundle\Link\Selector\TargetLinkSelectorProvider;
 use Austral\ContentBlockBundle\Listener\DoctrineListener;
 use Austral\ContentBlockBundle\Listener\EntityMappingListener;
 use Austral\ContentBlockBundle\Listener\FileOwnerListener;
@@ -111,6 +114,7 @@ use Austral\ContentBlockBundle\Render\TemplateResolver;
 use Austral\ContentBlockBundle\Style\StyleResolver;
 use Austral\ContentBlockBundle\Target\ContentBlockTargets;
 use Austral\ContentBlockBundle\Target\MappingTargetProvider;
+use Austral\ContentBlockBundle\Target\TargetEntities;
 use Austral\ContentBlockBundle\Tests\Fixtures\CachedValue;
 use Austral\ContentBlockBundle\Tests\Fixtures\ContentBlockKit;
 use Austral\ContentBlockBundle\Tests\Fixtures\DoctrineExtensionStub;
@@ -132,6 +136,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
+use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
@@ -183,7 +188,7 @@ final class ContainerTest extends TestCase
   /**
    * Services that keep values of a request (memoised): reset between two requests.
    */
-  private const array RESET_SERVICES = [DoctrineListener::class, LinkPlaceholderResolver::class, ObjectResolver::class, ContentBlockRenderer::class];
+  private const array RESET_SERVICES = [DoctrineListener::class, LinkPlaceholderResolver::class, ObjectResolver::class, ContentBlockRenderer::class, TargetEntities::class, LinkSelector::class];
 
   /**
    * Services that keep values read once for the whole application (the targets of the mapping of the entities, the
@@ -264,7 +269,7 @@ final class ContainerTest extends TestCase
    */
   public function testTheAdminBridgeIsLoadedOnlyWithAdminBundle(): void
   {
-    $admins = [EditorComponentAdmin::class, LibraryAdmin::class, NavigationAdmin::class, ContentBlockCacheAdmin::class, ContentBlockPreviewAdmin::class, RestrictionChoicesAdmin::class];
+    $admins = [EditorComponentAdmin::class, LibraryAdmin::class, NavigationAdmin::class, ContentBlockCacheAdmin::class, ContentBlockPreviewAdmin::class, RestrictionChoicesAdmin::class, LinkSelectorAdmin::class];
     $without = self::loadExtension();
     foreach (array_keys($without->getDefinitions()) as $id)
     {
@@ -285,7 +290,7 @@ final class ContainerTest extends TestCase
     {
       self::assertTrue($with->getDefinition("austral.entity_manager.content_block.{$name}")->isPublic(), 'Fetched by its name by the admin.');
     }
-    foreach ([EditorStateFactory::class, TargetChoices::class, RestrictionChoices::class] as $id)
+    foreach ([EditorStateFactory::class, RestrictionChoices::class] as $id)
     {
       self::assertSame([['method' => 'reset']], $with->getDefinition($id)->getTag('kernel.reset'), $id);
       self::assertContains(ResetInterface::class, class_implements($id), $id);
@@ -621,6 +626,10 @@ final class ContainerTest extends TestCase
     self::assertSame(['$embedUrlValidator' => EmbedUrlValidator::class], array_map('strval', $container->getDefinition(VideoUrlParser::class)->getArguments()), 'No request stack: the host of the request is never trusted.');
     self::assertSame(LinkFactory::class, (string) $container->getDefinition(WysiwygType::class)->getArgument('$linkFactory'));
     self::assertFalse($container->getDefinition(ContentBlockTargets::class)->hasTag('kernel.reset'), 'Read once for the application.');
+    self::assertSame([['priority' => 0]], $container->getDefinition(TargetLinkSelectorProvider::class)->getTag(LinkSelectorProviderInterface::TAG), 'The targets: the lowest priority, replaced by website-bundle and the application.');
+    self::assertInstanceOf(TaggedIteratorArgument::class, $container->getDefinition(LinkSelector::class)->getArgument('$providers'));
+    self::assertSame(LinkSelectorProviderInterface::TAG, $container->getDefinition(LinkSelector::class)->getArgument('$providers')->getTag());
+    self::assertArrayHasKey(LinkSelectorProviderInterface::class, $container->getAutoconfiguredInstanceof(), 'The providers of the application are found by their interface.');
     self::assertSame('%austral_content_block.template_namespaces%', $container->getDefinition(TemplateResolver::class)->getArgument('$namespaces'));
     self::assertSame(['AustralContentBlock'], $container->getParameter('austral_content_block.template_namespaces'));
     self::assertSame(
@@ -810,6 +819,9 @@ final class ContainerTest extends TestCase
       ...self::FIELD_TYPES,
       ImageUrlGenerator::class,
       LinkFactory::class,
+      TargetEntities::class,
+      TargetLinkSelectorProvider::class,
+      LinkSelector::class,
       LinkPlaceholderResolver::class,
       EmbedUrlValidator::class,
       VideoUrlParser::class,

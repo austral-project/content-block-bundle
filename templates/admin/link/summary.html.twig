@@ -1,0 +1,28 @@
+{#
+ # This file is part of the Austral ContentBlock Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # For the full copyright and license information, please view the LICENSE
+ # file that was distributed with this source code.
+ #
+ # Summary of a link (slot after the text of a field "button", LinkFieldFormBuilder): its type and its target
+ # ("Internal link · Home"), hidden without link. Written again by the editor (content-block-editor.js) when the link
+ # changes. form: the input of the text, its parent the value.
+ #}
+{%- set value = form.parent.vars.data ?? null -%}
+{%- set type = value is not null ? value.linkType : null -%}
+{%- set target = null -%}
+{%- if type == 'internal' -%}
+  {%- set target = austral_content_block_link_label(value.linkEntityKey) -%}
+{%- elseif type == 'external' -%}
+  {%- set target = value.linkUrl -%}
+{%- elseif type == 'file' -%}
+  {%- set target = value.fileReelname ?: value.file -%}
+{%- elseif type == 'phone' -%}
+  {%- set target = value.linkPhone -%}
+{%- elseif type == 'email' -%}
+  {%- set target = value.linkEmail -%}
+{%- endif -%}
+{%- set summary = type ? ('content_block.editor.link_types.' ~ type)|trans({}, 'austral') ~ (target ? ' · ' ~ target : '') : '' -%}
+<twig:Austral:Text class="content-block-link-summary" size="sm" value="{{ summary|e }}" data-content-block-link-summary="" {{ ...(summary is empty ? {hidden: true} : {}) }}/>

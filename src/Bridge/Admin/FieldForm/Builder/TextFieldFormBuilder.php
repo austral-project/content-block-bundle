@@ -15,6 +15,7 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder;
 
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
 use Austral\ContentBlockBundle\Field\Type\TitleType;
+use Austral\FormBundle\Field\ChoiceField;
 use Austral\FormBundle\Field\SelectField;
 use Austral\FormBundle\Field\TextField;
 use Austral\FormBundle\Mapper\FormMapper;
@@ -68,8 +69,9 @@ class TextFieldFormBuilder extends AbstractFieldFormBuilder
       $tags = (array) $context->option('tags', TitleType::DEFAULT_TAGS);
       if (\count($tags) > 1)
       {
-        $mapper->add(SelectField::create('tag', array_combine($tags, $tags), $this->subOptions('content_block.editor.fields.title_tag', $this->dataAccessors('tag') + [
+        $mapper->add(ChoiceField::create('tag', array_combine($tags, $tags), $this->subOptions('content_block.editor.fields.title_tag', $this->dataAccessors('tag') + [
           'form_options' => ['choice_translation_domain' => false],
+          'direction' => ChoiceField::DIRECTION_VERTICAL,
         ])));
       }
     }

@@ -1,0 +1,19 @@
+{#
+ # This file is part of the Austral ContentBlock Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # For the full copyright and license information, please view the LICENSE
+ # file that was distributed with this source code.
+ #
+ # Buttons of the modal of a link (LinkFieldFormBuilder): "Delete the link" empties the type and the targets
+ # (content-block-editor.js), "Validate" closes the modal (its inputs are inputs of the form, sent with it).
+ #}
+<li class="content-block-link-actions">
+  <twig:Austral:Buttons>
+    <twig:block name="buttons">
+      <twig:Austral:Button htmlTag="button" type="button" theme="outline" color="tertiary" isInternal="{{ false }}" entitled="{{ 'content_block.editor.link.remove'|trans({}, 'austral') }}" data-content-block-link-clear=""/>
+      <twig:Austral:Button htmlTag="button" type="button" isInternal="{{ false }}" entitled="{{ 'content_block.editor.link.validate'|trans({}, 'austral') }}" data-modal-close=""/>
+    </twig:block>
+  </twig:Austral:Buttons>
+</li>

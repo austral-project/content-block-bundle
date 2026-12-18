@@ -22,6 +22,7 @@ use Austral\ContentBlockBundle\DependencyInjection\Compiler\ValueClassesPass;
 use Austral\ContentBlockBundle\Entity\ContentBlockEntities;
 use Austral\ContentBlockBundle\Field\FieldTypeInterface;
 use Austral\ContentBlockBundle\Html\WysiwygSanitizer;
+use Austral\ContentBlockBundle\Link\Selector\LinkSelectorProviderInterface;
 use Austral\ContentBlockBundle\Render\ContentBlockRenderer;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -89,9 +90,11 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
     $loader->load('austral_entity_file.yaml');
     $this->loadBridges($container, $loader);
 
-    // The field types and the data providers of the application are found by their interface
+    // The field types, the data providers and the providers of the selector of the internal links of the application
+    // are found by their interface
     $container->registerForAutoconfiguration(FieldTypeInterface::class)->addTag(FieldTypeInterface::TAG);
     $container->registerForAutoconfiguration(DataProviderInterface::class)->addTag(DataProviderInterface::TAG);
+    $container->registerForAutoconfiguration(LinkSelectorProviderInterface::class)->addTag(LinkSelectorProviderInterface::TAG);
 
     if (null !== $config['wysiwyg']['sanitizer'])
     {

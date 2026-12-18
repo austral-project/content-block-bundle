@@ -33,7 +33,10 @@ import { Collection } from "@austral/design/components/form/fields/collection";
  * design-bundle (group "content-block"); this component refuses a place that does not allow the block
  * ("component::sortable.move") and, after a drop ("component::sortable.end"), writes the structure again or adds the
  * block of the candidate. The deletion of a block is confirmed by the component confirm of design-bundle (its modal;
- * "confirm::accepted"). The rows of a list are an Austral:Form:Fields:Collection of design-bundle (added, sorted,
+ * "confirm::accepted"). The link of a field "button" is edited in its Austral:Modal (its inputs stay in the form): its
+ * summary is written again when it changes; an internal link is chosen in the selector of the internal links of the
+ * editor (Austral:Modal "full"): its groups, the items of a group, the children of an item and the search are read in
+ * JSON from the module content-block-link-selector. The rows of a list are an Austral:Form:Fields:Collection of design-bundle (added, sorted,
  * deleted by it): their positions are written again after each change ("component::collection.change").
  */
 export default class ContentBlockEditor extends abstractComponent {
@@ -54,6 +57,11 @@ export default class ContentBlockEditor extends abstractComponent {
     }
     this.target = null;
     this.form = this.element.closest("form");
+    this.linkSelector = this.element.querySelector("[data-content-block-link-selector]");
+    this.linkValue = null;
+    this.linkGroup = null;
+    this.linkGroupsLoaded = false;
+    this.linkSearchTimer = null;
     this.element.querySelectorAll("[data-content-block-block]").forEach((block) => this.initBlock(block));
     this.element.querySelectorAll(".content-block-block.has-error").forEach((block) => this.expand(block, true));
     this.refresh();
@@ -144,6 +152,21 @@ export default class ContentBlockEditor extends abstractComponent {
     else if (button.hasAttribute("data-content-block-internal-link-copy")) {
       this.copyInternalLink(button);
     }
+    else if (button.hasAttribute("data-content-block-link-choose")) {
+      this.openLinkSelector(button);
+    }
+    else if (button.hasAttribute("data-content-block-link-clear")) {
+      this.clearLink(button);
+    }
+    else if (button.hasAttribute("data-content-block-link-group")) {
+      this.showLinkGroup(button.getAttribute("data-content-block-link-group"));
+    }
+    else if (button.hasAttribute("data-content-block-link-children")) {
+      this.toggleLinkChildren(button);
+    }
+    else if (button.hasAttribute("data-content-block-link-select")) {
+      this.selectLink(button.closest("[data-content-block-link-item]"));
+    }
     else {
       return;
     }
@@ -158,9 +181,17 @@ export default class ContentBlockEditor extends abstractComponent {
     if (input.hasAttribute("data-content-block-style-toggle")) {
       this.applyStyleToggle(input);
     }
+    if (input.closest("[data-content-block-link]")) {
+      this.writeLinkSummary(input.closest(".content-block-value"));
+    }
   }
 
   onSearch(event) {
+    if (event.target.hasAttribute("data-content-block-link-selector-search")) {
+      window.clearTimeout(this.linkSearchTimer);
+      this.linkSearchTimer = window.setTimeout(() => this.showLinkGroup(this.linkGroup), 250);
+      return;
+    }
     if (!event.target.hasAttribute("data-content-block-search")) {
       return;
     }
@@ -636,6 +667,217 @@ export default class ContentBlockEditor extends abstractComponent {
       return;
     }
     navigator.clipboard.writeText(select.value).then(() => this.say(select.value));
+  }
+
+  /* ---------- Links (field "button") ---------- */
+
+  /**
+   * Writes the summary of the link of a value again (its type and its target), hidden without link.
+   */
+  writeLinkSummary(value) {
+    const summary = value?.querySelector("[data-content-block-link-summary]");
+    if (!summary) {
+      return;
+    }
+    const type = value.querySelector("input[type='radio'][name$='[linkType]']:checked");
+    let text = "";
+    if (type) {
+      const field = (name) => value.querySelector("[name$='[" + name + "]']")?.value.trim() || "";
+      const key = value.querySelector("[data-content-block-link-key]");
+      const targets = {
+        internal: key && key.value !== "" ? value.querySelector("[data-content-block-link-label]")?.textContent.trim() : "",
+        external: field("linkUrl"),
+        file: field("fileReelname") || value.querySelector("input[type='file'][name$='[file]']")?.files?.[0]?.name || "",
+        phone: field("linkPhone"),
+        email: field("linkEmail"),
+      };
+      const target = targets[type.value] || "";
+      text = (type.closest(".field-item")?.querySelector("label")?.textContent.trim() || type.value) + (target !== "" ? " · " + target : "");
+    }
+    (summary.querySelector("p") ?? summary).textContent = text;
+    summary.hidden = text === "";
+  }
+
+  /**
+   * "Delete the link": no type checked (its targets hidden by view-by-choices), the targets and the settings emptied,
+   * then the modal closed.
+   */
+  clearLink(button) {
+    const value = button.closest(".content-block-value");
+    if (!value) {
+      return;
+    }
+    value.querySelectorAll("input[type='radio'][name$='[linkType]']").forEach((radio) => {
+      radio.checked = false;
+      radio.dispatchEvent(new Event("change", {bubbles: true}));
+    });
+    ["linkEntityKey", "linkUrl", "linkPhone", "linkEmail", "anchor", "title", "linkPicto"].forEach((name) => {
+      const input = value.querySelector("input[name$='[" + name + "]']");
+      if (input) {
+        input.value = "";
+      }
+    });
+    const target = value.querySelector("input[type='checkbox'][name$='[target]']");
+    if (target) {
+      target.checked = false;
+      target.dispatchEvent(new Event("change", {bubbles: true}));
+    }
+    this.writeLinkLabel(value, null);
+    this.writeLinkSummary(value);
+    const modal = button.closest("[data-modal]");
+    if (modal) {
+      DomEventManager.dispatch("modal::" + modal.id + "::close");
+    }
+  }
+
+  /**
+   * Opens the selector of the internal links for the link of a value (its groups read the first time).
+   */
+  openLinkSelector(button) {
+    if (!this.linkSelector) {
+      return;
+    }
+    this.linkValue = button.closest(".content-block-value");
+    if (!this.linkGroupsLoaded) {
+      this.loadLinkGroups();
+    }
+    DomEventManager.dispatch("modal::" + this.linkSelector.id + "::open");
+  }
+
+  loadLinkGroups() {
+    const list = this.linkSelector.querySelector("[data-content-block-link-selector-groups]");
+    const template = this.linkSelector.querySelector("[data-content-block-link-selector-group-template]");
+    this.linkStatus(this.labels.link_selector_loading);
+    this.fetchLinks({}).then((json) => {
+      list.replaceChildren();
+      (json.groups || []).forEach((group) => {
+        const item = ContentBlockEditor.fromTemplate(template);
+        const button = item.querySelector("[data-content-block-link-group]");
+        button.setAttribute("data-content-block-link-group", group.id);
+        (button.querySelector(".entitled") ?? button).textContent = group.label;
+        if (group.description) {
+          button.title = group.description;
+        }
+        list.append(item);
+      });
+      this.linkGroupsLoaded = true;
+      this.loadComponents();
+      const first = list.querySelector("[data-content-block-link-group]");
+      if (first) {
+        this.showLinkGroup(first.getAttribute("data-content-block-link-group"));
+      }
+      else {
+        this.linkStatus(this.labels.link_selector_empty);
+      }
+    }).catch(() => this.linkStatus(this.labels.link_selector_error));
+  }
+
+  /**
+   * Shows the items of a group (its first level, or the items that match the search).
+   */
+  showLinkGroup(group) {
+    if (!this.linkSelector || group === null) {
+      return;
+    }
+    this.linkGroup = group;
+    this.linkSelector.querySelectorAll("[data-content-block-link-group]").forEach((button) => {
+      const current = button.getAttribute("data-content-block-link-group") === group;
+      button.classList.toggle("current", current);
+      button.setAttribute("aria-pressed", current ? "true" : "false");
+    });
+    const search = this.linkSelector.querySelector("[data-content-block-link-selector-search]")?.value.trim() || "";
+    const list = this.linkSelector.querySelector("[data-content-block-link-selector-list]");
+    list.replaceChildren();
+    this.linkStatus(this.labels.link_selector_loading);
+    this.fetchLinks(search !== "" ? {group: group, search: search} : {group: group}).then((json) => {
+      if (this.linkGroup === group) {
+        this.writeLinkItems(list, json.items || []);
+        this.linkStatus((json.items || []).length === 0 ? this.labels.link_selector_empty : "");
+      }
+    }).catch(() => this.linkStatus(this.labels.link_selector_error));
+  }
+
+  /**
+   * Opens or closes the children of an item (read the first time).
+   */
+  toggleLinkChildren(button) {
+    const item = button.closest("[data-content-block-link-item]");
+    const children = item?.querySelector(":scope > [data-content-block-link-item-children]");
+    if (!children) {
+      return;
+    }
+    const expanded = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", expanded ? "true" : "false");
+    children.hidden = !expanded;
+    if (expanded && !children.hasAttribute("data-loaded")) {
+      children.setAttribute("data-loaded", "");
+      this.fetchLinks({group: this.linkGroup, parent: item.getAttribute("data-key")}).then((json) => {
+        this.writeLinkItems(children, json.items || []);
+      }).catch(() => {
+        children.removeAttribute("data-loaded");
+        this.linkStatus(this.labels.link_selector_error);
+      });
+    }
+  }
+
+  writeLinkItems(list, items) {
+    const template = this.linkSelector.querySelector("[data-content-block-link-selector-item-template]");
+    items.forEach((data) => {
+      const element = ContentBlockEditor.fromTemplate(template);
+      element.setAttribute("data-key", data.key);
+      element.setAttribute("data-label", data.label);
+      const label = element.querySelector("[data-content-block-link-item-label]");
+      (label.querySelector("p") ?? label).textContent = data.label;
+      const url = element.querySelector("[data-content-block-link-item-url]");
+      (url.querySelector("p") ?? url).textContent = data.url || "";
+      url.hidden = !data.url;
+      const children = element.querySelector("[data-content-block-link-children]");
+      children.hidden = !data.hasChildren;
+      children.setAttribute("aria-label", children.getAttribute("aria-label") + " : " + data.label);
+      const select = element.querySelector("[data-content-block-link-select]");
+      select.disabled = !data.enabled;
+      select.setAttribute("aria-label", (select.querySelector(".entitled")?.textContent.trim() || "") + " : " + data.label);
+      list.append(element);
+    });
+    this.loadComponents();
+  }
+
+  /**
+   * Chooses an item for the link of the value that opened the selector, then closes the selector.
+   */
+  selectLink(item) {
+    const value = this.linkValue;
+    const input = value?.querySelector("[data-content-block-link-key]");
+    if (!item || !input) {
+      return;
+    }
+    input.value = item.getAttribute("data-key");
+    this.writeLinkLabel(value, item.getAttribute("data-label"));
+    input.dispatchEvent(new Event("change", {bubbles: true}));
+    this.say(item.getAttribute("data-label"));
+    DomEventManager.dispatch("modal::" + this.linkSelector.id + "::close");
+  }
+
+  writeLinkLabel(value, label) {
+    const element = value.querySelector("[data-content-block-link-label]");
+    if (element) {
+      (element.querySelector("p") ?? element).textContent = label ?? this.labels.link_none ?? "";
+    }
+  }
+
+  linkStatus(text) {
+    const status = this.linkSelector?.querySelector("[data-content-block-link-selector-status]");
+    if (status) {
+      (status.querySelector("p") ?? status).textContent = text || "";
+      status.hidden = !text;
+    }
+  }
+
+  fetchLinks(parameters) {
+    const url = new URL(this.linkSelector.getAttribute("data-content-block-link-selector"), window.location.href);
+    Object.entries(parameters).forEach(([name, value]) => url.searchParams.set(name, value));
+    return fetch(url.toString(), {headers: {Accept: "application/json"}, credentials: "same-origin"})
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error(String(response.status))));
   }
 
   /* ---------- Drag and drop (sortable lists of design-bundle) ---------- */

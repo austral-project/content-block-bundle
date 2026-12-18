@@ -11,7 +11,7 @@ services:
   Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\LinkFieldFormBuilder:
     class: Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemLinkFieldFormBuilder
     arguments:
-      $targetChoices: '@Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices'
+      $linkSelector: '@Austral\ContentBlockBundle\Link\Selector\LinkSelector'
     tags:
       - { name: austral_content_block.field_form_builder, priority: -100 }
 
