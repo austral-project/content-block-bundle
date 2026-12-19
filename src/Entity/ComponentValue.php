@@ -129,7 +129,7 @@ abstract class ComponentValue extends Entity implements ComponentValueInterface,
    * @var string|null
    */
   #[ORM\Column(name: 'image', type: 'string', length: 255, nullable: true)]
-  #[AustralFile\UploadParameters(configName: 'default_image', virtualNameField: 'imageReelname')]
+  #[AustralFile\UploadParameters(configName: 'default_image', virtualNameField: 'imageReelname', altField: 'imageAlt')]
   #[AustralFile\ImageSize]
   #[AustralFile\Croppers([new AustralFile\Cropper('desktop'), new AustralFile\Cropper('tablet'), new AustralFile\Cropper('mobile')])]
   protected ?string $image = null;

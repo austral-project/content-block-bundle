@@ -690,6 +690,23 @@ name when the entity is saved, unique among the entities of its class (`-2`, `-3
 
 > **Note for the CI of a fork:** PHPStan on the test suite of the bundle may need more memory: `vendor/bin/phpstan analyse --memory-limit=1G`.
 
+### Administration: phone of a link
+
+The phone of a link (field `button`) is a `PhoneField` of form-bundle: update austral/form-bundle and
+austral/design-bundle with it. The number typed stays in `link_phone`; the international number (E.164) and its country
+(iso2) are stored in the data of the value (`phoneFull`, `phoneCountry`): no migration. The `tel:` of a link uses the
+international number when it matches the number typed; the links saved before keep the number typed until they are
+saved again. A builder of the application that extends `LinkFieldFormBuilder` must not add fields named `phoneFull` or
+`phoneCountry` to the form of a value (`LogicException`).
+
+### Administration: name and alternative text of the files
+
+The name of the file and the alternative text of the image of a value (`imageReelname`, `imageAlt`, `fileReelname`,
+stored in its data) are no longer added by `MediaFieldFormBuilder` and `LinkFieldFormBuilder`: entity-file-bundle adds
+them to the modal of the editor of the file from `#[UploadParameters]` of `ComponentValue` (`virtualNameField`,
+`altField`), and design-bundle shows them in the modal of the upload field. A builder of the application that extends
+them and added these inputs or the modal `popup-editor-<field>` can remove them (an input kept is not duplicated).
+
 ### Structure of the bundle
 
 The bundle follows the structure recommended by Symfony: `src/`, `config/` and `translations/` at the root of the package (`AustralContentBlockBundle::getPath()`). The `Resources/` folder is removed. A template of the bundle overridden in `templates/bundles/AustralContentBlockBundle/` for 3.1 (`Admin/…`) is no longer used.

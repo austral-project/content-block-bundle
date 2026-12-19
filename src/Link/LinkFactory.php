@@ -39,6 +39,11 @@ class LinkFactory
   public const string ANCHOR_PATTERN = '/^[A-Za-z][A-Za-z0-9_:.-]{0,127}\z/';
 
   /**
+   * Pattern of an international phone number (E.164): "+" then 2 to 15 digits, the first one not 0.
+   */
+  public const string PHONE_FULL_PATTERN = '/^\+[1-9]\d{1,14}\z/';
+
+  /**
    * LinkFactory constructor
    *
    * @param ImageUrlGenerator   $imageUrlGenerator URLs of the files of entity-file-bundle
@@ -75,7 +80,7 @@ class LinkFactory
       Link::TYPE_INTERNAL => null !== ($entityKey = $this->targetKey($value->getLinkEntityKey())) ? $this->linkSigner->placeholder($entityKey) : null,
       Link::TYPE_EXTERNAL => self::externalUrl($value->getLinkUrl()),
       Link::TYPE_FILE => $this->imageUrlGenerator->file($value)?->url,
-      Link::TYPE_PHONE => self::phoneUrl($value->getLinkPhone()),
+      Link::TYPE_PHONE => self::phoneLinkUrl($value->getLinkPhone(), $value->getDataValue('phoneFull')),
       default => self::emailUrl($value->getLinkEmail()),
     };
     $anchor = self::anchor($value->getDataValue('anchor'));
@@ -229,6 +234,30 @@ class LinkFactory
     }
 
     return 'tel:'.(str_starts_with($phone, '+') ? '+' : '').$digits;
+  }
+
+  /**
+   * phoneLinkUrl
+   * "tel:" and the international number (E.164, data "phoneFull" of the PhoneField of the editor) when it is the number
+   * typed: its digits end with the digits of the number typed, without its leading zeros (a number edited without the
+   * phone script keeps an old international number, which is then ignored). Otherwise the number typed (phoneUrl()).
+   * Null without number typed.
+   *
+   * @param string|null $phone     number typed (column link_phone)
+   * @param mixed       $fullPhone international number (data of the value)
+   *
+   * @return string|null
+   */
+  public static function phoneLinkUrl(?string $phone, mixed $fullPhone): ?string
+  {
+    $url = self::phoneUrl($phone);
+    if (null === $url || !\is_string($fullPhone) || 1 !== preg_match(self::PHONE_FULL_PATTERN, $fullPhone = trim($fullPhone)))
+    {
+      return $url;
+    }
+    $national = ltrim(substr($url, \strlen('tel:')), '+0');
+
+    return '' !== $national && str_ends_with($fullPhone, $national) ? 'tel:'.$fullPhone : $url;
   }
 
   /**

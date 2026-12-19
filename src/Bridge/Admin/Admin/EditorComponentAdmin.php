@@ -46,6 +46,7 @@ use Austral\FilterBundle\Filter\SearchFilter;
 use Austral\FormBundle\Field\ChoiceField;
 use Austral\FormBundle\Field\CollectionEmbedField;
 use Austral\FormBundle\Field\Field;
+use Austral\FormBundle\Field\NumberField;
 use Austral\FormBundle\Field\SelectField;
 use Austral\FormBundle\Field\SwitcherField;
 use Austral\FormBundle\Field\SwitchField;
@@ -919,7 +920,7 @@ class EditorComponentAdmin extends Admin
   {
     $prefix = 'content_block.editor_component.options.';
     $helper = 'content_block.editor_component.helpers.';
-    /** @var array<string, \Closure(): Field> $fields */
+    /** @var array<string, \Closure(): Field|array<string, \Closure(): Field>> $fields */
     $fields = [
       // Checkboxes of the tags of the configuration (austral_content_block.title_tags), kept in its order
       'tags' => fn (): Field => ChoiceField::create('optionTags', array_combine($this->titleTags, $this->titleTags), $this->option('tags', $prefix.'tags', $helper.'tags', $this->parseTags(...), static fn (mixed $tags): array => \is_array($tags) ? array_values(array_map('strval', $tags)) : []) + [
@@ -929,8 +930,10 @@ class EditorComponentAdmin extends Admin
       'choices' => fn (): Field => TextareaField::create('optionChoices', TextareaField::HEIGHT_MIDDLE, $this->option('choices', $prefix.'choices', $helper.'choices', $this->parseChoices(...), $this->formatChoices(...))),
       'multiple' => fn (): Field => SwitchField::create('optionMultiple', $this->option('multiple', $prefix.'multiple', $helper.'multiple', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)),
       'expanded' => fn (): Field => SwitchField::create('optionExpanded', $this->option('expanded', $prefix.'expanded', $helper.'expanded', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)),
-      'min' => fn (): Field => TextField::create('optionMin', $this->option('min', $prefix.'min', $helper.'min', $this->parseNumber(...), $this->formatNumber(...))),
-      'max' => fn (): Field => TextField::create('optionMax', $this->option('max', $prefix.'max', $helper.'max', $this->parseNumber(...), $this->formatNumber(...))),
+      'minMax' => [
+        'min' => fn (): Field => NumberField::create('optionMin', $this->option('min', $prefix.'min', $helper.'min', $this->parseNumber(...), $this->formatNumber(...))),
+        'max' => fn (): Field => NumberField::create('optionMax', $this->option('max', $prefix.'max', $helper.'max', $this->parseNumber(...), $this->formatNumber(...))),
+      ],
       'step' => fn (): Field => TextField::create('optionStep', $this->option('step', $prefix.'step', $helper.'step', $this->parseNumber(...), $this->formatNumber(...))),
       'ratio' => fn (): Field => TextField::create('optionRatio', $this->option('ratio', $prefix.'ratio', $helper.'ratio', Keyname::normalize(...), static fn (mixed $value): ?string => \is_string($value) ? $value : null)),
       'palette' => fn (): Field => TextField::create('optionPalette', $this->option('palette', $prefix.'palette', $helper.'palette', static fn (mixed $palette): ?array => [] === ($list = Keyname::list($palette)) ? null : $list, static fn (mixed $palette): string => implode(', ', \is_array($palette) ? array_map('strval', array_is_list($palette) ? $palette : array_keys($palette)) : []))),
@@ -941,9 +944,23 @@ class EditorComponentAdmin extends Admin
     ];
     foreach ($fields as $option => $field)
     {
-      if (\in_array($type, self::OPTION_TYPES[$option], true))
+      if (is_array($field))
       {
-        $mapper->add($field());
+        $group = $mapper->addGroup($option);
+        foreach ($field as $subOption => $subField)
+        {
+          if (\in_array($type, self::OPTION_TYPES[$subOption], true))
+          {
+            $group->add($subField());
+          }
+        }
+      }
+      else
+      {
+        if (\in_array($type, self::OPTION_TYPES[$option], true))
+        {
+          $mapper->add($field());
+        }
       }
     }
   }
@@ -1028,17 +1045,19 @@ class EditorComponentAdmin extends Admin
    * @param string      $option
    * @param string      $label
    * @param string|null $helper
-   * @param callable    $parse  value of the input => value of the option (null: no option)
-   * @param callable    $format value of the option => value of the input
+   * @param callable    $parse         value of the input => value of the option (null: no option)
+   * @param callable    $format        value of the option => value of the input
+   * @param string      $labelPosition
    *
    * @return array<string, mixed>
    */
-  private function option(string $option, string $label, ?string $helper, callable $parse, callable $format): array
+  private function option(string $option, string $label, ?string $helper, callable $parse, callable $format, string $labelPosition = 'external'): array
   {
     return [
       'label' => $label,
       'helper' => $helper,
       'required' => false,
+      'label_position' => $labelPosition,
       'auto_constraints' => false,
       'getter' => static fn (EditorComponentTypeInterface $field): mixed => $format($field->getOption($option)),
       'setter' => static function (EditorComponentTypeInterface $field, mixed $value) use ($option, $parse): void {

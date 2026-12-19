@@ -711,7 +711,7 @@ export default class ContentBlockEditor extends abstractComponent {
       radio.checked = false;
       radio.dispatchEvent(new Event("change", {bubbles: true}));
     });
-    ["linkEntityKey", "linkUrl", "linkPhone", "linkEmail", "anchor", "title", "linkPicto"].forEach((name) => {
+    ["linkEntityKey", "linkUrl", "linkPhone", "phoneFull", "phoneCountry", "linkEmail", "anchor", "title", "linkPicto"].forEach((name) => {
       const input = value.querySelector("input[name$='[" + name + "]']");
       if (input) {
         input.value = "";

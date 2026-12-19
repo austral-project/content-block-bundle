@@ -46,7 +46,6 @@ use Austral\ContentBlockBundle\Bridge\Domain\DomainFilterListener;
 use Austral\ContentBlockBundle\Bridge\Domain\DomainProvider;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItem;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemFieldFormBuilder;
-use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemLinkFieldFormBuilder;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemPicto;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemType;
 use Austral\ContentBlockBundle\Cache\ContentBlockCache;
@@ -314,7 +313,7 @@ final class ContainerTest extends TestCase
     $withPictos = self::loadExtension(withGraphicItems: true, withAdmin: true);
     self::assertTrue($withPictos->hasDefinition(GraphicItemPicto::class));
     self::assertTrue($withPictos->hasDefinition(GraphicItemFieldFormBuilder::class));
-    self::assertSame(GraphicItemLinkFieldFormBuilder::class, $withPictos->getDefinition(LinkFieldFormBuilder::class)->getClass(), 'The link builder with the pictos.');
+    self::assertSame(LinkFieldFormBuilder::class, $withPictos->getDefinition(LinkFieldFormBuilder::class)->getClass() ?? LinkFieldFormBuilder::class, 'The link builder has no picto: the same with graphic-items-bundle.');
   }
 
   /**

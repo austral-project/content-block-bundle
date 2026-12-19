@@ -297,7 +297,7 @@ The type of a field (`EditorComponentType::getType()`) gives the value of `value
 | `graphicItem` | `Bridge\GraphicItems\GraphicItem` (`keyname`): `<twig:Austral:GraphicItem keyname="{{ values.picto.keyname }}"/>` (with graphic-items-bundle) | |
 
 - A field hidden by the variant of the block, a field of an unknown type, or a field with invalid options gives `null` (logged). Options that a type does not define are ignored.
-- Link types are a closed list: `internal`, `external`, `file`, `phone`, `email`. An unknown type gives no link. An external URL is http(s), protocol relative (made https), a path or an anchor, never `javascript:` or `data:`. `target` is only `_blank`, with `rel="noopener noreferrer"`.
+- Link types are a closed list: `internal`, `external`, `file`, `phone`, `email`. An unknown type gives no link. An external URL is http(s), protocol relative (made https), a path or an anchor, never `javascript:` or `data:`. A phone link is `tel:` and the international number of the value (data `phoneFull`, E.164) when it is the number typed (its digits end with the digits typed, without the leading zeros), otherwise the digits of the number typed (a leading `+` kept). `target` is only `_blank`, with `rel="noopener noreferrer"`.
 - `title`, `text` and the other strings are printed with the escaping of Twig. Never use `|raw` on a value.
 
 #### A field type of the application
@@ -673,7 +673,7 @@ Each field type has its admin form, built with the fields of form-bundle by a `F
 | `choice`, `switch` | the choices of the field, a switch |
 | `image`, `file` | the upload fields of entity-file-bundle (croppers, alternative text, name) |
 | `object`, `objects` | the enabled entities of the targets with `object: true`; `objects` keeps the order given in the editor (up / down / remove) |
-| `button` | the text, the button of its modal and the summary of the link; in the modal, the type among the closed list (radios) and its target (an internal link chosen in the selector of the internal links, stored `<ShortClass>:<id>`; a URL; a file; a phone; an email), anchor, title, new window, picto |
+| `button` | the text, the button of its modal and the summary of the link; in the modal, the type among the closed list (radios) and its target (an internal link chosen in the selector of the internal links, stored `<ShortClass>:<id>`; a URL; a file; a phone: `PhoneField` of form-bundle, the number typed in `link_phone`, the international number and its country in the data of the value, `phoneFull` and `phoneCountry`; an email), anchor, title, new window, picto |
 | `address` | the address and its coordinates |
 | `list`, `group` | the rows of the child fields (add, remove, sort with buttons) |
 | `graphicItem` | the field of a picto of design-bundle (`GraphicItemField` of graphic-items-bundle; also for the picto of a `button`) |

@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder;
 
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
-use Austral\FormBundle\Field\TextField;
 use Austral\FormBundle\Field\UploadField;
 use Austral\FormBundle\Mapper\FormMapper;
 
@@ -22,8 +21,9 @@ use Austral\FormBundle\Mapper\FormMapper;
  * Austral Media Field Form Builder.
  *
  * image and file: the upload fields of the columns image and file of the value, configured by entity-file-bundle
- * (rules default_image / default_file, croppers of the image, deletion) and uploaded when the form is saved, with the
- * modal of the editor of the file (alternative text of an image, name of the file).
+ * (rules default_image / default_file, croppers of the image, deletion) and uploaded when the form is saved.
+ * entity-file-bundle also adds the modal of the editor of the file, with the name of the file (virtualNameField
+ * imageReelname / fileReelname) and the alternative text of an image (altField imageAlt) of ComponentValue.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -41,15 +41,5 @@ class MediaFieldFormBuilder extends AbstractFieldFormBuilder
   {
     $name = 'image' === $context->type::getName() ? 'image' : 'file';
     $mapper->add(UploadField::create($name, $this->options($context, ['auto_constraints' => true])));
-    // The modal of the editor of the file (added by entity-file-bundle with the same name)
-    $modal = $mapper->addModal("popup-editor-{$name}", $name, [
-      'button' => ['label' => 'actions.picture.edit', 'picto' => '', 'class' => 'button-action'],
-      'modal' => ['template' => 'uploadEditor'],
-    ]);
-    if ('image' === $name)
-    {
-      $modal->add(TextField::create('imageAlt', $this->subOptions('fields.alt.entitled')));
-    }
-    $modal->add(TextField::create("{$name}Reelname", $this->subOptions('fields.reelname.entitled')));
   }
 }

@@ -19,6 +19,7 @@ use Austral\ContentBlockBundle\Link\Selector\LinkSelector;
 use Austral\ContentBlockBundle\Value\Link;
 use Austral\FormBundle\Field\ChoiceField;
 use Austral\FormBundle\Field\Field;
+use Austral\FormBundle\Field\PhoneField;
 use Austral\FormBundle\Field\SwitchField;
 use Austral\FormBundle\Field\SymfonyField;
 use Austral\FormBundle\Field\TemplateField;
@@ -36,12 +37,12 @@ use Symfony\Component\Form\Extension\Core\Type\HiddenType;
  * design-bundle) and the summary of the link under the text. In the modal: its type among the closed list of
  * Link::TYPES on the left (radios) and, on the right, the target of the type: an internal link chosen in the selector
  * of the internal links (LinkSelector, stored unsigned "<short classname>:<id>" in linkEntityKey; a key that no
- * provider knows is not stored), an URL, a file (upload of the column file), a phone number or an email address;
- * then its anchor, title, new window and picto; "Delete the link" and "Validate" at the bottom. The inputs of a type
+ * provider knows is not stored), an URL, a file (upload of the column file), a phone number (PhoneField: the number
+ * typed in link_phone, the international number and its country in the data of the value, keys phoneFull and
+ * phoneCountry) or an email address;
+ * then its anchor, title and new window; "Delete the link" and "Validate" at the bottom. The inputs of a type
  * are shown only for this type (view-by-choices of design-bundle). They stay inputs of the form: the modal only shows
  * them.
- *
- * Not final: the bridge of graphic-items-bundle replaces the input of the picto by its selector (pictoField()).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -74,6 +75,16 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
   public const string ACTIONS_TEMPLATE = '@AustralContentBlock/admin/link/actions.html.twig';
 
   /**
+   * Key of the data of the value (and name of its hidden field): the international number of a phone link (E.164).
+   */
+  public const string PHONE_FULL = 'phoneFull';
+
+  /**
+   * Key of the data of the value (and name of its hidden field): the country of the number of a phone link (iso2).
+   */
+  public const string PHONE_COUNTRY = 'phoneCountry';
+
+  /**
    * LinkFieldFormBuilder constructor
    *
    * @param LinkSelector $linkSelector
@@ -104,16 +115,20 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
       ->setAttr($this->typeViews())
       ->add($this->typeField());
     $values = $editor->addGroup('link_values')->setDirection(Group::DIRECTION_COLUMN);
+    $values->add(TextField::create('title', $this->subOptions('content_block.editor.fields.link_title', $this->dataAccessors('title'))));
     $this->addTargets($values);
-    $values->add(TextField::create('anchor', $this->subOptions('content_block.editor.fields.link_anchor', $this->dataAccessors('anchor'))))
-      ->add(TextField::create('title', $this->subOptions('content_block.editor.fields.link_title', $this->dataAccessors('title'))))
+    $values->add(TextField::create('anchor', $this->subOptions(
+      'content_block.editor.fields.link_anchor',
+      $this->dataAccessors('anchor') + [
+        'row_attr' => ['class' => $this->rowClass([Link::TYPE_INTERNAL, Link::TYPE_EXTERNAL])],
+      ]
+    )))
       ->add(SwitchField::create('target', $this->subOptions('content_block.editor.fields.link_blank', [
         'getter' => static fn (ComponentValueInterface $value): bool => '_blank' === $value->getDataValue('target'),
         'setter' => static function (ComponentValueInterface $value, mixed $blank): void {
           $value->setDataValue('target', $blank ? '_blank' : null);
         },
-      ])))
-      ->add($this->pictoField());
+      ])));
     $modal->add(TemplateField::create('link_actions', self::ACTIONS_TEMPLATE));
   }
 
@@ -185,40 +200,43 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
       ->add(UploadField::create('file', $this->subOptions('content_block.editor.fields.link_file', [
         'row_attr' => ['class' => $this->rowClass(Link::TYPE_FILE)],
       ])));
-    $node->addModal('popup-editor-file', 'file', [
-      'button' => ['label' => 'actions.picture.edit', 'picto' => '', 'class' => 'button-action'],
-      'modal' => ['template' => 'uploadEditor'],
-    ])->add(TextField::create('fileReelname', $this->subOptions('fields.reelname.entitled')));
-    $node->add(TextField::create('linkPhone', $this->subOptions('content_block.editor.fields.link_phone', [
-      'attr' => ['type' => 'tel'],
+    $node->add(PhoneField::create('linkPhone', $this->subOptions('content_block.editor.fields.link_phone', [
       'row_attr' => ['class' => $this->rowClass(Link::TYPE_PHONE)],
+      // Hidden fields of the international number and of its country, filled by the phone script of design-bundle,
+      // in the data of the value (no column)
+      'full_field' => self::PHONE_FULL,
+      'full_field_options' => $this->dataAccessors(self::PHONE_FULL),
+      'country_field' => self::PHONE_COUNTRY,
+      'country_field_options' => $this->dataAccessors(self::PHONE_COUNTRY),
     ])))
       ->add(TextField::create('linkEmail', $this->subOptions('content_block.editor.fields.link_email', [
         'attr' => ['type' => 'email'],
+        'before' => 'mailto',
+        'before_background' => true,
         'row_attr' => ['class' => $this->rowClass(Link::TYPE_EMAIL)],
       ])));
   }
 
   /**
-   * pictoField
-   * The input of the picto of the link (column link_picto): a text, the keyname of a picto ("library/name").
-   *
-   * @return Field
-   */
-  protected function pictoField(): Field
-  {
-    return TextField::create('linkPicto', $this->subOptions('content_block.editor.fields.link_picto'));
-  }
-
-  /**
    * rowClass
    *
-   * @param string $type
+   * @param string|array<int, string> $type
    *
    * @return string
    */
-  private function rowClass(string $type): string
+  private function rowClass(array|string $type): string
   {
-    return 'view-element-by-choices '.self::VIEW_CLASS.' '.self::VIEW_CLASS."-{$type}";
+    if (is_array($type))
+    {
+      $typeClass = implode(' ', array_map(function ($type) {
+        return self::VIEW_CLASS."-{$type}";
+      }, $type));
+    }
+    else
+    {
+      $typeClass = self::VIEW_CLASS."-{$type}";
+    }
+
+    return 'view-element-by-choices '.self::VIEW_CLASS.' '.$typeClass;
   }
 }

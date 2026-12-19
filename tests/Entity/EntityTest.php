@@ -31,6 +31,7 @@ use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Navigation;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\NavigationTranslate;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Page;
 use Austral\Contracts\Domain\FilterByDomainInterface;
+use Austral\EntityFileBundle\Attribute\UploadParameters;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -626,5 +627,43 @@ final class EntityTest extends TestCase
     self::assertTrue($library->getAccessibleInContent());
     self::assertCount(1, $library->getTranslates());
     self::assertTrue($libraryTranslate->getIsReferent());
+  }
+
+  /**
+   * testTheNameAndTheAlternativeTextOfTheFilesAreInTheEditor
+   * entity-file-bundle adds to the modal of the editor of a file the name of the file (virtualNameField) and, for the
+   * image, its alternative text (altField): properties of the value, stored in its data.
+   *
+   * @return void
+   */
+  public function testTheNameAndTheAlternativeTextOfTheFilesAreInTheEditor(): void
+  {
+    $image = self::uploadParameters('image');
+    self::assertSame('imageReelname', $image->virtualNameField);
+    self::assertSame('imageAlt', $image->altField);
+    $file = self::uploadParameters('file');
+    self::assertSame('fileReelname', $file->virtualNameField);
+    self::assertNull($file->altField, 'No alternative text for a file.');
+
+    $value = new ComponentValue();
+    $value->setImageAlt('A photo')->setImageReelname('my-photo.jpg');
+    self::assertSame('A photo', $value->getImageAlt());
+    self::assertSame('my-photo.jpg', $value->getImageReelname());
+  }
+
+  /**
+   * uploadParameters
+   * The attribute UploadParameters of a property of ComponentValue.
+   *
+   * @param string $property
+   *
+   * @return UploadParameters
+   */
+  private static function uploadParameters(string $property): UploadParameters
+  {
+    $attributes = new \ReflectionProperty(BaseComponentValue::class, $property)->getAttributes(UploadParameters::class);
+    self::assertCount(1, $attributes);
+
+    return $attributes[0]->newInstance();
   }
 }

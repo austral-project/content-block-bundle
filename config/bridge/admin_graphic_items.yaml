@@ -7,13 +7,5 @@ services:
     tags:
       - { name: austral_content_block.field_form_builder, priority: -100 }
 
-  # Field type "button": its picto chosen with the selector (replaces the text input of LinkFieldFormBuilder)
-  Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\LinkFieldFormBuilder:
-    class: Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemLinkFieldFormBuilder
-    arguments:
-      $linkSelector: '@Austral\ContentBlockBundle\Link\Selector\LinkSelector'
-    tags:
-      - { name: austral_content_block.field_form_builder, priority: -100 }
-
   # Picto of an EditorComponent in its admin form (EditorComponentAdmin, optional argument $graphicItemPicto)
   Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemPicto: ~

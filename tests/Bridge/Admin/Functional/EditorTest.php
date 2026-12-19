@@ -613,7 +613,13 @@ final class EditorTest extends AdminTestCase
     {
       self::assertNotNull($modal->querySelector(".content-block-link-type-{$type} input[name=\"{$prefix}[{$name}]\"]"), $name);
     }
-    foreach (['anchor', 'title', 'target', 'linkPicto'] as $name)
+    // The phone: PhoneField of form-bundle, its hidden fields (international number, country) in its row, with its key
+    $phone = $modal->querySelector(".content-block-link-type-phone input[type=\"tel\"][name=\"{$prefix}[linkPhone]\"][data-phone]");
+    self::assertNotNull($phone, 'The input of the phone number.');
+    $phoneKey = (string) $phone->getAttribute('data-phone');
+    self::assertNotNull($modal->querySelector(".content-block-link-type-phone input[type=\"hidden\"][name=\"{$prefix}[phoneFull]\"][data-phone-full=\"{$phoneKey}\"]"), 'The international number.');
+    self::assertNotNull($modal->querySelector(".content-block-link-type-phone input[type=\"hidden\"][name=\"{$prefix}[phoneCountry]\"][data-phone-country=\"{$phoneKey}\"]"), 'The country.');
+    foreach (['anchor', 'title', 'target'] as $name)
     {
       self::assertNotNull($modal->querySelector("[name=\"{$prefix}[{$name}]\"]"), $name);
     }
@@ -706,6 +712,35 @@ final class EditorTest extends AdminTestCase
 
     $save('WebPage:unknown');
     self::assertNull($stored()->getLinkEntityKey(), 'A key that no provider knows.');
+  }
+
+  /**
+   * testAPhoneLinkIsSaved
+   * The number typed in link_phone, the international number and its country (hidden fields of the PhoneField) in the
+   * data of the value: no column.
+   *
+   * @return void
+   */
+  public function testAPhoneLinkIsSaved(): void
+  {
+    $this->login('root');
+    $link = (string) $this->field('text', 'link')->getId();
+    $response = $this->submit(function (array &$values) use ($link): void {
+      $this->set($values, "[{$this->ids['block']}][values][{$link}][content]", 'Call us');
+      $this->set($values, "[{$this->ids['block']}][values][{$link}][linkType]", 'phone');
+      $this->set($values, "[{$this->ids['block']}][values][{$link}][linkPhone]", '06 12 34 56 78');
+      $this->set($values, "[{$this->ids['block']}][values][{$link}][phoneFull]", '+33612345678');
+      $this->set($values, "[{$this->ids['block']}][values][{$link}][phoneCountry]", 'fr');
+    });
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    $this->doctrine()->clear();
+
+    $value = $this->doctrine()->getRepository(ComponentValue::class)->findOneBy(['component' => $this->ids['block'], 'editorComponentType' => $link]);
+    self::assertInstanceOf(ComponentValue::class, $value);
+    self::assertSame('phone', $value->getLinkType());
+    self::assertSame('06 12 34 56 78', $value->getLinkPhone());
+    self::assertSame('+33612345678', $value->getDataValue('phoneFull'));
+    self::assertSame('fr', $value->getDataValue('phoneCountry'));
   }
 
   /**
@@ -1017,9 +1052,28 @@ final class EditorTest extends AdminTestCase
   private static function assertAustral(FormView $view, string $path = ''): array
   {
     $checked = [];
+    // The hidden fields of a PhoneField (international number, country) are added by the PhoneField itself, without
+    // form.vars.austral: they belong to its field
+    $phoneHidden = [];
+    foreach ($view->children as $child)
+    {
+      $widget = $child->vars['austral']['widget'] ?? [];
+      foreach (['full_field', 'country_field'] as $key)
+      {
+        if (\is_array($widget) && \is_string($widget[$key] ?? null))
+        {
+          $phoneHidden[] = $widget[$key];
+        }
+      }
+    }
     foreach ($view->children as $name => $child)
     {
       $childPath = ('' === $path ? '' : $path.'.').$name;
+      if (\in_array($name, $phoneHidden, true))
+      {
+        $checked[] = $childPath;
+        continue;
+      }
       self::assertIsArray($child->vars['austral'] ?? null, "{$childPath} has no form.vars.austral.");
       $checked[] = $childPath;
       if (!\in_array('choice', $child->vars['block_prefixes'], true))

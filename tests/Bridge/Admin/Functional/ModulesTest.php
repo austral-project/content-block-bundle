@@ -500,7 +500,8 @@ final class ModulesTest extends AdminTestCase
     $prototype = self::fieldPrototype($html, 'group');
     self::assertNotNull($prototype->querySelector('[data-content-block-field-children="__field__"]'), 'The place of the children of a new group: its key.');
     self::assertNotNull($prototype->querySelector('[data-content-block-field-add="__field__"]'));
-    self::assertLessThan(600000, \strlen($html), 'The page stays small: one prototype by type, no nesting.');
+    // Limit raised from 600 000 (18/12/2026): buttons - / + of the numbers and switchers in every prototype
+    self::assertLessThan(650000, \strlen($html), 'The page stays small: one prototype by type, no nesting.');
   }
 
   /**

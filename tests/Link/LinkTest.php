@@ -118,6 +118,27 @@ final class LinkTest extends TestCase
   }
 
   /**
+   * testThePhoneLinksWithTheirInternationalNumber
+   * The international number of the PhoneField (data phoneFull) when it is the number typed, otherwise the number typed.
+   *
+   * @return void
+   */
+  public function testThePhoneLinksWithTheirInternationalNumber(): void
+  {
+    self::assertSame('tel:+33612345678', LinkFactory::phoneLinkUrl('06 12 34 56 78', '+33612345678'));
+    self::assertSame('tel:+33612345678', LinkFactory::phoneLinkUrl('+33 6 12 34 56 78', ' +33612345678 '));
+    self::assertSame('tel:+390612345678', LinkFactory::phoneLinkUrl('06 1234 5678', '+390612345678'), 'The leading zero kept in Italy.');
+    self::assertSame('tel:0699999999', LinkFactory::phoneLinkUrl('06 99 99 99 99', '+33612345678'), 'An old international number: the number typed.');
+    self::assertSame('tel:0612345678', LinkFactory::phoneLinkUrl('06 12 34 56 78', '0033612345678'), 'Not E.164.');
+    self::assertSame('tel:0612345678', LinkFactory::phoneLinkUrl('06 12 34 56 78', '+33 6 12 34 56 78'), 'Not E.164.');
+    self::assertSame('tel:0612345678', LinkFactory::phoneLinkUrl('06 12 34 56 78', null));
+    self::assertSame('tel:0612345678', LinkFactory::phoneLinkUrl('06 12 34 56 78', ['+33612345678']));
+    self::assertSame('tel:0', LinkFactory::phoneLinkUrl('0', '+33612345678'), 'No digit to compare.');
+    self::assertNull(LinkFactory::phoneLinkUrl(null, '+33612345678'), 'Without number typed, no link.');
+    self::assertNull(LinkFactory::phoneLinkUrl('call me', '+33612345678'));
+  }
+
+  /**
    * testThePhonesTheEmailsAndTheAnchors
    *
    * @return void
@@ -159,6 +180,8 @@ final class LinkTest extends TestCase
     yield 'external with an anchor' => [['type' => 'external', 'url' => 'https://example.com/page', 'anchor' => 'form'], 'https://example.com/page', 'https://example.com/page#form'];
     yield 'external with its own anchor' => [['type' => 'external', 'url' => 'https://example.com/page#top', 'anchor' => 'form'], 'https://example.com/page#top', 'https://example.com/page#top'];
     yield 'phone' => [['type' => 'phone', 'phone' => '01 02 03 04 05'], 'tel:0102030405', 'tel:0102030405'];
+    yield 'phone with its international number' => [['type' => 'phone', 'phone' => '01 02 03 04 05', 'phoneFull' => '+33102030405'], 'tel:+33102030405', 'tel:+33102030405'];
+    yield 'phone with an old international number' => [['type' => 'phone', 'phone' => '01 02 03 04 06', 'phoneFull' => '+33102030405'], 'tel:0102030406', 'tel:0102030406'];
     yield 'email' => [['type' => 'email', 'email' => 'contact@example.com'], 'mailto:contact@example.com', 'mailto:contact@example.com'];
     yield 'file' => [['type' => 'file', 'file' => 'cv.pdf'], '/download/{id}/cv.pdf', '/download/{id}/cv.pdf'];
     yield 'file without file' => [['type' => 'file'], null, null];
@@ -184,7 +207,7 @@ final class LinkTest extends TestCase
     $value = new ComponentValue();
     $value->setLinkType($data['type'] ?? null)->setLinkEntityKey($data['entityKey'] ?? null)->setLinkUrl($data['url'] ?? null)
       ->setLinkPhone($data['phone'] ?? null)->setLinkEmail($data['email'] ?? null)->setFile($data['file'] ?? null)
-      ->setDataValue('anchor', $data['anchor'] ?? null);
+      ->setDataValue('anchor', $data['anchor'] ?? null)->setDataValue('phoneFull', $data['phoneFull'] ?? null);
     $replace = fn (?string $text): ?string => null !== $text ? str_replace(['{id}', '{Page:12}'], [$value->getId(), (string) $this->signer->placeholder('Page:12')], $text) : null;
     $url = $replace($url);
     $href = $replace($href);
