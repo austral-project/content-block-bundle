@@ -30,6 +30,7 @@ use Austral\ContentBlockBundle\Field\Type\NumberType;
 use Austral\ContentBlockBundle\Field\Type\ObjectsType;
 use Austral\ContentBlockBundle\Field\Type\ObjectType;
 use Austral\ContentBlockBundle\Field\Type\PeriodType;
+use Austral\ContentBlockBundle\Field\Type\PhoneType;
 use Austral\ContentBlockBundle\Field\Type\TitleType;
 use Austral\ContentBlockBundle\Field\Type\VideoType;
 use Austral\ContentBlockBundle\Link\LinkFactory;
@@ -320,6 +321,10 @@ final class FieldTypesTest extends TestCase
   public function testTheNumber(?string $content, array $options, int|float|null $expected): void
   {
     self::assertSame($expected, $this->resolve('number', self::value($content), $options));
+    if ([] === $options)
+    {
+      self::assertSame($expected, NumberType::number($content), 'The number of the text, read by the field of the admin too.');
+    }
   }
 
   /**
@@ -389,17 +394,21 @@ final class FieldTypesTest extends TestCase
    */
   public function testTheColor(): void
   {
-    $color = $this->resolve('color', self::value(' Primary '));
+    $color = $this->resolve('color', self::value(' #FF0000 '));
     self::assertInstanceOf(Color::class, $color);
-    self::assertSame('primary', $color->name);
-    self::assertSame('color-primary', $color->getClass());
-    self::assertSame('primary', (string) $color);
+    self::assertSame('#ff0000', $color->hex);
+    self::assertSame('#ff0000', (string) $color);
+    self::assertSame('"#ff0000"', json_encode($color));
 
-    self::assertNull($this->resolve('color', self::value('#ff0000')), 'A name of the palette, never a CSS value.');
-    self::assertNull($this->resolve('color', self::value('red; background:url(x)')));
-    self::assertInstanceOf(Color::class, $this->resolve('color', self::value('primary'), ['palette' => ['primary', 'secondary']]));
-    self::assertInstanceOf(Color::class, $this->resolve('color', self::value('primary'), ['palette' => ['primary' => 'Primary']]), 'names => labels');
-    self::assertNull($this->resolve('color', self::value('tertiary'), ['palette' => ['primary', 'secondary']]), 'Not in the palette.');
+    self::assertSame('#abc', (string) $this->resolve('color', self::value('#abc')), 'Three digits.');
+    self::assertSame('#ff000080', (string) $this->resolve('color', self::value('#ff000080')), 'With its opacity.');
+    self::assertSame('#123456', (string) $this->resolve('color', self::value('#123456'), ['palette' => ['#ff0000']]), 'Any color, not only the palette.');
+    self::assertNull($this->resolve('color', self::value('primary')), 'A hexadecimal code, not a name.');
+    self::assertNull($this->resolve('color', self::value('#ff0000; background:url(x)')));
+    self::assertNull($this->resolve('color', self::value('#ff00')));
+
+    self::assertSame(['#ff0000', '#00f'], ColorType::palette('#FF0000, #00f; red #ff0000'), 'Hexadecimal codes, each one once.');
+    self::assertSame(['#00ff00'], ColorType::palette(['#00ff00', 'green', 3]));
   }
 
   /**
@@ -470,6 +479,12 @@ final class FieldTypesTest extends TestCase
     self::assertSame('tel:+330102030405', $phone->getHref());
     self::assertSame('+33 (0)1 02 03 04 05', $phone->label);
     self::assertNull($this->resolve('phone', self::value('no digit')));
+    $international = self::value('01 02 03 04 05');
+    $international->setDataValue(PhoneType::DATA_FULL, '+33102030405');
+    $phone = $this->resolve('phone', $international);
+    self::assertInstanceOf(Link::class, $phone);
+    self::assertSame('tel:+33102030405', $phone->getHref(), 'The international number of the phone script.');
+    self::assertSame('01 02 03 04 05', $phone->label, 'The label: the number typed.');
 
     $url = $this->resolve('url', self::value('www.example.com/page'));
     self::assertInstanceOf(Link::class, $url);

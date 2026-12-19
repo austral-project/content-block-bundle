@@ -15,20 +15,20 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder;
 
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices;
-use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockObjectsType;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentValueInterface;
 use Austral\ContentBlockBundle\Field\Type\ObjectsType;
 use Austral\ContentBlockBundle\Field\Type\ObjectType;
 use Austral\FormBundle\Field\SelectField;
-use Austral\FormBundle\Field\SymfonyField;
 use Austral\FormBundle\Mapper\FormMapper;
+use Symfony\Component\Validator\Constraints\Count;
 
 /**
  * Austral Object Field Form Builder.
  *
  * object and objects: the enabled entities of the targets with object: true (attribute ContentBlockTarget), of the
  * class of the option entityClass of the field or of every target (grouped by target, "<class>:<id>"), stored in the
- * data (objectId / objectIds, in the order given by the editor: ContentBlockObjectsType). The choices are read once by class for the page.
+ * data (objectId; objectIds, chosen in a multiple select, in the order of its choices, "max" of the field at most). The
+ * choices are read once by class for the page.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -65,7 +65,8 @@ class ObjectFieldFormBuilder extends AbstractFieldFormBuilder
       return;
     }
     $max = $context->option('max');
-    $mapper->add(SymfonyField::create(ObjectsType::DATA_OBJECTS, ContentBlockObjectsType::class, $this->options($context, [
+    $mapper->add(SelectField::create(ObjectsType::DATA_OBJECTS, $choices, $this->options($context, [
+      'multiple' => true,
       'getter' => static function (ComponentValueInterface $value): array {
         $ids = $value->getDataValue(ObjectsType::DATA_OBJECTS);
 
@@ -80,7 +81,8 @@ class ObjectFieldFormBuilder extends AbstractFieldFormBuilder
         $value->setDataValue(ObjectsType::DATA_OBJECTS, [] === $ids ? null : $ids);
       },
       'helper' => \is_int($max) && $max > 0 ? 'content_block.editor.helpers.objects_max' : null,
-      'form_options' => ['choices' => $choices, 'choice_translation_domain' => false, 'max' => \is_int($max) && $max > 0 ? $max : null],
+      'constraints' => \is_int($max) && $max > 0 ? [new Count(max: $max)] : [],
+      'form_options' => ['choice_translation_domain' => false],
     ])));
   }
 }

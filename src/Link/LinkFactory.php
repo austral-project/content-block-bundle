@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Austral\ContentBlockBundle\Link;
 
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentValueInterface;
+use Austral\ContentBlockBundle\Field\Type\PhoneType;
 use Austral\ContentBlockBundle\Media\ImageUrlGenerator;
 use Austral\ContentBlockBundle\Target\ContentBlockTargets;
 use Austral\ContentBlockBundle\Value\Link;
@@ -80,7 +81,7 @@ class LinkFactory
       Link::TYPE_INTERNAL => null !== ($entityKey = $this->targetKey($value->getLinkEntityKey())) ? $this->linkSigner->placeholder($entityKey) : null,
       Link::TYPE_EXTERNAL => self::externalUrl($value->getLinkUrl()),
       Link::TYPE_FILE => $this->imageUrlGenerator->file($value)?->url,
-      Link::TYPE_PHONE => self::phoneLinkUrl($value->getLinkPhone(), $value->getDataValue('phoneFull')),
+      Link::TYPE_PHONE => self::phoneLinkUrl($value->getLinkPhone(), $value->getDataValue(PhoneType::DATA_FULL)),
       default => self::emailUrl($value->getLinkEmail()),
     };
     $anchor = self::anchor($value->getDataValue('anchor'));

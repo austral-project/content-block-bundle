@@ -59,6 +59,7 @@ export default class ContentBlockEditor extends abstractComponent {
     this.form = this.element.closest("form");
     this.linkSelector = this.element.querySelector("[data-content-block-link-selector]");
     this.linkValue = null;
+    this.linkText = null;
     this.linkGroup = null;
     this.linkGroupsLoaded = false;
     this.linkSearchTimer = null;
@@ -70,6 +71,13 @@ export default class ContentBlockEditor extends abstractComponent {
   addEventListener() {
     super.addEventListener();
     DomEventManager.addListener("click", (event) => this.onClick(event), this.element);
+    // The button of the internal links keeps the focus in its wysiwyg: the text selected stays selected (and the field
+    // does not lose its focus style under the pointer)
+    DomEventManager.addListener("mousedown", (event) => {
+      if (event.target.closest?.("button[data-content-block-internal-link]")) {
+        event.preventDefault();
+      }
+    }, this.element);
     DomEventManager.addListener("change", (event) => this.onChange(event), this.element);
     DomEventManager.addListener("input", (event) => this.onSearch(event), this.element);
     DomEventManager.addListener("component::sortable.move", (event) => this.onSortableMove(event), this.element);
@@ -140,19 +148,7 @@ export default class ContentBlockEditor extends abstractComponent {
     else if (button.hasAttribute("data-content-block-preview")) {
       this.preview(block, button.getAttribute("data-content-block-preview"));
     }
-    else if (button.hasAttribute("data-content-block-object-add")) {
-      this.addObject(button.closest("[data-content-block-objects]"));
-    }
-    else if (button.hasAttribute("data-content-block-object-move")) {
-      this.moveObject(button.closest("[data-content-block-object]"), button.getAttribute("data-content-block-object-move"), button);
-    }
-    else if (button.hasAttribute("data-content-block-object-remove")) {
-      this.removeObject(button.closest("[data-content-block-object]"));
-    }
-    else if (button.hasAttribute("data-content-block-internal-link-copy")) {
-      this.copyInternalLink(button);
-    }
-    else if (button.hasAttribute("data-content-block-link-choose")) {
+    else if (button.hasAttribute("data-content-block-link-choose") || button.hasAttribute("data-content-block-internal-link")) {
       this.openLinkSelector(button);
     }
     else if (button.hasAttribute("data-content-block-link-clear")) {
@@ -470,20 +466,6 @@ export default class ContentBlockEditor extends abstractComponent {
         target.value = input.value;
       }
     });
-    // The objects of the fields "objects" (several inputs of the same name, in their order)
-    source.querySelectorAll("[data-content-block-objects]").forEach((sourceObjects) => {
-      const name = mapName(sourceObjects.getAttribute("data-name") || "");
-      const copyObjects = copy.querySelectorAll("[data-content-block-objects]").find((element) => element.getAttribute("data-name") === name);
-      const list = copyObjects ? copyObjects.querySelector("[data-content-block-objects-list]") : null;
-      if (!list) {
-        return;
-      }
-      sourceObjects.querySelectorAll("[data-content-block-object]").forEach((item) => {
-        const clone = item.cloneNode(true);
-        clone.querySelector("input").name = name;
-        list.append(clone);
-      });
-    });
   }
 
   /* ---------- Rows of the lists ---------- */
@@ -523,50 +505,6 @@ export default class ContentBlockEditor extends abstractComponent {
         position.value = String(index);
       }
     });
-  }
-
-  /* ---------- Objects of a field "objects" (ordered) ---------- */
-
-  addObject(objects) {
-    const select = objects ? objects.querySelector("[data-content-block-objects-select]") : null;
-    const list = objects ? objects.querySelector("[data-content-block-objects-list]") : null;
-    const template = objects ? objects.querySelector("template[data-content-block-object-prototype]") : null;
-    const max = parseInt(objects?.getAttribute("data-max") || "0", 10);
-    if (!select || !list || !template || select.value === "" || (max > 0 && list.children.length >= max)) {
-      return;
-    }
-    if (Array.from(list.children).some((item) => item.getAttribute("data-value") === select.value)) {
-      return;
-    }
-    const container = document.createElement("div");
-    container.innerHTML = template.innerHTML;
-    const item = container.firstElementChild;
-    item.setAttribute("data-value", select.value);
-    item.querySelector("[data-content-block-object-label]").textContent = select.selectedOptions[0]?.textContent || select.value;
-    item.querySelector("input").value = select.value;
-    list.append(item);
-    select.value = "";
-    this.say(item.querySelector("[data-content-block-object-label]").textContent);
-  }
-
-  moveObject(item, direction, button) {
-    const sibling = direction === "up" ? item.previousElementSibling : item.nextElementSibling;
-    if (!sibling) {
-      return;
-    }
-    if (direction === "up") {
-      sibling.before(item);
-    }
-    else {
-      sibling.after(item);
-    }
-    button.focus();
-  }
-
-  removeObject(item) {
-    const list = item.parentElement;
-    item.remove();
-    list?.closest("[data-content-block-objects]")?.querySelector("[data-content-block-objects-select]")?.focus();
   }
 
   /* ---------- Panels ---------- */
@@ -661,14 +599,6 @@ export default class ContentBlockEditor extends abstractComponent {
     DomEventManager.dispatch("modal::" + modal.id + "::open");
   }
 
-  copyInternalLink(button) {
-    const select = button.parentElement.querySelector("[data-content-block-internal-link-select]");
-    if (!select || select.value === "" || !navigator.clipboard) {
-      return;
-    }
-    navigator.clipboard.writeText(select.value).then(() => this.say(select.value));
-  }
-
   /* ---------- Links (field "button") ---------- */
 
   /**
@@ -731,13 +661,15 @@ export default class ContentBlockEditor extends abstractComponent {
   }
 
   /**
-   * Opens the selector of the internal links for the link of a value (its groups read the first time).
+   * Opens the selector of the internal links (its groups read the first time) for the link of a value, or for the text
+   * of its wysiwyg field (button of the internal links): the item chosen is then inserted in the text.
    */
   openLinkSelector(button) {
     if (!this.linkSelector) {
       return;
     }
     this.linkValue = button.closest(".content-block-value");
+    this.linkText = button.hasAttribute("data-content-block-internal-link") ? this.linkValue?.querySelector("textarea[data-wysiwyg]") ?? null : null;
     if (!this.linkGroupsLoaded) {
       this.loadLinkGroups();
     }
@@ -843,9 +775,16 @@ export default class ContentBlockEditor extends abstractComponent {
   }
 
   /**
-   * Chooses an item for the link of the value that opened the selector, then closes the selector.
+   * Chooses an item for the link of the value that opened the selector, or inserts it as a link in the text of the
+   * wysiwyg field (event wysiwyg::link of design-bundle: the placeholder of the internal link), then closes the selector.
    */
   selectLink(item) {
+    if (item && this.linkText) {
+      DomEventManager.dispatch("wysiwyg::link", {url: "#INTERNAL_LINK_" + item.getAttribute("data-key") + "#", label: item.getAttribute("data-label")}, this.linkText);
+      this.say(item.getAttribute("data-label"));
+      DomEventManager.dispatch("modal::" + this.linkSelector.id + "::close");
+      return;
+    }
     const value = this.linkValue;
     const input = value?.querySelector("[data-content-block-link-key]");
     if (!item || !input) {

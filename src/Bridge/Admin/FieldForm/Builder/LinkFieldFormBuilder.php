@@ -75,16 +75,6 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
   public const string ACTIONS_TEMPLATE = '@AustralContentBlock/admin/link/actions.html.twig';
 
   /**
-   * Key of the data of the value (and name of its hidden field): the international number of a phone link (E.164).
-   */
-  public const string PHONE_FULL = 'phoneFull';
-
-  /**
-   * Key of the data of the value (and name of its hidden field): the country of the number of a phone link (iso2).
-   */
-  public const string PHONE_COUNTRY = 'phoneCountry';
-
-  /**
    * LinkFieldFormBuilder constructor
    *
    * @param LinkSelector $linkSelector
@@ -202,13 +192,7 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
       ])));
     $node->add(PhoneField::create('linkPhone', $this->subOptions('content_block.editor.fields.link_phone', [
       'row_attr' => ['class' => $this->rowClass(Link::TYPE_PHONE)],
-      // Hidden fields of the international number and of its country, filled by the phone script of design-bundle,
-      // in the data of the value (no column)
-      'full_field' => self::PHONE_FULL,
-      'full_field_options' => $this->dataAccessors(self::PHONE_FULL),
-      'country_field' => self::PHONE_COUNTRY,
-      'country_field_options' => $this->dataAccessors(self::PHONE_COUNTRY),
-    ])))
+    ] + $this->phoneFields())))
       ->add(TextField::create('linkEmail', $this->subOptions('content_block.editor.fields.link_email', [
         'attr' => ['type' => 'email'],
         'before' => 'mailto',

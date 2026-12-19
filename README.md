@@ -275,12 +275,12 @@ The type of a field (`EditorComponentType::getType()`) gives the value of `value
 | `textarea` | string (print it with `\|nl2br` after escaping) | |
 | `wysiwyg` | `Value\RichText` (print it with `\|austral_content_block_wysiwyg`) | |
 | `email` | `Value\Link` of type `email` (`mailto:`), `null` when the address is not valid | |
-| `phone` | `Value\Link` of type `phone` (`tel:`) | |
+| `phone` | `Value\Link` of type `phone` (`tel:`, `label` the number typed) | |
 | `url` | `Value\Link` of type `external` | |
 | `number` | int or float, `null` out of `min` / `max` | `min`, `max`, `step` |
 | `date`, `time`, `datetime` | `\DateTimeImmutable` | |
 | `period` | `Value\Period` (`start`, `end`) | |
-| `color` | `Value\Color` (`name`, `getClass()`) | `palette` |
+| `color` | `Value\Color` (`hex`, its hexadecimal code, also when printed: `style="color: {{ values.color }}"`) | `palette` (hexadecimal codes offered first by the color picker) |
 | `choice` | `Value\Choice` (`values`, `labels`, `value`, `label`, `has()`); a value out of the choices is ignored | `choices`, `multiple`, `expanded` |
 | `switch` | bool, `false` without value | |
 | `image` | `Value\Image` (`url`, `alt`, `name`, `extension`, `isSvg()`) | |
@@ -288,7 +288,7 @@ The type of a field (`EditorComponentType::getType()`) gives the value of `value
 | `video` | `Value\Video` (`provider` youtube, vimeo, hls or file, `url`, `id`, `embedUrl`, `thumbnail`, `title`, `ratio`, `isEmbedded()`) | `ratio` |
 | `embed` | `Value\Embed` (`url`, `host`, `title`, `ratio`) | `ratio` |
 | `object` | `Value\ObjectRef` (`class`, `id`): load it with `austral_content_block_object()` | `entityClass` |
-| `objects` | list of `Value\ObjectRef`, each once | `entityClass`, `max` |
+| `objects` | list of `Value\ObjectRef`, each once, in the order of the choices of the editor | `entityClass`, `max` |
 | `button` | `Value\Link` (`type`, `href`, `label`, `target`, `rel`, `title`, `anchor`, `picto`) | |
 | `address` | `Value\Address` (`street`, `complement`, `postcode`, `city`, `country`, `latitude`, `longitude`, `ratio`, `getLines()`, `hasCoordinates()`) | `ratio` |
 | `list` | list of rows, each row the values of the child fields by keyname | `min`, `max` |
@@ -397,7 +397,7 @@ An internal link is stored unsigned: `link_entity_key` `<Class>:<id>` for a butt
 
 ### The selector of the internal links
 
-The internal link of a `button` field is chosen in the selector of the admin. Its groups (left column: a site, a type of content…) and their items (right column, with the children of an item and a search) come from the providers `Austral\ContentBlockBundle\Link\Selector\LinkSelectorProviderInterface`, read in JSON from the page module `content-block-link-selector`:
+The internal link of a `button` field, and the internal link inserted in a `wysiwyg` text (button "Internal link" under the editor: on the selected text, or at the cursor with the label of the item), are chosen in the selector of the admin. Its groups (left column: a site, a type of content…) and their items (right column, with the children of an item and a search) come from the providers `Austral\ContentBlockBundle\Link\Selector\LinkSelectorProviderInterface`, read in JSON from the page module `content-block-link-selector`:
 
 - content-block gives one group by target with `link: true` (its id: the short classname; its label: the label of `ContentBlockTarget`), its enabled entities as a flat list (`TargetLinkSelectorProvider`, priority 0);
 - a provider with a higher priority replaces a group with the same id (website-bundle: the pages of each site as a tree, with their URL);
@@ -583,7 +583,7 @@ With [austral/admin-bundle](https://github.com/austral-project/admin-bundle), th
 | Library | `content-block/library` | `ROLE_CONTENT_BLOCK_LIBRARY`… | the reusable fragments, by domain and language, and the editor of their blocks |
 | Content Block cache (page module, not in the navigation) | `content-block/cache` | `ROLE_CONTENT_BLOCK_CACHE`… | the button "Clear the cache of the blocks" |
 | Content Block preview (page module, not in the navigation) | `content-block-preview` | `ROLE_CONTENT_BLOCK_PREVIEW`… | the preview of a block in the editor |
-| Content Block link selector (page module, not in the navigation) | `content-block-link-selector` | `ROLE_CONTENT_BLOCK_LINK_SELECTOR` | the selector of the internal links of the fields `button` (JSON) |
+| Content Block link selector (page module, not in the navigation) | `content-block-link-selector` | `ROLE_CONTENT_BLOCK_LINK_SELECTOR` | the selector of the internal links of the fields `button` and `wysiwyg` (JSON) |
 
 The roles follow the paths, as every module of admin-bundle (`ROLE_<PATH>`, then `_CREATE`, `_EDIT`, `_DELETE`… for the actions): `php bin/console austral:admin:roles` creates them. Give the roles of the preview, of the link selector and of the cache to the groups that edit blocks and manage the components. Change or disable a module in the configuration of admin-bundle:
 
@@ -654,7 +654,7 @@ The form of an `EditorComponent`:
 - "Where this component can be placed": the restrictions (include / exclude, by owner class, area, container);
 - the data provider, among the registered ones;
 - the checkbox "Keep the render in cache": only for a template that depends on the values of the block only (see [Templates of a cached block](#templates-of-a-cached-block));
-- the tree of the fields (one flat collection shown as a tree, 3 levels, sorted by drag and drop): a field is added by the aside of the field types (by family, with a search), opened by the "add" button of the root or of a group or a list; its type is fixed and only the settings of its type are shown: keyname, name, required, variants (only when the saved component has variants), the options of its type; each field shows the number of its values, deleted with it;
+- the tree of the fields (one flat collection shown as a tree, 3 levels, sorted by drag and drop): a field is added by the aside of the field types (by family, with a search), opened by the "add" button of the root or of a group or a list; its type is fixed and only the settings of its type are shown: keyname (filled from the name as it is typed, `Code postal` => `code_postal`, until it is changed by hand), name, required, variants (only when the saved component has variants), the options of its type; each field shows the number of its values, deleted with it;
 - the slots: a group field with the switch "slot" (not in a list, keyname unique in the component) receives blocks; what it accepts (categories, components, layout blocks, libraries) is shown when the switch is on. A component with a slot is a layout block.
 
 "Used by" lists the owners of its blocks, their area and a link to their edit page. A component (or a library) still used is not deleted: a translated message, and the user goes back to the list.
@@ -667,19 +667,22 @@ Each field type has its admin form, built with the fields of form-bundle by a `F
 
 | Types | Form |
 |-------|------|
-| `title`, `text`, `email`, `phone`, `url`, `number`, `color`, `embed`, `video` | an input (`title`: also its tag among the `tags` of the field; `embed`, `video`: a URL) |
-| `textarea`, `wysiwyg` | a textarea or the wysiwyg editor; `wysiwyg` with the tool of the internal links |
+| `title`, `text`, `email`, `url`, `embed`, `video` | an input (`title`: also its tag among the `tags` of the field; `embed`, `video`: a URL) |
+| `phone` | `PhoneField` of form-bundle: the number typed in `content`, the international number and its country in the data of the value (`phoneFull`, `phoneCountry`, `PhoneType::DATA_FULL` / `DATA_COUNTRY`) |
+| `number` | `NumberField` of form-bundle and its counter, with the `min`, `max` and `step` of the field (a number out of the bounds is refused) |
+| `color` | `ColorField` of form-bundle (color picker), the `palette` of the field offered first, any color accepted; stored as a hexadecimal code |
+| `textarea`, `wysiwyg` | a textarea or the wysiwyg editor; `wysiwyg` with the button of the internal links |
 | `date`, `time`, `datetime`, `period` | date inputs |
 | `choice`, `switch` | the choices of the field, a switch |
 | `image`, `file` | the upload fields of entity-file-bundle (croppers, alternative text, name) |
-| `object`, `objects` | the enabled entities of the targets with `object: true`; `objects` keeps the order given in the editor (up / down / remove) |
+| `object`, `objects` | a select of the enabled entities of the targets with `object: true`; `objects`: a multiple select (in the order of its choices), at most `max` |
 | `button` | the text, the button of its modal and the summary of the link; in the modal, the type among the closed list (radios) and its target (an internal link chosen in the selector of the internal links, stored `<ShortClass>:<id>`; a URL; a file; a phone: `PhoneField` of form-bundle, the number typed in `link_phone`, the international number and its country in the data of the value, `phoneFull` and `phoneCountry`; an email), anchor, title, new window, picto |
 | `address` | the address and its coordinates |
 | `list`, `group` | the rows of the child fields (add, remove, sort with buttons) |
 | `graphicItem` | the field of a picto of design-bundle (`GraphicItemField` of graphic-items-bundle; also for the picto of a `button`) |
 
 - Selector of the internal links of a `button` field: an Austral:Modal "full" of the editor, with the groups of the providers on the left and the items of the chosen group on the right (search, children of an item). See [The selector of the internal links](#the-selector-of-the-internal-links).
-- Tool of the internal links of a `wysiwyg` field: choose a target, copy its placeholder `#INTERNAL_LINK_<Class>:<id>#` and paste it as the URL of a link of the text. It is stored unsigned and signed at render.
+- Button of the internal links of a `wysiwyg` field (with the role of the selector): the item chosen in the selector is inserted as a link, on the text selected in the editor or at its cursor with the label of the item (event `wysiwyg::link` of design-bundle). Its URL is the placeholder `#INTERNAL_LINK_<Class>:<id>#`, stored unsigned and signed at render.
 - The value is normalised by its field type when the form is submitted: an error of `normalize()` is shown on the field. The oEmbed of a video is read again when its URL changes.
 - Only the `wysiwyg` values are cleaned by the HTML sanitizer when they are saved (and again at render). The other values are stored as typed and escaped by Twig.
 

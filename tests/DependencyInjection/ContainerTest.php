@@ -31,7 +31,6 @@ use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\LinkFieldFormBuild
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormBuilderInterface;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockBlockType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockEditorType;
-use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockObjectsType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockRowsType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockRowType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockStylesType;
@@ -281,7 +280,7 @@ final class ContainerTest extends TestCase
     {
       self::assertTrue($with->getDefinition($admin)->hasTag('austral.admin'), $admin);
     }
-    foreach ([ContentBlockEditorType::class, ContentBlockBlockType::class, ContentBlockRowsType::class, ContentBlockRowType::class, ContentBlockStylesType::class, StyleAxesType::class, ContentBlockObjectsType::class, EditorComponentFieldType::class] as $formType)
+    foreach ([ContentBlockEditorType::class, ContentBlockBlockType::class, ContentBlockRowsType::class, ContentBlockRowType::class, ContentBlockStylesType::class, StyleAxesType::class, EditorComponentFieldType::class] as $formType)
     {
       self::assertTrue($with->getDefinition($formType)->hasTag('form.type'), $formType);
     }

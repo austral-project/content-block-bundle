@@ -38,6 +38,7 @@ use Austral\ContentBlockBundle\DependencyInjection\Configuration;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
 use Austral\ContentBlockBundle\Field\FieldTypeRegistry;
+use Austral\ContentBlockBundle\Field\Type\ColorType;
 use Austral\ContentBlockBundle\Field\Type\GroupType;
 use Austral\ContentBlockBundle\Field\Type\ListType;
 use Austral\Contracts\Action\Action;
@@ -936,7 +937,7 @@ class EditorComponentAdmin extends Admin
       ],
       'step' => fn (): Field => TextField::create('optionStep', $this->option('step', $prefix.'step', $helper.'step', $this->parseNumber(...), $this->formatNumber(...))),
       'ratio' => fn (): Field => TextField::create('optionRatio', $this->option('ratio', $prefix.'ratio', $helper.'ratio', Keyname::normalize(...), static fn (mixed $value): ?string => \is_string($value) ? $value : null)),
-      'palette' => fn (): Field => TextField::create('optionPalette', $this->option('palette', $prefix.'palette', $helper.'palette', static fn (mixed $palette): ?array => [] === ($list = Keyname::list($palette)) ? null : $list, static fn (mixed $palette): string => implode(', ', \is_array($palette) ? array_map('strval', array_is_list($palette) ? $palette : array_keys($palette)) : []))),
+      'palette' => fn (): Field => TextField::create('optionPalette', $this->option('palette', $prefix.'palette', $helper.'palette', static fn (mixed $palette): ?array => [] === ($colors = ColorType::palette($palette)) ? null : $colors, static fn (mixed $palette): string => implode(', ', ColorType::palette($palette)))),
       'entityClass' => fn (): Field => SelectField::create('optionEntityClass', array_flip($this->targetChoices->objectTargets()), $this->option('entityClass', $prefix.'entity_class', $helper.'entity_class', static fn (mixed $class): ?string => \is_string($class) && '' !== $class ? $class : null, static fn (mixed $class): ?string => \is_string($class) ? $class : null) + [
         'placeholder' => 'content_block.editor_component.options.all_targets',
         'form_options' => ['choice_translation_domain' => false],

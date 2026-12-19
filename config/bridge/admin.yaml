@@ -224,8 +224,6 @@ services:
     tags:
       - { name: austral_content_block.field_form_builder, priority: -100 }
   Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\TextareaFieldFormBuilder:
-    arguments:
-      $targetChoices: '@Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices'
     tags:
       - { name: austral_content_block.field_form_builder, priority: -100 }
   Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\DateFieldFormBuilder:
@@ -292,6 +290,3 @@ services:
       $linkSelector: '@Austral\ContentBlockBundle\Link\Selector\LinkSelector'
     tags: [ twig.extension ]
 
-  # Objects of a field "objects", in the order chosen by the editor
-  Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockObjectsType:
-    tags: [ form.type ]

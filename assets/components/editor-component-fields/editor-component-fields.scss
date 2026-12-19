@@ -25,6 +25,9 @@
   .card-body {
     padding-left: 0;
     padding-right: 0;
+    .content-block-field-add {
+      border-top: 1px solid var(--card-border-color);
+    }
   }
 }
 
@@ -34,7 +37,7 @@
   @include flex.direction(column);
   gap: var(--margin-xs);
   min-height: 1.5rem;
-  margin-left: var(--margin-sm);
+  margin:0 var(--margin-sm);
 }
 
 [data-content-block-field-tree] {

@@ -22,19 +22,55 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 /**
  * Austral Color Field Type.
  *
- * A color of the palette of the design system, by name (content of the value), given as a Color. Option "palette":
- * the allowed names (empty: any name made of lowercase letters, digits, "_" and "-").
+ * A color chosen in the color picker of the editor (content of the value: its hexadecimal code), given as a Color.
+ * Option "palette": the colors offered first by the picker (hexadecimal codes), any color can still be chosen.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
 final class ColorType extends AbstractFieldType
 {
   /**
+   * A color: "#" and 3, 6 or 8 hexadecimal digits (#rgb, #rrggbb, #rrggbbaa with its opacity).
+   */
+  public const string HEX_PATTERN = '/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})\z/';
+
+  /**
    * {@inheritDoc}
    */
   public static function getName(): string
   {
     return 'color';
+  }
+
+  /**
+   * hex
+   * The hexadecimal code of a color, lowercase, null when it is not one.
+   *
+   * @param mixed $color
+   *
+   * @return string|null
+   */
+  public static function hex(mixed $color): ?string
+  {
+    $color = \is_string($color) ? strtolower(trim($color)) : '';
+
+    return 1 === preg_match(self::HEX_PATTERN, $color) ? $color : null;
+  }
+
+  /**
+   * palette
+   * The colors of a palette typed as a text (separated by spaces, commas or semicolons) or given as a list, without
+   * the ones that are not a hexadecimal code, each one once.
+   *
+   * @param mixed $palette
+   *
+   * @return list<string>
+   */
+  public static function palette(mixed $palette): array
+  {
+    $colors = \is_array($palette) ? $palette : (preg_split('/[\s,;]+/', \is_string($palette) ? $palette : '') ?: []);
+
+    return array_values(array_unique(array_filter(array_map(self::hex(...), $colors))));
   }
 
   /**
@@ -50,15 +86,8 @@ final class ColorType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): ?Color
   {
-    $name = strtolower((string) $this->text($value));
-    if (1 !== preg_match('/^[a-z0-9][a-z0-9_-]*\z/', $name))
-    {
-      return null;
-    }
-    $palette = (array) $context->option('palette', []);
-    // The palette is a list of names or names => labels
-    $names = array_is_list($palette) ? $palette : array_keys($palette);
+    $hex = self::hex($this->text($value));
 
-    return [] === $names || \in_array($name, array_map('strval', $names), true) ? new Color($name) : null;
+    return null !== $hex ? new Color($hex) : null;
   }
 }

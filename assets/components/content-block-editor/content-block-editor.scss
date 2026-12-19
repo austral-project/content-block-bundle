@@ -175,7 +175,7 @@
   }
 }
 
-// Tool of the internal links of a wysiwyg field
+// Button of the internal links of a wysiwyg field and its help
 .content-block-internal-links {
   @include flex.display();
   @include flex.wrap(wrap);
@@ -295,26 +295,6 @@
   .content-block-insert,
   .content-block-block-toolbar {
     transition: none;
-  }
-}
-
-// Objects of a field "objects", in their order
-.content-block-objects-list {
-  @include flex.display();
-  @include flex.direction(column);
-  gap: var(--margin-3xs);
-  padding: 0;
-  list-style: none;
-}
-
-.content-block-object,
-.content-block-objects-add {
-  @include flex.display();
-  @include flex.align-items(center);
-  gap: var(--margin-xs);
-
-  > span {
-    @include flex.flex(1);
   }
 }
 

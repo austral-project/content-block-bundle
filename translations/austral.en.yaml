@@ -191,7 +191,7 @@ content_block:
       css_class:                                'Classes separated by spaces: letters, digits, "_", "-".'
       video:                                    'URL of a YouTube or Vimeo video, a HLS stream or a video file.'
       embed:                                    'URL of a page that can be embedded (allowed hosts only, no HTML code).'
-      objects_max:                              'Only the first objects, up to the maximum of the field, are kept.'
+      objects_max:                              'The number of objects is limited by the maximum of the field.'
     fields:
       title_tag:                                Tag of the title
       period_start:                             Start
@@ -235,15 +235,9 @@ content_block:
       empty:                                    No element.
       loading:                                  Loading…
       error:                                    The elements cannot be loaded.
-    objects:
-      chosen:                                   Objects chosen, in their order
-      choose:                                   Object to add
-      add:                                      Add the object
-      remove:                                   Remove the object
     internal_links:
-      label:                                    Internal link
-      copy:                                     Copy the link
-      help:                                     'Copy the link, then paste it as the URL of a link of the text.'
+      insert:                                   Internal link
+      help:                                     'Select a text in the editor, then choose the page or the content it links to. Without selection, the link is added at the cursor with the name of the page.'
     errors:
       invalid:                                  'Some blocks cannot be saved: see the blocks in red.'
       placement:                                '"%name%" cannot be placed here: %reason%'
@@ -342,7 +336,7 @@ content_block:
       tags:                                     'HTML tags the editor can choose for the title; the first one checked, in the order of the list, is the default. None checked: h2 to h6, p and span.'
       choices:                                  'One choice per line, written "value: Label" (e.g. "red: Red"); a value alone is also its label.'
       ratio:                                    'Proportions (width:height) of the video, the embedded page or the map: a value of the style axis "ratio" of the design system (e.g. square, widescreen). Empty: the default proportions.'
-      palette:                                  'Names of the colors of the design system the editor can choose, separated by commas (e.g. primary, secondary). Empty: every color.'
+      palette:                                  'Colors offered first in the color picker, as hexadecimal codes separated by commas (e.g. #1d1d1b, #e30613). Any other color can still be chosen. Empty: the colors of the picker.'
       field_name:                               'Label of the field shown to the editors in the block editor.'
       is_required:                              'The block cannot be saved while this field is empty.'
       multiple:                                 'The editor can select several choices instead of one.'

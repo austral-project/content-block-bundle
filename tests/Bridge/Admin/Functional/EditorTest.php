@@ -15,6 +15,7 @@ namespace Austral\ContentBlockBundle\Tests\Bridge\Admin\Functional;
 
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockBlockType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockEditorType;
+use Austral\ContentBlockBundle\Field\Type\PhoneType;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\WebPage;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\ComponentValue;
@@ -485,7 +486,7 @@ final class EditorTest extends AdminTestCase
     self::assertContains('values.'.$this->ids['title'], $checked, 'The form of a value.');
     self::assertContains('styles.align', $checked);
     self::assertContains('styles.align__lg__on', $checked);
-    self::assertSame('choiceField', $block['variant']->vars['austral']['field_class']);
+    self::assertSame('switcherField', $block['variant']->vars['austral']['field_class']);
     self::assertSame('switchField', $block['styles']['align__lg__on']->vars['austral']['field_class']);
     self::assertSame('selectField', $block['styles']['align__lg']->vars['austral']['field_class']);
     $prototypes = $view->vars['content_block_prototypes'];
@@ -741,6 +742,75 @@ final class EditorTest extends AdminTestCase
     self::assertSame('06 12 34 56 78', $value->getLinkPhone());
     self::assertSame('+33612345678', $value->getDataValue('phoneFull'));
     self::assertSame('fr', $value->getDataValue('phoneCountry'));
+  }
+
+  /**
+   * testTheValuesHaveTheFieldsOfTheirType
+   * The phone (PhoneField and its hidden fields), the number (NumberField with the bounds of its field), the color
+   * (ColorField, the palette of its field offered first) and the objects (a multiple select) are the fields of
+   * form-bundle made for them; a wysiwyg has the button of the internal links, no list of links. Their values are
+   * saved, a number out of the bounds is refused.
+   *
+   * @return void
+   */
+  public function testTheValuesHaveTheFieldsOfTheirType(): void
+  {
+    $text = $this->doctrine()->find(EditorComponent::class, $this->ids['text']);
+    self::assertInstanceOf(EditorComponent::class, $text);
+    $position = 10;
+    foreach (['phone' => ['phone', []], 'amount' => ['number', ['min' => 1, 'max' => 10, 'step' => 0.5]], 'tint' => ['color', ['palette' => ['#ff0000', '#00ff00']]], 'pages' => ['objects', ['max' => 2]]] as $keyname => [$type, $options])
+    {
+      $field = new EditorComponentType();
+      $field->setKeyname($keyname)->setName(ucfirst($keyname))->setType($type)->setOptions($options)->setPosition($position++);
+      $text->addField($field);
+      $this->doctrine()->persist($field);
+      $this->ids[$keyname] = $field->getId();
+    }
+    $this->save();
+
+    $this->login('root');
+    $html = self::html($this->request('GET', $this->editUrl()));
+    $values = self::PREFIX."[{$this->ids['block']}][values]";
+    $phone = $html->querySelector("input[name=\"{$values}[{$this->ids['phone']}][content]\"]");
+    self::assertSame('tel', $phone?->getAttribute('type'));
+    self::assertTrue($phone->hasAttribute('data-phone'), 'The phone script of design-bundle.');
+    self::assertNotNull($html->querySelector("input[type=\"hidden\"][name=\"{$values}[{$this->ids['phone']}][phoneFull]\"]"), 'The international number.');
+    self::assertNotNull($html->querySelector("input[type=\"hidden\"][name=\"{$values}[{$this->ids['phone']}][phoneCountry]\"]"), 'Its country.');
+    $amount = $html->querySelector("input[name=\"{$values}[{$this->ids['amount']}][content]\"]");
+    self::assertSame(['1', '10', '0.5'], [$amount?->getAttribute('data-number-min'), $amount?->getAttribute('data-number-max'), $amount?->getAttribute('data-number-step')], 'The bounds and the step of the field.');
+    $tint = $html->querySelector("input[name=\"{$values}[{$this->ids['tint']}][content]\"]");
+    self::assertTrue($tint?->hasAttribute('data-colorpicker'), 'The color picker.');
+    $picker = json_decode((string) $tint->getAttribute('data-colorpicker-options'), true);
+    self::assertIsArray($picker);
+    self::assertSame(['#ff0000', '#00ff00'], $picker['swatches'], 'The palette of the field.');
+    self::assertTrue($html->querySelector("select[name=\"{$values}[{$this->ids['pages']}][objectIds][]\"]")?->hasAttribute('multiple'), 'The objects: a multiple select.');
+    $body = $html->querySelector("textarea[name=\"{$values}[{$this->ids['body']}][content]\"]")?->closest('.content-block-value');
+    self::assertNotNull($body?->querySelector('button[data-content-block-internal-link]'), 'The button of the internal links of a wysiwyg.');
+    self::assertNull($html->querySelector('select[data-content-block-internal-link-select]'), 'No list of the internal links.');
+
+    $response = $this->submit(function (array &$values): void {
+      $this->set($values, "[{$this->ids['block']}][values][{$this->ids['phone']}][content]", '01 02 03 04 05');
+      $this->set($values, "[{$this->ids['block']}][values][{$this->ids['phone']}][phoneFull]", '+33102030405');
+      $this->set($values, "[{$this->ids['block']}][values][{$this->ids['phone']}][phoneCountry]", 'fr');
+      $this->set($values, "[{$this->ids['block']}][values][{$this->ids['amount']}][content]", '2.5');
+      $this->set($values, "[{$this->ids['block']}][values][{$this->ids['tint']}][content]", '#FF0000');
+    });
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    $this->doctrine()->clear();
+    self::assertSame('01 02 03 04 05', $this->content('phone'));
+    $phoneValue = $this->doctrine()->getRepository(ComponentValue::class)->findOneBy(['component' => $this->ids['block'], 'editorComponentType' => $this->ids['phone']]);
+    self::assertInstanceOf(ComponentValue::class, $phoneValue);
+    self::assertSame('+33102030405', $phoneValue->getDataValue(PhoneType::DATA_FULL));
+    self::assertSame('fr', $phoneValue->getDataValue(PhoneType::DATA_COUNTRY));
+    self::assertSame('2.5', $this->content('amount'));
+    self::assertSame('#ff0000', $this->content('tint'), 'Stored lowercase.');
+
+    $response = $this->submit(function (array &$values): void {
+      $this->set($values, "[{$this->ids['block']}][values][{$this->ids['amount']}][content]", '11');
+    });
+    self::assertSame(422, $response->getStatusCode(), 'Over the max of the field.');
+    $this->doctrine()->clear();
+    self::assertSame('2.5', $this->content('amount'));
   }
 
   /**

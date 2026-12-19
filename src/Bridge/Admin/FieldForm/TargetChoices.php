@@ -21,9 +21,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 /**
  * Austral Target Choices.
  *
- * The entities offered by the pickers of the admin: the targets with object: true (fields "object" and "objects") and
- * the targets with link: true (internal links of the wysiwyg texts), only the enabled ones (TargetEntities: one query
- * by class of target and by request, shared by the many pickers of a page).
+ * The entities offered by the pickers of the admin: the targets with object: true (fields "object" and "objects"), only
+ * the enabled ones (TargetEntities: one query by class of target and by request, shared by the many pickers of a
+ * page). The internal links are chosen in the selector of the internal links (LinkSelector).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -84,27 +84,6 @@ class TargetChoices
     foreach ($this->targets->all() as $target)
     {
       if ($target->object)
-      {
-        $choices[$this->label($target)] = $this->keyedChoices($target);
-      }
-    }
-
-    return $choices;
-  }
-
-  /**
-   * linkChoices
-   * The entities that can be the target of an internal link: label of the target => [label => "<short classname>:<id>"]
-   * (the key stored unsigned in ComponentValue::linkEntityKey).
-   *
-   * @return array<string, array<string, string>>
-   */
-  public function linkChoices(): array
-  {
-    $choices = [];
-    foreach ($this->targets->all() as $target)
-    {
-      if ($target->link)
       {
         $choices[$this->label($target)] = $this->keyedChoices($target);
       }

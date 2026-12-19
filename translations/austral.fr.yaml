@@ -191,7 +191,7 @@ content_block:
       css_class:                                'Classes séparées par des espaces : lettres, chiffres, « _ », « - ».'
       video:                                    "URL d'une vidéo YouTube ou Vimeo, d'un flux HLS ou d'un fichier vidéo."
       embed:                                    "URL d'une page intégrable (hôtes autorisés uniquement, pas de code HTML)."
-      objects_max:                              "Seuls les premiers objets, jusqu'au maximum du champ, sont gardés."
+      objects_max:                              'Le nombre d''objets est limité par le maximum du champ.'
     fields:
       title_tag:                                Balise du titre
       period_start:                             Début
@@ -235,15 +235,9 @@ content_block:
       empty:                                    Aucun élément.
       loading:                                  Chargement…
       error:                                    Les éléments ne peuvent pas être chargés.
-    objects:
-      chosen:                                   Objets choisis, dans leur ordre
-      choose:                                   Objet à ajouter
-      add:                                      Ajouter l'objet
-      remove:                                   Retirer l'objet
     internal_links:
-      label:                                    Lien interne
-      copy:                                     Copier le lien
-      help:                                     "Copiez le lien, puis collez-le comme URL d'un lien du texte."
+      insert:                                   Lien interne
+      help:                                     'Sélectionnez un texte dans l''éditeur, puis choisissez la page ou le contenu vers lequel il pointe. Sans sélection, le lien est ajouté au curseur avec le nom de la page.'
     errors:
       invalid:                                  'Certains blocs ne peuvent pas être enregistrés : voir les blocs en rouge.'
       placement:                                '« %name% » ne peut pas être placé ici : %reason%'
@@ -342,7 +336,7 @@ content_block:
       tags:                                     'Balises HTML que le contributeur peut choisir pour le titre ; la première cochée, dans l''ordre de la liste, est celle par défaut. Aucune cochée : h2 à h6, p et span.'
       choices:                                  'Un choix par ligne, écrit « valeur: Libellé » (ex. « rouge: Rouge ») ; une valeur seule est aussi son libellé.'
       ratio:                                    "Proportions (largeur:hauteur) de la vidéo, de la page intégrée ou de la carte : une valeur de l'axe de style « ratio » du design system (ex. square, widescreen). Vide : les proportions par défaut."
-      palette:                                  'Noms des couleurs du design system que le contributeur peut choisir, séparés par des virgules (ex. primary, secondary). Vide : toutes les couleurs.'
+      palette:                                  'Couleurs proposées en premier dans le sélecteur, en codes hexadécimaux séparés par des virgules (ex. #1d1d1b, #e30613). Toute autre couleur peut aussi être choisie. Vide : les couleurs du sélecteur.'
       field_name:                               "Libellé du champ affiché aux contributeurs dans l'éditeur de blocs."
       is_required:                              'Le bloc ne peut pas être enregistré tant que ce champ est vide.'
       multiple:                                 "Le contributeur peut sélectionner plusieurs choix au lieu d'un seul."

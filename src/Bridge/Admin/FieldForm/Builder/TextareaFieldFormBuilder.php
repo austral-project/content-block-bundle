@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder;
 
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
-use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices;
 use Austral\FormBundle\Field\TemplateField;
 use Austral\FormBundle\Field\TextareaField;
 use Austral\FormBundle\Field\WysiwygField;
@@ -23,9 +22,9 @@ use Austral\FormBundle\Mapper\FormMapper;
 /**
  * Austral Textarea Field Form Builder.
  *
- * textarea (a text on several lines) and wysiwyg (rich text of design-bundle). A wysiwyg field has the tool of the
- * internal links: the placeholder #INTERNAL_LINK_<class>:<id># of a target with link: true, copied and pasted as the
- * URL of a link of the text (stored unsigned, signed and resolved at render).
+ * textarea (a text on several lines) and wysiwyg (rich text of design-bundle). A wysiwyg field has the button of the
+ * internal links: the item chosen in the selector of the internal links is inserted as a link in the text, its URL the
+ * placeholder #INTERNAL_LINK_<class>:<id># (stored unsigned, signed and resolved at render).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -37,18 +36,9 @@ class TextareaFieldFormBuilder extends AbstractFieldFormBuilder
   protected const array TYPES = ['textarea', 'wysiwyg'];
 
   /**
-   * Template of the tool of the internal links.
+   * Template of the button of the internal links.
    */
   public const string INTERNAL_LINKS_TEMPLATE = '@AustralContentBlock/admin/internal-links/internal-links.html.twig';
-
-  /**
-   * TextareaFieldFormBuilder constructor
-   *
-   * @param TargetChoices $targetChoices
-   */
-  public function __construct(private readonly TargetChoices $targetChoices)
-  {
-  }
 
   /**
    * {@inheritDoc}
@@ -62,8 +52,6 @@ class TextareaFieldFormBuilder extends AbstractFieldFormBuilder
       return;
     }
     $mapper->add(WysiwygField::create('content', $this->options($context)));
-    // The choices are read when the tool is rendered (TargetChoices::linkChoices(): one query by class of target for
-    // the whole page)
-    $mapper->add(TemplateField::create('internalLinks', self::INTERNAL_LINKS_TEMPLATE, [], ['targets' => $this->targetChoices]));
+    $mapper->add(TemplateField::create('internalLinks', self::INTERNAL_LINKS_TEMPLATE));
   }
 }

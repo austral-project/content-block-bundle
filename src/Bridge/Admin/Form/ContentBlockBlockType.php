@@ -16,7 +16,7 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\Form;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorBlock;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorState;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
-use Austral\FormBundle\Field\ChoiceField;
+use Austral\FormBundle\Field\SwitcherField;
 use Austral\FormBundle\Field\SymfonyField;
 use Austral\FormBundle\Field\TextField;
 use Austral\FormBundle\Form\Type\AustralFormType;
@@ -215,7 +215,9 @@ final class ContentBlockBlockType extends AbstractType
       return;
     }
     $current = $block->component?->getVariant();
-    $mapper->add(ChoiceField::create(self::VARIANT, $variants, [
+    $mapper->add(SwitcherField::create(self::VARIANT, $variants, [
+      'theme' => SwitcherField::THEME_UNDERLINE,
+      'switcher_size' => SwitcherField::SIZE_COMPACT,
       'label' => 'content_block.editor.variant',
       'required' => false,
       'mapped' => false,

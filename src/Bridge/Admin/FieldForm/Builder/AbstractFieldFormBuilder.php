@@ -16,6 +16,7 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormBuilderInterface;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentValueInterface;
+use Austral\ContentBlockBundle\Field\Type\PhoneType;
 
 /**
  * Austral Abstract Field Form Builder.
@@ -117,6 +118,23 @@ abstract class AbstractFieldFormBuilder implements FieldFormBuilderInterface
       'setter' => static function (ComponentValueInterface $value, mixed $data) use ($key): void {
         $value->setDataValue($key, [] === $data || '' === $data ? null : $data);
       },
+    ];
+  }
+
+  /**
+   * phoneFields
+   * Options of a PhoneField: its hidden fields of the international number and of its country, filled by the phone
+   * script of design-bundle, stored in the data of the value (PhoneType::DATA_FULL, PhoneType::DATA_COUNTRY: no column).
+   *
+   * @return array<string, mixed>
+   */
+  protected function phoneFields(): array
+  {
+    return [
+      'full_field' => PhoneType::DATA_FULL,
+      'full_field_options' => $this->dataAccessors(PhoneType::DATA_FULL),
+      'country_field' => PhoneType::DATA_COUNTRY,
+      'country_field_options' => $this->dataAccessors(PhoneType::DATA_COUNTRY),
     ];
   }
 }

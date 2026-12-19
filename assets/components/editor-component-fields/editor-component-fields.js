@@ -20,8 +20,8 @@ import { applySlot } from "./field-slot.js";
  * opening the aside of the field types (Austral:Aside of design-bundle, #content-block-field-types, the types are
  * Austral:Tiles buttons) and the field added from
  * the prototype of the type chosen (field-add.js), drag and drop (field-drag.js), what a slot accepts
- * (field-slot.js), the deletion of a field. The parent and the position of every field are written again before the
- * form is sent.
+ * (field-slot.js), the deletion of a field, the keyname of a field made from its name. The parent and the position of
+ * every field are written again before the form is sent.
  */
 export default class EditorComponentFields extends abstractComponent {
 
@@ -50,6 +50,9 @@ export default class EditorComponentFields extends abstractComponent {
     DomEventManager.addListener("input", (event) => {
       if (event.target.matches?.("[data-content-block-field-types-search]")) {
         this.filter(event.target.value);
+      }
+      else if (event.target.matches?.("input[name$='[name]']")) {
+        this.fillKeyname(event.target);
       }
     }, this.element);
     const form = this.element.closest("form");
@@ -111,6 +114,35 @@ export default class EditorComponentFields extends abstractComponent {
     if (empty) {
       empty.hidden = total > 0;
     }
+  }
+
+  /**
+   * The keyname of a field follows its name while it is empty or still the one made from the name (as in 3.1): a
+   * keyname typed by the user is kept.
+   */
+  fillKeyname(name) {
+    const entry = name.closest(".collection-embed-element");
+    const keyname = entry ? Array.from(entry.querySelectorAll("input[name$='[keyname]']")).find((input) => input.closest(".collection-embed-element") === entry) : null;
+    if (!keyname || (keyname.value !== "" && keyname.value !== keyname.dataset.keynameAuto)) {
+      return;
+    }
+    keyname.value = EditorComponentFields.keyname(name.value);
+    keyname.dataset.keynameAuto = keyname.value;
+  }
+
+  /**
+   * The keyname made from a name: lowercase letters without their accents, digits and "_" ("Code postal" =>
+   * "code_postal").
+   */
+  static keyname(name) {
+    return name.normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/œ/g, "oe")
+      .replace(/æ/g, "ae")
+      .replace(/ß/g, "ss")
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "");
   }
 
   stop(event) {

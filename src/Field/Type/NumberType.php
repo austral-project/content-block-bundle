@@ -37,6 +37,26 @@ final class NumberType extends AbstractFieldType
   }
 
   /**
+   * number
+   * The number of a text (a decimal comma accepted): an int, or a float when it has decimals; null when it is not a
+   * number.
+   *
+   * @param string|null $text
+   *
+   * @return int|float|null
+   */
+  public static function number(?string $text): int|float|null
+  {
+    $text = str_replace(',', '.', trim((string) $text));
+    if (!is_numeric($text))
+    {
+      return null;
+    }
+
+    return str_contains($text, '.') || str_contains(strtolower($text), 'e') ? (float) $text : (int) $text;
+  }
+
+  /**
    * {@inheritDoc}
    */
   public function configureOptions(OptionsResolver $resolver): void
@@ -52,12 +72,11 @@ final class NumberType extends AbstractFieldType
    */
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): int|float|null
   {
-    $text = str_replace(',', '.', (string) $this->text($value));
-    if (!is_numeric($text))
+    $number = self::number($this->text($value));
+    if (null === $number)
     {
       return null;
     }
-    $number = str_contains($text, '.') || str_contains(strtolower($text), 'e') ? (float) $text : (int) $text;
     $min = $context->option('min');
     $max = $context->option('max');
     if ((is_numeric($min) && $number < $min) || (is_numeric($max) && $number > $max))

@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Tests\Bridge\Admin\Form;
 
-use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockObjectsType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockStylesType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\FormMapperFields;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\StyleAxesType;
@@ -39,11 +38,10 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Contracts\Translation\TranslatorTrait;
 
 /**
- * The form types of the editor that do not need the admin: the objects in their order, the styles by breakpoint, the
- * style axes of an EditorComponent; their inputs are form-bundle fields (form.vars.austral), the style axes an Austral
+ * The form types of the editor that do not need the admin: the styles by breakpoint, the style axes of an
+ * EditorComponent; their inputs are form-bundle fields (form.vars.austral), the style axes an Austral
  * form (form.vars.austral_layout).
  */
-#[CoversClass(ContentBlockObjectsType::class)]
 #[CoversClass(ContentBlockStylesType::class)]
 #[CoversClass(StyleAxesType::class)]
 #[CoversClass(FormMapperFields::class)]
@@ -65,37 +63,10 @@ final class FormTypesTest extends TestCase
       use TranslatorTrait;
     };
     $this->factory = Forms::createFormFactoryBuilder()
-      ->addType(new ContentBlockObjectsType())
       ->addType(new StyleAxesType(['align' => ['values' => ['left', 'right']], 'color' => ['values' => ['red']]], $translator))
       ->addType(new AustralFormType(new DoctrineConstraintGuesser()))
       ->addTypeExtension(new PresentationTypeExtension())
       ->getFormFactory();
-  }
-
-  /**
-   * testTheObjectsKeepTheSubmittedOrder
-   *
-   * @return void
-   */
-  public function testTheObjectsKeepTheSubmittedOrder(): void
-  {
-    $choices = ['Alpha' => 'Page:1', 'Beta' => 'Page:2', 'Gamma' => 'Page:3'];
-    $form = $this->factory->create(ContentBlockObjectsType::class, null, ['choices' => $choices, 'max' => 3]);
-    $form->submit(['Page:3', 'Page:1']);
-    self::assertTrue($form->isValid());
-    self::assertSame(['Page:3', 'Page:1'], $form->getData(), 'The order of the user, not the one of the choices.');
-
-    $view = $this->factory->create(ContentBlockObjectsType::class, ['Page:2', 'Page:1'], ['choices' => $choices, 'max' => 2])->createView();
-    self::assertSame(['Page:1' => 'Alpha', 'Page:2' => 'Beta', 'Page:3' => 'Gamma'], $view->vars['content_block_labels']);
-    self::assertSame(2, $view->vars['content_block_max']);
-    self::assertSame(['Page:2', 'Page:1'], $view->vars['value'], 'Rendered in the stored order.');
-
-    $unknown = $this->factory->create(ContentBlockObjectsType::class, null, ['choices' => $choices]);
-    $unknown->submit(['Page:1', 'Page:9']);
-    self::assertFalse($unknown->isValid(), 'A value that is not a choice.');
-
-    $grouped = $this->factory->create(ContentBlockObjectsType::class, null, ['choices' => ['Pages' => ['Alpha' => 'Page:1'], 'News' => ['One' => 'News:1']]])->createView();
-    self::assertSame(['Page:1' => 'Alpha', 'News:1' => 'One'], $grouped->vars['content_block_labels']);
   }
 
   /**

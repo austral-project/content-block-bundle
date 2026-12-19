@@ -3,27 +3,19 @@
  #
  # (c) Austral <support@austral.dev>
  #
- # Tool of the internal links of a wysiwyg field (TemplateField of TextareaFieldFormBuilder): the placeholder of a target
- # (#INTERNAL_LINK_<class>:<id>#, stored unsigned, signed and resolved at render) is copied with the button and pasted as
- # the URL of a link of the text. Variables: targets (TargetChoices), form.
+ # For the full copyright and license information, please view the LICENSE
+ # file that was distributed with this source code.
+ #
+ # Internal link of a wysiwyg field (TemplateField of TextareaFieldFormBuilder): the button opens the selector of the
+ # internal links of the editor, when the user can use it (module content-block-link-selector); the item chosen is
+ # inserted as a link in the text (its placeholder #INTERNAL_LINK_<class>:<id>#, stored unsigned, signed and resolved
+ # at render), on the text selected in the editor or at its cursor with the label of the item.
  #}
-{%- set choices = targets.linkChoices() -%}
-{%- if choices is not empty -%}
-  {%- set select_id = 'cb-internal-link-' ~ random() -%}
-  <li class="content-block-internal-links" data-content-block-internal-links="">
-    <label for="{{ select_id }}">{{ 'content_block.editor.internal_links.label'|trans({}, 'austral') }}</label>
-    <select id="{{ select_id }}" data-content-block-internal-link-select="">
-      <option value="">{{ 'content_block.editor.choose'|trans({}, 'austral') }}</option>
-      {%- for group, entities in choices -%}
-        <optgroup label="{{ group }}">
-          {%- for label, key in entities -%}
-            <option value="#INTERNAL_LINK_{{ key }}#">{{ label }}</option>
-          {%- endfor -%}
-        </optgroup>
-      {%- endfor -%}
-    </select>
-    {%- import '@AustralContentBlock/admin/form/content-block-editor.html.twig' as editor -%}
-    {{- editor.icon_button('content_block.editor.internal_links.copy'|trans({}, 'austral'), 'austral-picto/link', {'data-content-block-internal-link-copy': ''}) -}}
+{%- if austral_content_block_link_selector_url() -%}
+  <li class="content-block-internal-links">
+    <twig:Austral:Button htmlTag="button" type="button" theme="outline" size="sm" isInternal="{{ false }}" entitled="{{ 'content_block.editor.internal_links.insert'|trans({}, 'austral') }}" aria-haspopup="dialog" data-content-block-internal-link="">
+      <twig:block name="picto"><twig:Austral:Picto name="austral-picto/link"/></twig:block>
+    </twig:Austral:Button>
     <twig:Austral:Text class="content-block-internal-links-help" size="sm" value="{{ ('content_block.editor.internal_links.help'|trans({}, 'austral'))|e }}"/>
   </li>
 {%- endif -%}
