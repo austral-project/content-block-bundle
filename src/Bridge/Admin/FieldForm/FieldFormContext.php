@@ -28,6 +28,11 @@ use Austral\ContentBlockBundle\Field\FieldTypeInterface;
 final readonly class FieldFormContext
 {
   /**
+   * Option of a field (EditorComponentType::options): true when its label is hidden in the editor of the blocks.
+   */
+  public const string OPTION_HIDE_LABEL = 'hideLabel';
+
+  /**
    * FieldFormContext constructor
    *
    * @param EditorComponentTypeInterface $field
@@ -54,6 +59,31 @@ final readonly class FieldFormContext
   public function option(string $name, mixed $default = null): mixed
   {
     return $this->options[$name] ?? $default;
+  }
+
+  /**
+   * labelShown
+   * Whether the label of a field is shown in the editor of the blocks: not with the option hideLabel. A hidden label is
+   * still read by the screen readers.
+   *
+   * @param EditorComponentTypeInterface $field
+   *
+   * @return bool
+   */
+  public static function labelShown(EditorComponentTypeInterface $field): bool
+  {
+    return true !== $field->getOption(self::OPTION_HIDE_LABEL);
+  }
+
+  /**
+   * showsLabel
+   * Whether the label of the field of the value is shown in the editor of the blocks (labelShown()).
+   *
+   * @return bool
+   */
+  public function showsLabel(): bool
+  {
+    return self::labelShown($this->field);
   }
 
   /**

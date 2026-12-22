@@ -18,6 +18,8 @@
  #   (Austral:Card of design-bundle, collapsible, closed: its title the picture, the name, the summary and the status,
  #   its actions the handle and the toolbar, its body the variants, values and zones), its panel of settings
  #   (Austral:Aside on the right);
+ # - [data-content-block-collapse-all-scope]: the editor and a container block, the cards closed and opened by their
+ #   button "collapse all / expand all" (component collapse-all);
  # - [data-content-block-panel="add"]: the aside "add a container / a block" (Austral:Aside, on the left, one by
  #   editor, moved to the end of the page by the component), the candidates by category
  #   (its label: austral_content_block.categories) as Austral:Tiles buttons with their picture or picto, a search;
@@ -48,7 +50,7 @@
       <twig:Austral:Text class="content-block-editor-unavailable" value="{{ ('content_block.editor.unavailable'|trans({}, 'austral'))|e }}"/>
     {%- else -%}
       {%- set add_label = 'content_block.editor.add_container'|trans({}, 'austral') -%}
-      <div class="content-block-editor" id="{{ id }}" data-content-block-editor="{{ id }}"
+      <div class="content-block-editor" id="{{ id }}" data-content-block-editor="{{ id }}" data-content-block-collapse-all-scope=""
         data-content-block-places="{{ state.placements|json_encode }}"
         data-content-block-labels="{{ {
           add_block: 'content_block.editor.add_block'|trans({}, 'austral'),
@@ -70,7 +72,10 @@
         }|json_encode }}">
         <div class="content-block-editor-header">
           <twig:Austral:Title htmlTag="h3" size="sm" value="{{ ((label is not same as(false) and label is not empty ? label|trans({}, translation_domain) : 'content_block.editor.area'|trans({'%area%': area}, 'austral')))|e }}"/>
-          <twig:Austral:Text class="content-block-editor-count" size="sm" value="{{ ('content_block.editor.count'|trans({'%count%': form.blocks|length}, 'austral'))|e }}"/>
+          <div class="content-block-editor-tools">
+            <twig:Austral:Text class="content-block-editor-count" size="sm" value="{{ ('content_block.editor.count'|trans({'%count%': form.blocks|length}, 'austral'))|e }}"/>
+            {{- editor.collapse_all('.content-block-block-card') -}}
+          </div>
         </div>
         {%- if not form.vars.valid -%}
           <div class="content-block-editor-errors" role="alert">{{- form_errors(form) -}}</div>
@@ -81,7 +86,7 @@
           {%- endfor -%}
         </div>
         <div class="content-block-editor-footer">
-          <twig:Austral:Button htmlTag="button" full="{{ true }}" type="button" theme="outline" size="md" isInternal="{{ false }}" entitled="{{ add_label }}" data-content-block-add="" data-parent="" data-slot="">
+          <twig:Austral:Button htmlTag="button" full="{{ true }}" type="button" theme="link" color="secondary" size="sm" isInternal="{{ false }}" entitled="{{ add_label }}" data-content-block-add="" data-parent="" data-slot="">
             <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
           </twig:Austral:Button>
         </div>
@@ -113,7 +118,7 @@
   {%- set element = tag|default('div') -%}
   <{{ element }} class="content-block-rows{{ form.vars.content_block_group ? ' is-group is-direction-' ~ form.vars.content_block_direction }}{{ slot_zone is not null ? ' is-slot' }}{{ row_attr['data-field-type'] is defined ? ' content-block-field-' ~ row_attr['data-field-type'] }}" data-content-block-rows="{{ form.vars.content_block_prototype_name }}" data-max="{{ form.vars.content_block_max }}"{% for name, value in row_attr %} {{ name }}="{{ value }}"{% endfor %}>
     {%- if form.vars.content_block_group -%}
-      <twig:Austral:Title htmlTag="h4" size="xs" value="{{ (field.name)|e }}"/>
+      <twig:Austral:Title htmlTag="h4" size="sm" value="{{ (field.name)|e }}" {{ ...(form.vars.content_block_show_label ? {} : {class: 'visually-hidden'}) }}/>
       {{- form_errors(form) -}}
       <ol class="content-block-rows-list" data-content-block-rows-list="">
         {%- for row in form -%}
@@ -132,7 +137,7 @@
       {#- In the row of a collection of the design system (Austral:Form:Row, type collection: its styles, the handle and
        # the button "delete" of the entries shown on hover), its label the name of the field -#}
       <twig:Austral:Form:Row tag="div" name="{{ form.vars.name }}" typeField="collection">
-        <twig:block name="label_external"><twig:Austral:Form:Label tag="span" entitled="{{ field.name }}"/></twig:block>
+        <twig:block name="label_external"><twig:Austral:Form:Label tag="span" entitled="{{ field.name }}" class="content-block-rows-label{{ form.vars.content_block_show_label ? '' : ' visually-hidden' }}"/></twig:block>
         <twig:block name="field">
           <twig:Austral:Form:Fields:Collection id="{{ form.vars.id }}" name="{{ form.vars.id }}" sortable="{{ true }}" addLabel="{{ 'content_block.editor.add_row'|trans({}, 'austral') }}" templates="{{ templates }}" prototypeName="{{ form.vars.content_block_prototype_name }}" hasEntries="{{ form|length > 0 }}" keyPrefix="n" max="{{ form.vars.content_block_max }}">
             <twig:block name="entries">{{- rows_html -}}</twig:block>
@@ -240,7 +245,7 @@
   <div class="content-block-block{{ block.isContainer() ? ' is-container' }}{{ block.isLayout() ? ' is-layout' }}{{ block.library is not null ? ' is-library' }}{{ not enabled ? ' is-disabled' }}{{ not view.vars.valid ? ' has-error' }}"
     role="listitem" data-content-block-block="{{ key }}" data-type="{{ block.candidateKey() }}"
     data-component="{{ component ? component.id : '' }}" data-container-keyname="{{ block.isContainer() ? component.keyname : '' }}"
-    data-layout="{{ block.isLayout() ? '1' : '0' }}" data-name="{{ name }}">
+    data-layout="{{ block.isLayout() ? '1' : '0' }}" data-name="{{ name }}"{{ block.isContainer() ? ' data-content-block-collapse-all-scope=""' }}>
     {#- The settings of the block: the fieldset "settings" of its layout (position right), in its panel; rendered first:
      # form_widget() of the block renders the rest of the form -#}
     {%- set settings_html -%}
@@ -293,14 +298,17 @@
         <twig:Austral:Text class="content-block-library-help" value="{{ ('content_block.editor.library_help'|trans({'%name%': name}, 'austral'))|e }}"/>
       {%- endif -%}
       {%- if block.isContainer() -%}
+        <div class="content-block-zone-tools">{{- editor.collapse_all('.content-block-block-card') -}}</div>
         <div class="content-block-zone" data-content-block-zone="" data-sortable="" data-sortable-group="content-block" data-sortable-draggable="[data-content-block-block]" data-sortable-handle="[data-content-block-handle]" data-sortable-multi-drag="false" data-parent="{{ key }}" data-slot="" data-parent-component="{{ component.id }}" role="list" aria-label="{{ 'content_block.editor.blocks_of'|trans({'%name%': name}, 'austral') }}">
           {%- for child in tree[key]['']|default([]) -%}
             {{- editor.block(blocks[child], blocks, tree, state) -}}
           {%- endfor -%}
         </div>
-        <twig:Austral:Button htmlTag="button" type="button" full="{{ true }}" theme="outline" size="md" isInternal="{{ false }}" entitled="{{ 'content_block.editor.add_block'|trans({}, 'austral') }}" data-content-block-add="" data-parent="{{ key }}" data-slot="">
-          <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
-        </twig:Austral:Button>
+        <div class="content-block-zone-button">
+          <twig:Austral:Button htmlTag="button" type="button" full="{{ true }}" theme="link" color="secondary" size="sm" isInternal="{{ false }}" entitled="{{ 'content_block.editor.add_block'|trans({}, 'austral') }}" data-content-block-add="" data-parent="{{ key }}" data-slot="">
+            <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
+          </twig:Austral:Button>
+        </div>
       {%- endif -%}
     {%- endset -%}
     {#- The block: a collapsible card (closed, open when it has an error), its toolbar in its actions -#}
@@ -328,7 +336,7 @@
         {{- editor.block(zone.blocks[child], zone.blocks, zone.tree, zone.state) -}}
       {%- endfor -%}
     </div>
-    <twig:Austral:Button htmlTag="button" type="button" full="{{ true }}" theme="ghost" size="md" isInternal="{{ false }}" entitled="{{ 'content_block.editor.add_block'|trans({}, 'austral') }}" data-content-block-add="" data-parent="{{ zone.key }}" data-slot="{{ slot }}">
+    <twig:Austral:Button htmlTag="button" type="button" full="{{ true }}" theme="link" color="secondary" size="sm" isInternal="{{ false }}" entitled="{{ 'content_block.editor.add_block'|trans({}, 'austral') }}" data-content-block-add="" data-parent="{{ zone.key }}" data-slot="{{ slot }}">
       <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
     </twig:Austral:Button>
   </section>
@@ -380,7 +388,7 @@
         }]) -%}
       {%- endfor -%}
       <div class="content-block-candidates-group" data-content-block-category="{{ category }}">
-        <twig:Austral:Title htmlTag="h4" size="xs" value="{{ category_label|e }}"/>
+        <twig:Austral:Title htmlTag="h4" size="sm" value="{{ category_label|e }}"/>
         <twig:Austral:Tiles class="content-block-candidates" htmlTag="button" size="sm" theme="outline" tiles="{{ tiles }}" data-sortable="" data-sortable-group="content-block" data-sortable-pull="clone" data-sortable-put="false" data-sortable-sort="false" data-sortable-draggable=".tile" data-sortable-multi-drag="false"/>
       </div>
     {%- endfor -%}
@@ -410,7 +418,6 @@
   {%- set url = austral_content_block_link_selector_url() -%}
   {%- if url -%}
     {#- The blocks of a component do not see the macros imported here: the button is rendered before it -#}
-    {%- set children_button -%}{{ editor.icon_button('content_block.editor.link_selector.children'|trans({}, 'austral'), 'austral-picto/simply-down', {'data-content-block-link-children': '', 'aria-expanded': 'false'}) }}{%- endset -%}
     <twig:Austral:Modal modalId="{{ id ~ '_link_selector' }}" theme="full" hasLoader="{{ false }}" classValue="content-block-link-selector" aria-labelledby="{{ id ~ '_link_selector_title' }}" data-content-block-link-selector="{{ url }}">
       <twig:block name="content">
         <div class="content-block-link-selector-groups">
@@ -419,25 +426,27 @@
         </div>
         <div class="content-block-link-selector-items">
           <twig:Austral:Form:Row typeField="text" name="{{ id ~ '_link_selector_search' }}" class="content-block-link-selector-search">
-            <twig:block name="label_external"><twig:Austral:Form:Label tag="label" entitled="{{ 'content_block.editor.link_selector.search'|trans({}, 'austral') }}" for="{{ id ~ '_link_selector_search' }}"/></twig:block>
+              <twig:block name="label"><twig:Austral:Form:Label tag="label" entitled="{{ 'content_block.editor.link_selector.search'|trans({}, 'austral') }}" for="{{ id ~ '_link_selector_search' }}"/></twig:block>
             <twig:block name="field"><twig:Austral:Form:Fields:Input type="search" id="{{ id ~ '_link_selector_search' }}" autocomplete="off" data-content-block-link-selector-search=""/></twig:block>
           </twig:Austral:Form:Row>
           <twig:Austral:Text class="content-block-link-selector-status" size="sm" value="" aria-live="polite" data-content-block-link-selector-status=""/>
           <ul class="content-block-link-selector-list" data-content-block-link-selector-list=""></ul>
         </div>
         <template data-content-block-link-selector-group-template="">
-          <li><twig:Austral:Button htmlTag="button" type="button" full="{{ true }}" theme="outline" isInternal="{{ false }}" entitled="" data-content-block-link-group=""/></li>
+          <li><twig:Austral:Button htmlTag="button" type="button" full="{{ true }}" align="extended" theme="link" size="xs" isInternal="{{ false }}" entitled="" data-content-block-link-group=""/></li>
         </template>
         <template data-content-block-link-selector-item-template="">
           <li class="content-block-link-selector-item" data-content-block-link-item="">
             <div class="content-block-link-selector-item-row">
-              {{- children_button -}}
+              <twig:Austral:Button data-content-block-link-children="" aria-expanded="{{ false }}" htmlTag="button" type="button" theme="ghost" color="primary" size="xs" hideEntitled="{{ true }}" isInternal="{{ false }}" entitled="{{ 'content_block.editor.link_selector.children'|trans({}, 'austral') }}" aria-label="{{ 'content_block.editor.link_selector.children'|trans({}, 'austral') }}">
+                <twig:block name="picto"><twig:Austral:Picto name="austral-picto/simply-down"/></twig:block>
+              </twig:Austral:Button>
               <div class="content-block-link-selector-item-text">
                 <twig:Austral:Text size="md" value="" class="content-block-link-selector-item-label" data-content-block-link-item-label=""/>
                 <twig:Austral:Text size="sm" value="" class="content-block-link-selector-item-url" data-content-block-link-item-url=""/>
               </div>
-              <twig:Austral:Button htmlTag="button" type="button" theme="ghost" full="{{ true }}" size="md" isInternal="{{ false }}" entitled="{{ 'content_block.editor.link_selector.select'|trans({}, 'austral') }}" data-content-block-link-select="">
-                <twig:block name="picto"><twig:Austral:Picto name="austral-picto/arrow-right"/></twig:block>
+              <twig:Austral:Button htmlTag="button" type="button" theme="solid" size="md" isInternal="{{ false }}" entitled="{{ 'content_block.editor.link_selector.select'|trans({}, 'austral') }}" data-content-block-link-select="">
+                <twig:block name="pictoRight"><twig:Austral:Picto name="austral-picto/arrow-right"/></twig:block>
               </twig:Austral:Button>
             </div>
             <ul class="content-block-link-selector-children" data-content-block-link-item-children="" hidden></ul>
@@ -452,8 +461,15 @@
  # label, picto (name of an Austral:Picto), attrs (its data-* and aria-* read by the components of assets/), color
  # (tertiary for a deletion). Not loaded by the ReloadTrigger module (isInternal false): a script handles it. -#}
 {#- picto_name: not "picto", which is a prop of Austral:Button (its block would read the prop, null: the default picto) -#}
+{#- The button "collapse all / expand all" of the cards (selector) of the editor or of the tree of the fields (component
+ # collapse-all of assets/), "Collapse all" first: the cards are open when the page is loaded -#}
+{% macro collapse_all(selector) -%}
+  {%- set collapse_label = 'content_block.editor.actions.collapse_all'|trans({}, 'austral') -%}
+  <twig:Austral:Button htmlTag="button" type="button" theme="link" size="sm" isInternal="{{ false }}" class="content-block-collapse-all" entitled="{{ collapse_label }}" data-content-block-collapse-all="{{ selector }}" data-label-collapse="{{ collapse_label }}" data-label-expand="{{ 'content_block.editor.actions.expand_all'|trans({}, 'austral') }}"/>
+{%- endmacro %}
+
 {% macro icon_button(label, picto_name, attrs, color) -%}
-  <twig:Austral:Button {{ ...attrs }} htmlTag="button" type="button" theme="ghost" full="{{ true }}" color="{{ color|default('primary') }}" size="sm" hideEntitled="{{ true }}" isInternal="{{ false }}" entitled="{{ label }}" aria-label="{{ label }}">
+  <twig:Austral:Button {{ ...attrs }} htmlTag="button" type="button" theme="ghost" full="{{ true }}" color="{{ color|default('primary') }}" size="xs" hideEntitled="{{ true }}" isInternal="{{ false }}" entitled="{{ label }}" aria-label="{{ label }}">
     <twig:block name="picto"><twig:Austral:Picto name="{{ picto_name }}"/></twig:block>
   </twig:Austral:Button>
 {%- endmacro %}

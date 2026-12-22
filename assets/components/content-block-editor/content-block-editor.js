@@ -71,13 +71,8 @@ export default class ContentBlockEditor extends abstractComponent {
   addEventListener() {
     super.addEventListener();
     DomEventManager.addListener("click", (event) => this.onClick(event), this.element);
-    // The button of the internal links keeps the focus in its wysiwyg: the text selected stays selected (and the field
-    // does not lose its focus style under the pointer)
-    DomEventManager.addListener("mousedown", (event) => {
-      if (event.target.closest?.("button[data-content-block-internal-link]")) {
-        event.preventDefault();
-      }
-    }, this.element);
+    // Button "Internal link" of the editor of a wysiwyg field (design-bundle): the selector of the internal links
+    DomEventManager.addListener("wysiwyg::link-selector", (event) => this.openLinkSelector(event.target, event.target), this.element);
     DomEventManager.addListener("change", (event) => this.onChange(event), this.element);
     DomEventManager.addListener("input", (event) => this.onSearch(event), this.element);
     DomEventManager.addListener("component::sortable.move", (event) => this.onSortableMove(event), this.element);
@@ -148,7 +143,7 @@ export default class ContentBlockEditor extends abstractComponent {
     else if (button.hasAttribute("data-content-block-preview")) {
       this.preview(block, button.getAttribute("data-content-block-preview"));
     }
-    else if (button.hasAttribute("data-content-block-link-choose") || button.hasAttribute("data-content-block-internal-link")) {
+    else if (button.hasAttribute("data-content-block-link-choose")) {
       this.openLinkSelector(button);
     }
     else if (button.hasAttribute("data-content-block-link-clear")) {
@@ -602,7 +597,7 @@ export default class ContentBlockEditor extends abstractComponent {
   /* ---------- Links (field "button") ---------- */
 
   /**
-   * Writes the summary of the link of a value again (its type and its target), hidden without link.
+   * Writes the summary of the link of a value again (its type and its target, also in its title), hidden without link.
    */
   writeLinkSummary(value) {
     const summary = value?.querySelector("[data-content-block-link-summary]");
@@ -625,6 +620,7 @@ export default class ContentBlockEditor extends abstractComponent {
       text = (type.closest(".field-item")?.querySelector("label")?.textContent.trim() || type.value) + (target !== "" ? " · " + target : "");
     }
     (summary.querySelector("p") ?? summary).textContent = text;
+    summary.title = text;
     summary.hidden = text === "";
   }
 
@@ -662,14 +658,17 @@ export default class ContentBlockEditor extends abstractComponent {
 
   /**
    * Opens the selector of the internal links (its groups read the first time) for the link of a value, or for the text
-   * of its wysiwyg field (button of the internal links): the item chosen is then inserted in the text.
+   * of a wysiwyg field (its button "Internal link"): the item chosen is then inserted in the text.
+   *
+   * @param {Element} origin the button of the link of the value, or the textarea of the wysiwyg
+   * @param {HTMLTextAreaElement|null} text the textarea of the wysiwyg, null for the link of a value
    */
-  openLinkSelector(button) {
+  openLinkSelector(origin, text = null) {
     if (!this.linkSelector) {
       return;
     }
-    this.linkValue = button.closest(".content-block-value");
-    this.linkText = button.hasAttribute("data-content-block-internal-link") ? this.linkValue?.querySelector("textarea[data-wysiwyg]") ?? null : null;
+    this.linkValue = origin.closest(".content-block-value");
+    this.linkText = text;
     if (!this.linkGroupsLoaded) {
       this.loadLinkGroups();
     }
@@ -705,7 +704,8 @@ export default class ContentBlockEditor extends abstractComponent {
   }
 
   /**
-   * Shows the items of a group (its first level, or the items that match the search).
+   * Shows the items of a group (its first level with the children of its items open, or the items that match the
+   * search).
    */
   showLinkGroup(group) {
     if (!this.linkSelector || group === null) {
@@ -725,6 +725,10 @@ export default class ContentBlockEditor extends abstractComponent {
       if (this.linkGroup === group) {
         this.writeLinkItems(list, json.items || []);
         this.linkStatus((json.items || []).length === 0 ? this.labels.link_selector_empty : "");
+        // The first level and its children (e.g. the home of a site and its pages): the children of each item open
+        if (search === "") {
+          list.querySelectorAll(":scope > [data-content-block-link-item] > .content-block-link-selector-item-row [data-content-block-link-children]:not([hidden])").forEach((button) => this.toggleLinkChildren(button));
+        }
       }
     }).catch(() => this.linkStatus(this.labels.link_selector_error));
   }

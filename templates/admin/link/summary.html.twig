@@ -6,9 +6,9 @@
  # For the full copyright and license information, please view the LICENSE
  # file that was distributed with this source code.
  #
- # Summary of a link (slot after the text of a field "button", LinkFieldFormBuilder): its type and its target
- # ("Internal link · Home"), hidden without link. Written again by the editor (content-block-editor.js) when the link
- # changes. form: the input of the text, its parent the value.
+ # Summary of a link (slot "outside" of the text of a field "button", LinkFieldFormBuilder: under the box of the
+ # input): its type and its target ("Internal link · Home", also in its title), hidden without link. Written again by
+ # the editor (content-block-editor.js) when the link changes. form: the input of the text, its parent the value.
  #}
 {%- set value = form.parent.vars.data ?? null -%}
 {%- set type = value is not null ? value.linkType : null -%}
@@ -25,4 +25,4 @@
   {%- set target = value.linkEmail -%}
 {%- endif -%}
 {%- set summary = type ? ('content_block.editor.link_types.' ~ type)|trans({}, 'austral') ~ (target ? ' · ' ~ target : '') : '' -%}
-<twig:Austral:Text class="content-block-link-summary" size="sm" value="{{ summary|e }}" data-content-block-link-summary="" {{ ...(summary is empty ? {hidden: true} : {}) }}/>
+<twig:Austral:Text class="content-block-link-summary" size="sm" value="{{ summary|e }}" title="{{ summary }}" data-content-block-link-summary="" {{ ...(summary is empty ? {hidden: true} : {}) }}/>

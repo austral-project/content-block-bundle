@@ -91,7 +91,7 @@ class TextFieldFormBuilder extends AbstractFieldFormBuilder
       }
     }
 
-    $mapper->add(TextField::create('content', $this->options($context, ['attr' => $attr, 'helper' => $helper])));
+    $mapper->add(TextField::create('content', $this->options($context, ['attr' => $attr, 'helper' => $helper, 'label_position' => 'default'])));
   }
 
   /**

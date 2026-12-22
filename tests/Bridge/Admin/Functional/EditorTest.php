@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Tests\Bridge\Admin\Functional;
 
+use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockBlockType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockEditorType;
 use Austral\ContentBlockBundle\Field\Type\PhoneType;
@@ -577,6 +578,39 @@ final class EditorTest extends AdminTestCase
   }
 
   /**
+   * testTheBlocksCanAllBeCollapsed
+   * The button "collapse all / expand all" of the cards of the blocks, in the header of the editor and above the zone
+   * of a container, for its children (component collapse-all): "Collapse all" first, the cards are open.
+   *
+   * @return void
+   */
+  public function testTheBlocksCanAllBeCollapsed(): void
+  {
+    $this->login('root');
+    $html = self::html($this->request('GET', $this->editUrl()));
+
+    $button = $html->querySelector('.content-block-editor-header button[type="button"][data-content-block-collapse-all=".content-block-block-card"]');
+    self::assertNotNull($button);
+    self::assertSame('Collapse all', trim((string) $button->textContent));
+    self::assertSame(['Collapse all', 'Expand all'], [$button->getAttribute('data-label-collapse'), $button->getAttribute('data-label-expand')]);
+    $card = $html->querySelector('.content-block-zone-root .content-block-block-card');
+    self::assertNotNull($card);
+    self::assertTrue($card->hasAttribute('data-collapse'), 'A card of a block: the component collapse opened and closed by the button.');
+    self::assertSame($html->querySelector('[data-content-block-editor]'), $button->closest('[data-content-block-collapse-all-scope]'), 'Its scope: the editor.');
+
+    // A container: the button of its children, above its zone, its scope the container
+    $container = $html->querySelector('[data-content-block-block="'.$this->ids['root'].'"]');
+    self::assertNotNull($container);
+    self::assertTrue($container->hasAttribute('data-content-block-collapse-all-scope'));
+    $children = $container->querySelector('.content-block-zone-tools > button[data-content-block-collapse-all=".content-block-block-card"]');
+    self::assertNotNull($children);
+    self::assertSame($container, $children->closest('[data-content-block-collapse-all-scope]'));
+    self::assertNotNull($children->closest('.content-block-zone-tools')?->nextElementSibling?->querySelector('[data-content-block-block="'.$this->ids['block'].'"]'), 'Its children in the zone after it.');
+    $text = $html->querySelector('[data-content-block-block="'.$this->ids['block'].'"]');
+    self::assertFalse($text?->hasAttribute('data-content-block-collapse-all-scope'), 'Not a block that is not a container.');
+  }
+
+  /**
    * testTheLinkIsEditedInItsModal
    * A field "button": its text, the button of its modal and its summary; in the modal, the types (radios that show the
    * target of the checked type), the target of each type, the settings and the buttons; the internal link: a hidden
@@ -598,8 +632,12 @@ final class EditorTest extends AdminTestCase
     $summary = $value->querySelector('[data-content-block-link-summary]');
     self::assertNotNull($summary, 'The summary of the link.');
     self::assertTrue($summary->hasAttribute('hidden'), 'No link: no summary.');
-    $open = $value->querySelector('button[data-modal-open]');
+    self::assertNull($summary->closest('.field-container'), 'The summary out of the box of the input.');
+    self::assertSame($text->closest('.field-row'), $summary->closest('.field-row'), 'Under the box, in the row of the text (slot "outside").');
+    $open = $value->querySelector('button.content-block-link-edit[data-modal-open]');
     self::assertNotNull($open);
+    self::assertNotNull($open->closest('.field-after'), 'The button of the modal after the text, in the box of the input.');
+    self::assertCount(1, $html->querySelectorAll("[data-modal-open=\"{$open->getAttribute('data-modal-open')}\"]"), 'The modal has no button of its own.');
     $modal = $html->getElementById((string) $open->getAttribute('data-modal-open'));
     self::assertNotNull($modal, 'The button opens the modal of the link.');
     self::assertNotNull($modal->closest('form#austral-admin-form'), 'Its inputs are sent with the form.');
@@ -748,7 +786,7 @@ final class EditorTest extends AdminTestCase
    * testTheValuesHaveTheFieldsOfTheirType
    * The phone (PhoneField and its hidden fields), the number (NumberField with the bounds of its field), the color
    * (ColorField, the palette of its field offered first) and the objects (a multiple select) are the fields of
-   * form-bundle made for them; a wysiwyg has the button of the internal links, no list of links. Their values are
+   * form-bundle made for them; the editor of a wysiwyg has the button of the internal links. Their values are
    * saved, a number out of the bounds is refused.
    *
    * @return void
@@ -784,9 +822,9 @@ final class EditorTest extends AdminTestCase
     self::assertIsArray($picker);
     self::assertSame(['#ff0000', '#00ff00'], $picker['swatches'], 'The palette of the field.');
     self::assertTrue($html->querySelector("select[name=\"{$values}[{$this->ids['pages']}][objectIds][]\"]")?->hasAttribute('multiple'), 'The objects: a multiple select.');
-    $body = $html->querySelector("textarea[name=\"{$values}[{$this->ids['body']}][content]\"]")?->closest('.content-block-value');
-    self::assertNotNull($body?->querySelector('button[data-content-block-internal-link]'), 'The button of the internal links of a wysiwyg.');
-    self::assertNull($html->querySelector('select[data-content-block-internal-link-select]'), 'No list of the internal links.');
+    $body = json_decode((string) $html->querySelector("textarea[name=\"{$values}[{$this->ids['body']}][content]\"]")?->getAttribute('data-wysiwyg-options'), true);
+    self::assertIsArray($body);
+    self::assertTrue($body['linkSelector'] ?? null, 'The button "Internal link" of the editor of a wysiwyg.');
 
     $response = $this->submit(function (array &$values): void {
       $this->set($values, "[{$this->ids['block']}][values][{$this->ids['phone']}][content]", '01 02 03 04 05');
@@ -814,6 +852,37 @@ final class EditorTest extends AdminTestCase
   }
 
   /**
+   * testTheLabelOfAFieldCanBeHidden
+   * A field with the option hideLabel: its label is only read by the screen readers in the editor of the blocks (class
+   * visually-hidden), the title of a list too; the other labels are shown.
+   *
+   * @return void
+   */
+  public function testTheLabelOfAFieldCanBeHidden(): void
+  {
+    $text = $this->doctrine()->find(EditorComponent::class, $this->ids['text']);
+    self::assertInstanceOf(EditorComponent::class, $text);
+    $hidden = new EditorComponentType();
+    $hidden->setKeyname('quiet')->setName('Quiet')->setType('text')->setPosition(10)->setOptions([FieldFormContext::OPTION_HIDE_LABEL => true]);
+    $text->addField($hidden);
+    $items = new EditorComponentType();
+    $items->setKeyname('items')->setName('Items')->setType('list')->setPosition(11)->setOptions([FieldFormContext::OPTION_HIDE_LABEL => true]);
+    $text->addField($items);
+    $this->doctrine()->persist($hidden);
+    $this->doctrine()->persist($items);
+    $this->save();
+    $this->login('root');
+
+    $html = self::html($this->request('GET', $this->editUrl()));
+    $values = self::PREFIX."[{$this->ids['block']}][values]";
+    $classes = static fn (?\Dom\Element $label): array => explode(' ', (string) $label?->getAttribute('class'));
+    self::assertContains('visually-hidden', $classes($html->querySelector("label[for=\"{$html->querySelector("input[name=\"{$values}[{$hidden->getId()}][content]\"]")?->getAttribute('id')}\"]")), 'The label of the field, for the screen readers only.');
+    self::assertNotContains('visually-hidden', $classes($html->querySelector("label[for=\"{$html->querySelector("textarea[name=\"{$values}[{$this->ids['body']}][content]\"]")?->getAttribute('id')}\"]")), 'The label of another field is shown.');
+    $titles = array_map(static fn (\Dom\Element $title): string => trim((string) $title->textContent), iterator_to_array($html->querySelectorAll('span.visually-hidden')));
+    self::assertContains('Items', $titles, 'The title of the list, for the screen readers only.');
+  }
+
+  /**
    * testTheSelectorNeedsItsRole
    * Without the role of the module content-block-link-selector (the editor of the pages): no selector, no button, the
    * module refused.
@@ -828,6 +897,9 @@ final class EditorTest extends AdminTestCase
     self::assertNotNull($html->querySelector('[data-content-block-link]'), 'The link is still edited.');
     self::assertNull($html->querySelector('[data-content-block-link-selector]'));
     self::assertNull($html->querySelector('[data-content-block-link-choose]'));
+    $body = json_decode((string) $html->querySelector('textarea[data-wysiwyg]')?->getAttribute('data-wysiwyg-options'), true);
+    self::assertIsArray($body);
+    self::assertArrayNotHasKey('linkSelector', $body, 'No button "Internal link" in the editor of a wysiwyg.');
     self::assertSame(403, $this->request('GET', '/austral-admin/content-block-link-selector')->getStatusCode());
   }
 

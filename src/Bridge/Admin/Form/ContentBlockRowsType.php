@@ -15,6 +15,7 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\Form;
 
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorBlock;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorState;
+use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentValueInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
 use Austral\ContentBlockBundle\Field\Type\GroupType;
@@ -146,6 +147,7 @@ final class ContentBlockRowsType extends AbstractType
     /** @var EditorComponentTypeInterface $field */
     $field = $options['field'];
     $view->vars['content_block_field'] = $field;
+    $view->vars['content_block_show_label'] = FieldFormContext::labelShown($field);
     $view->vars['content_block_group'] = $this->isGroup($field);
     $view->vars['content_block_max'] = $this->isGroup($field) ? 1 : $this->max($field);
     $view->vars['content_block_prototype_name'] = self::prototypeName($field);

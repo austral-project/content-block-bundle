@@ -14,11 +14,11 @@
 {%- set key = form.linkEntityKey.vars.value ?? null -%}
 {%- set label = key ? austral_content_block_link_label(key) : null -%}
 <li class="field-row field-row-link-target {{ row_class }}">
-  <twig:Austral:Form:Label tag="span" entitled="{{ 'content_block.editor.fields.link_internal'|trans({}, 'austral')|e }}"/>
+  <twig:Austral:Form:Label tag="span" class="label" entitled="{{ 'content_block.editor.fields.link_internal'|trans({}, 'austral')|e }}"/>
   <div class="content-block-link-target">
     <twig:Austral:Text class="content-block-link-target-label" size="sm" value="{{ (label ?? 'content_block.editor.link.none'|trans({}, 'austral'))|e }}" data-content-block-link-label=""/>
     {%- if austral_content_block_link_selector_url() -%}
-      <twig:Austral:Button htmlTag="button" type="button" theme="outline" size="sm" isInternal="{{ false }}" entitled="{{ 'content_block.editor.link.choose'|trans({}, 'austral') }}" data-content-block-link-choose="">
+      <twig:Austral:Button htmlTag="button" type="button" theme="solid" hideEntitled="{{ true }}" size="sm" isInternal="{{ false }}" entitled="{{ 'content_block.editor.link.choose'|trans({}, 'austral') }}" data-content-block-link-choose="">
         <twig:block name="picto"><twig:Austral:Picto name="austral-picto/search"/></twig:block>
       </twig:Austral:Button>
     {%- endif -%}

@@ -1,0 +1,13 @@
+{#
+ # This file is part of the Austral ContentBlock Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # For the full copyright and license information, please view the LICENSE
+ # file that was distributed with this source code.
+ #
+ # The button "collapse all / expand all" of the fields of an EditorComponent, at the top of the tree of the fields
+ # (TemplateField of the fieldset "fields", component collapse-all of assets/).
+ #}
+{%- import '@AustralContentBlock/admin/form/content-block-editor.html.twig' as editor -%}
+<li class="content-block-field-collapse-row">{{- editor.collapse_all('.content-block-field-entry') -}}</li>

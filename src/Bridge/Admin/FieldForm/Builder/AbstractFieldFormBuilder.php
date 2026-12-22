@@ -46,7 +46,8 @@ abstract class AbstractFieldFormBuilder implements FieldFormBuilderInterface
 
   /**
    * options
-   * The options of the main field of a value: its label is the name of the field of the EditorComponent.
+   * The options of the main field of a value: its label is the name of the field of the EditorComponent, only read by
+   * the screen readers when the field does not show it (class visually-hidden of design-bundle).
    *
    * @param FieldFormContext     $context
    * @param array<string, mixed> $options
@@ -55,11 +56,21 @@ abstract class AbstractFieldFormBuilder implements FieldFormBuilderInterface
    */
   protected function options(FieldFormContext $context, array $options = []): array
   {
-    return $options + [
+    $options += [
       'label' => $context->label(),
       'required' => $context->isRequired(),
       'auto_constraints' => false,
     ];
+    if (!$context->showsLabel())
+    {
+      $formOptions = \is_array($options['form_options'] ?? null) ? $options['form_options'] : [];
+      $labelAttr = \is_array($formOptions['label_attr'] ?? null) ? $formOptions['label_attr'] : [];
+      $labelAttr['class'] = trim(((string) ($labelAttr['class'] ?? '')).' visually-hidden');
+      $formOptions['label_attr'] = $labelAttr;
+      $options['form_options'] = $formOptions;
+    }
+
+    return $options;
   }
 
   /**

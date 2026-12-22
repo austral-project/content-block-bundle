@@ -8,6 +8,7 @@
  */
 
 @use "@austral/design/styles/mixin/flex" as flex;
+@use "@austral/design/styles/config/font" as font;
 
 // -------------------------------------------------------------------
 // Editor of the blocks of an area (ContentBlockField)
@@ -18,6 +19,133 @@
 
 .content-block-editor-row {
   list-style: none;
+  --card-border-color: var(--section-background-color);
+  --border-group-separate-color: var(--neutral-light);
+  --content-block-editor-padding: var(--margin-xs);
+  @each $type in (input, textarea, select, upload, choice, choice-list, collection, timepicker) {
+    --form-#{$type}-border-color: var(--card-border-color);
+    --form-#{$type}-radius: 0;
+  }
+  @each $theme in (solid, soft, underline) {
+    --form-switcher-#{$theme}-border-color: var(--card-border-color);
+  }
+  .modal-area {
+    @each $type in (input, textarea, select, upload, choice, choice-list, collection, timepicker) {
+      --form-#{$type}-radius: initial;
+    }
+  }
+  --wysiwyg-editor-default-separator-color: var(--card-border-color);
+  .field-container:not(.modal-area *) {
+    border-left-width: 0;
+    border-right-width: 0;
+    border-bottom-width: 0;
+  }
+  .field-modal + .field-row {
+    .field-container {
+      border-top: 0;
+    }
+  }
+  .card-area {
+    --border-group-separate-color: var(--section-background-color);
+    --card-border-color: var(--section-background-color);
+    --card-padding: var(--card-default-padding, var(--margin-sm) var(--margin-sm));
+  }
+  .card-area.is-collapsible.is-open > .card-body {
+    padding: 0;
+  }
+  .card-area > .card-body {
+    padding: 0;
+    .card-content {
+      padding: 0;
+      .content-block-zone {
+        border: var(--content-block-editor-padding) solid var(--neutral-light);
+        + .content-block-zone-button {
+          padding: var(--content-block-editor-padding) 0;
+          border-top: 1px solid var(--card-border-color);
+        }
+      }
+      > .fields-container:not(.modal-area *) {
+        border-top: 1px solid var(--section-background-color);
+        &:last-child {
+          margin-bottom: 0;
+        }
+      }
+    }
+  }
+  .card-area > .card-body > .card-content {
+    gap: 0;
+    > .fields-container:not(.modal-area *) {
+      > .fields-rows-container {
+        gap: 0;
+      }
+      gap:0;
+    }
+  }
+  .field-row-switcher {
+    &.field-row-variant,
+    &.field-row-tag {
+      > label {
+        display:none;
+      }
+    }
+    .field-switcher.theme-underline {
+      width: 100%;
+    }
+  }
+  .content-block-values {
+    .content-block-value {
+      padding: var(--margin-md) 0;
+    }
+  }
+  .content-block-zone {
+    .content-block-values {
+      .content-block-value {
+        &[hidden] {
+          + .content-block-value {
+            border-top: 0;
+          }
+        }
+        &:first-child {
+          border-top: 0;
+        }
+        padding: 0;
+        border-top: 1px solid var(--card-border-color);
+        > .fields-container:not(.modal-area *) {
+          > .fields-rows-container {
+            > .field-row {
+              &:first-child {
+                > label + .field-container {
+                  border-top: 1px solid var(--card-border-color);
+                }
+                > .field-container {
+                  border-top: 0;
+                }
+                &.field-row-switcher {
+                  > .field-container {
+                    border-top: 0;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  .content-block-field-title {
+    .fields-rows-container {
+      gap: 0;
+      .field-row-content {
+        padding: 0;
+        .field-container {
+          border: 0;
+        }
+      }
+    }
+  }
+
+
 }
 
 .content-block-editor {
@@ -39,12 +167,46 @@
   gap: var(--margin-sm);
 }
 
+// The number of blocks and the button "collapse all / expand all"
+.content-block-editor-tools {
+  @include flex.display();
+  @include flex.align-items(center);
+  gap: var(--margin-sm);
+}
+
+// The button "collapse all / expand all" of the children of a container, above its zone
+.content-block-zone-tools {
+  @include flex.display();
+  @include flex.justify-content(flex-end);
+  padding: var(--content-block-editor-padding);
+  background-color: var(--color-1-10);
+  border-top: var(--content-block-editor-padding) solid var(--neutral-light);
+  border-left: var(--content-block-editor-padding) solid var(--neutral-light);
+  border-right: var(--content-block-editor-padding) solid var(--neutral-light);
+  + .content-block-zone {
+    padding-top: 0;
+    border-top: 0 !important;
+  }
+}
+
 // Places where blocks go: a column of blocks (a sortable list of design-bundle); is-empty without block
 .content-block-zone {
+  &.content-block-zone-root {
+    padding: 0;
+    background-color: transparent;
+  }
   @include flex.display();
   @include flex.direction(column);
-  gap: var(--margin-xs);
+  gap: 0;
   min-height: 3rem;
+  padding: var(--content-block-editor-padding);
+  background-color: var(--color-1-10);
+  .field-row:not(.modal-area *) {
+    > label {
+      padding-top: var(--content-block-editor-padding);
+      padding-left: var(--content-block-editor-padding);
+    }
+  }
 }
 
 // Button "+" between two blocks (Austral:Button): centered, shown on hover and keyboard focus
@@ -67,6 +229,13 @@
 .content-block-block {
   position: relative;
 
+  &.is-container {
+    border: 1px solid var(--section-neutral-light);
+    border-radius: var(--radius-md);
+    > .card-area {
+      border: 0;
+    }
+  }
   &.is-disabled {
     opacity: 0.6;
   }
@@ -118,19 +287,78 @@
 .content-block-row-fields {
   @include flex.display();
   @include flex.direction(column);
-  gap: var(--margin-xs);
+  gap: var(--content-block-editor-padding);
   list-style: none;
 }
 
+.content-block-row-fields > .fields-rows-container,
+.content-block-values > .fields-rows-container {
+  gap: 0;
+  > * {
+    &:first-child {
+      > .title-area {
+        border-top: 0;
+      }
+    }
+  }
+}
 // A group lays out its children in a column (default) or in a row (option "direction" of the group field)
 // (the rows of the layout of the form of the row, without fieldset: FormMapperFields)
 .content-block-rows.is-direction-row > .content-block-rows-list > .content-block-row > .content-block-row-fields > .fields-rows-container {
   @include flex.direction(row);
   @include flex.wrap(wrap);
-
+  &:has(> .content-block-rows.is-slot) {
+    border-left: var(--content-block-editor-padding) solid var(--neutral-light);
+    border-right: var(--content-block-editor-padding) solid var(--neutral-light);
+  }
   > * {
+    @include flex.display();
+    @include flex.direction(column);
     @include flex.flex(1 1 14rem);
     min-width: 0;
+    border-right: 1px solid var(--border-group-separate-color);
+    > .title-area {
+      padding: var(--margin-xs) var(--content-block-editor-padding) 0;
+      background-color: var(--color-1-10);
+      .title {
+        .value {
+          --font-size: var(--fonts-font-1-md-size);
+          --font-weight: var(--fonts-font-1-md-weight);
+          --font-line-height: var(--fonts-font-1-md-line-height);
+          --font-letter-spacing: var(--fonts-font-1-md-letter-spacing);
+        }
+      }
+    }
+    &:last-child {
+      border-right: 0;
+      > .content-block-slot {
+        > .button {
+          &:after {
+            display:none;
+          }
+        }
+      }
+    }
+    > .content-block-slot {
+      flex: 1;
+      border-bottom: var(--content-block-editor-padding) solid var(--neutral-light);
+      > .button {
+        &:after {
+          position: absolute;
+          top: calc(var(--content-block-editor-padding) * -1);
+          content: '';
+          display: block;
+          height: calc(100% + var(--content-block-editor-padding) * 2);
+          left: 100%;
+          width: 1px;
+          background-color: var(--color-1-10);
+        }
+      }
+      > .content-block-zone {
+        flex: 1;
+        border: 0;
+      }
+    }
   }
 }
 
@@ -138,14 +366,41 @@
 .content-block-slot {
   @include flex.display();
   @include flex.direction(column);
-  gap: var(--margin-xs);
+  gap: var(--content-block-editor-padding);
 }
 
 // Rows of a group (the rows of a list are the entries of an Austral:Form:Fields:Collection)
+
+.content-block-rows {
+  > .title-area {
+    border-top: 1px solid var(--card-border-color);
+    padding: var(--margin-sm) var(--content-block-editor-padding) var(--margin-sm);
+  }
+  .collection-embed-forms {
+    .collection-embed-form {
+      background-color: var(--neutral-light);
+      .content-block-rows > .title-area {
+        padding-bottom: var(--margin-sm);
+      }
+    }
+  }
+  .content-block-rows-label {
+    @extend .font-1-lg;
+    padding: var(--margin-sm) var(--content-block-editor-padding) var(--margin-2xs);
+    border-bottom: var(--field-border-size, 1px) solid var(--section-background-color);
+  }
+  &.content-block-field-list {
+    border-top: 1px solid var(--card-border-color);
+    --border-group-separate-color: var(--card-border-color);
+    > .field-row-collection {
+      gap: 0;
+    }
+  }
+}
 .content-block-rows-list {
   @include flex.display();
   @include flex.direction(column);
-  gap: var(--margin-xs);
+  gap: var(--content-block-editor-padding);
   padding: 0;
   list-style: none;
 }
@@ -175,22 +430,31 @@
   }
 }
 
-// Button of the internal links of a wysiwyg field and its help
-.content-block-internal-links {
-  @include flex.display();
-  @include flex.wrap(wrap);
-  @include flex.align-items(center);
-  gap: var(--margin-xs);
-  list-style: none;
+// Link of a field "button": its summary under the box of the text (slot "outside"), cut on one line (the whole summary
+// in its title)
+*[data-content-block-link] {
+  .field-row {
+    gap: 0;
+  }
+  .field-outside {
+    padding: 0;
+    .text-area {
+      @include flex.display();
+      @include flex.direction(column);
+      @include flex.align(flex-start);
+      @include flex.justify-content(center);
+      min-height: 4.8rem;
+      background-color: var(--color-1-10);
+      padding: 0 1.2rem;
+    }
+  }
 }
-
-// Link of a field "button": the text, the button of its modal, its summary under the text
-.content-block-link-edit {
-  @include flex.align-self(flex-end);
-}
-
 .content-block-link-summary {
-  margin-top: var(--margin-xs);
+  p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 // Modal of a link: the types on the left, the target and the settings on the right, the buttons at the bottom; wider
@@ -204,6 +468,15 @@
 
   .modal-content {
     min-height: 0;
+
+    .link_types {
+
+    }
+    .link_values {
+      background-color: var(--color-2-10);
+      padding: var(--margin-md) var(--margin-sm);
+      min-height: 50rem;
+    }
   }
 }
 
@@ -211,7 +484,15 @@
   @include flex.display();
   @include flex.wrap(wrap);
   @include flex.align-items(center);
-  gap: var(--margin-sm);
+  gap: .8rem;
+  min-height: 4.8rem;
+  border: 1px solid var(--base-200);
+  background: var(--section-neutral-light);
+  border-radius: var(--radius-lg);
+  padding: 0 1.2rem;
+  .button {
+    margin-left: auto;
+  }
 }
 
 .content-block-link-actions {
@@ -231,6 +512,19 @@
   @include flex.display();
   @include flex.direction(column);
   gap: var(--margin-sm);
+  height: 100%;
+  .title-area {
+    border-bottom: 1px solid var(--color-2-10);
+    padding-bottom: var(--margin-sm);
+  }
+  .content-block-link-selector-group-list {
+    @include flex.display();
+    @include flex.direction(column);
+    gap: var(--margin-sm);
+    .button {
+      padding: 0;
+    }
+  }
 }
 
 .content-block-link-selector-group-list,
@@ -244,18 +538,30 @@
 .content-block-link-selector-items {
   @include flex.flex(1 1 auto);
   // Room for the close button of the modal, at the top right
-  padding-right: 5rem;
   @include flex.display();
   @include flex.direction(column);
   gap: var(--margin-sm);
   min-width: 0;
+  min-height: 100%;
+  background-color: var(--color-2-10);
+  padding: var(--margin-md) var(--margin-sm);
 }
 
 .content-block-link-selector-item-row {
   @include flex.display();
   @include flex.align-items(center);
   gap: var(--margin-sm);
-  padding: var(--margin-xs) 0;
+  padding: var(--margin-xs) var(--margin-xs);
+  border-bottom: 1px solid var(--color-2-10);
+  background-color: var(--neutral-light);
+  button[data-content-block-link-select] {
+    opacity: 0;
+  }
+  &:hover {
+    > button[data-content-block-link-select] {
+      opacity: 1;
+    }
+  }
 }
 
 .content-block-link-selector-item-text {
@@ -264,6 +570,7 @@
 }
 
 .content-block-link-selector-children {
+  background-color: var(--neutral-light);
   padding-left: var(--margin-lg);
 }
 
@@ -297,6 +604,8 @@
     transition: none;
   }
 }
+
+
 
 .field-row-styleAxes {
   .field-container-type-austral_content_block_style_axes {

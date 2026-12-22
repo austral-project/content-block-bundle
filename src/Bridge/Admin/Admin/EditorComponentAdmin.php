@@ -23,6 +23,7 @@ use Austral\AdminBundle\Module\ModuleAction;
 use Austral\AdminBundle\Module\ModuleRegistry;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
 use Austral\AdminBundle\Security\ModuleAccess;
+use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\EditorComponentFieldType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\StyleAxesType;
@@ -129,6 +130,11 @@ class EditorComponentAdmin extends Admin
    * Template of the button "add a field" of the first level of the tree (and of the prototypes of its types).
    */
   public const string FIELD_ADD_TEMPLATE = '@AustralContentBlock/admin/field-types/field-add.html.twig';
+
+  /**
+   * Template of the button "collapse all / expand all" of the fields, at the top of the tree.
+   */
+  public const string FIELD_COLLAPSE_TEMPLATE = '@AustralContentBlock/admin/field-types/field-collapse.html.twig';
 
   /**
    * Picto of a field type (header of a field, aside of the field types); the others: DEFAULT_FIELD_PICTO.
@@ -643,9 +649,9 @@ class EditorComponentAdmin extends Admin
 
   /**
    * addFields
-   * The tree of the fields, with the number of values of each field; the variants of a field when the component has
-   * variants (as saved); the button "add a field" of the first level and the aside of the field types (component
-   * editor-component-fields of assets/, on the fieldset).
+   * The tree of the fields, with the number of values of each field, the button "collapse all / expand all" at its
+   * top; the variants of a field when the component has variants (as saved); the button "add a field" of the first
+   * level and the aside of the field types (component editor-component-fields of assets/, on the fieldset).
    *
    * @param FormMapper               $mapper
    * @param EditorComponentInterface $component
@@ -664,7 +670,8 @@ class EditorComponentAdmin extends Admin
     /** @var \ArrayObject<int, array{string, string}> $errors */
     $errors = new \ArrayObject();
     $mapper->addFieldset('fields', 'content_block.editor_component.fieldsets.fields')
-      ->setAttr(['data-content-block-field-tree' => (string) self::FIELDS_DEPTH])
+      ->setAttr(['data-content-block-field-tree' => (string) self::FIELDS_DEPTH, 'data-content-block-collapse-all-scope' => ''])
+      ->add(TemplateField::create('fieldCollapse', self::FIELD_COLLAPSE_TEMPLATE))
       ->add($this->fieldsCollection($valueCounts, $hasVariants, $componentKeynames, $parents, [
         'getter' => fn (EditorComponentInterface $component): array => $this->treeOrder($component->getRootFields()),
         'setter' => function (EditorComponentInterface $component, mixed $fields) use ($parents, $errors): void {
@@ -857,6 +864,8 @@ class EditorComponentAdmin extends Admin
       $this->addGroupFields($mapper, $componentKeynames);
     }
     $mapper->add(SwitchField::create('isRequired', ['label' => 'content_block.editor_component.fields.is_required', 'helper' => 'content_block.editor_component.helpers.is_required']));
+    // Stored only when the label is hidden (FieldFormContext::labelShown())
+    $mapper->add(SwitchField::create('optionHideLabel', $this->option(FieldFormContext::OPTION_HIDE_LABEL, 'content_block.editor_component.fields.hide_label', 'content_block.editor_component.helpers.hide_label', static fn (mixed $hidden): ?bool => $hidden ? true : null, static fn (mixed $hidden): bool => true === $hidden)));
 
     return $mapper;
   }

@@ -39,8 +39,9 @@ class AddressFieldFormBuilder extends AbstractFieldFormBuilder
    */
   public function build(FormMapper $mapper, FieldFormContext $context): void
   {
-    // The label of a group is printed as HTML by design-bundle (Austral:Title): the name of the field is escaped
-    $group = $mapper->addGroup('address', htmlspecialchars($context->label(), \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8'));
+    // The label of a group is printed as HTML by design-bundle (Austral:Title): the name of the field is escaped; no
+    // title when the field does not show its label
+    $group = $mapper->addGroup('address', $context->showsLabel() ? htmlspecialchars($context->label(), \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8') : null);
     foreach ([...AddressType::TEXTS, 'latitude', 'longitude'] as $key)
     {
       $group->add(TextField::create("address_{$key}", $this->subOptions("content_block.editor.fields.address_{$key}", [

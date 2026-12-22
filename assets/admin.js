@@ -11,3 +11,4 @@
 // (detection of the encore.mjs of the Austral bundles, see encore.mjs of this bundle).
 import "./components/content-block-editor";
 import "./components/editor-component-fields";
+import "./components/collapse-all";

@@ -33,16 +33,15 @@ use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 /**
  * Austral Link Field Form Builder.
  *
- * button: the text of the link (content), a button that opens the editor of the link (an Austral:Modal of
- * design-bundle) and the summary of the link under the text. In the modal: its type among the closed list of
- * Link::TYPES on the left (radios) and, on the right, the target of the type: an internal link chosen in the selector
- * of the internal links (LinkSelector, stored unsigned "<short classname>:<id>" in linkEntityKey; a key that no
- * provider knows is not stored), an URL, a file (upload of the column file), a phone number (PhoneField: the number
- * typed in link_phone, the international number and its country in the data of the value, keys phoneFull and
- * phoneCountry) or an email address;
- * then its anchor, title and new window; "Delete the link" and "Validate" at the bottom. The inputs of a type
- * are shown only for this type (view-by-choices of design-bundle). They stay inputs of the form: the modal only shows
- * them.
+ * button: the text of the link (content), with the button that opens the editor of the link (an Austral:Modal of
+ * design-bundle) after it, in the box of the input, and the summary of the link under the box (slot "outside" of
+ * form-bundle). In the modal: its type among the closed list of Link::TYPES on the left (radios) and, on the right, the
+ * target of the type: an internal link chosen in the selector of the internal links (LinkSelector, stored unsigned
+ * "<short classname>:<id>" in linkEntityKey; a key that no provider knows is not stored), an URL, a file (upload of the
+ * column file), a phone number (PhoneField: the number typed in link_phone, the international number and its country in
+ * the data of the value, keys phoneFull and phoneCountry) or an email address; then its anchor, title and new window;
+ * "Delete the link" and "Validate" at the bottom. The inputs of a type are shown only for this type (view-by-choices of
+ * design-bundle). They stay inputs of the form: the modal only shows them.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -59,9 +58,14 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
   public const string VIEW_CLASS = 'content-block-link-type';
 
   /**
-   * Summary of the link, after the text of the link.
+   * Summary of the link, under the box of the text of the link.
    */
   public const string SUMMARY_TEMPLATE = '@AustralContentBlock/admin/link/summary.html.twig';
+
+  /**
+   * Button that opens the modal of the link, after the text of the link.
+   */
+  public const string EDIT_TEMPLATE = '@AustralContentBlock/admin/link/edit.html.twig';
 
   /**
    * Row of the target of an internal link: the label of the chosen item and the button of the selector (its key in a
@@ -88,22 +92,25 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
    */
   public function build(FormMapper $mapper, FieldFormContext $context): void
   {
-    $link = $mapper->addGroup('link')->setDirection(Group::DIRECTION_ROW)->setAttr(['data-content-block-link' => '']);
-    $link->add(TextField::create('content', $this->options($context, [
-      'required' => false,
-      'after' => ['template' => self::SUMMARY_TEMPLATE],
-    ])));
-    $modal = $link->addModal('link', null, [
+    $link = $mapper->addGroup('link')->setAttr(['data-content-block-link' => '']);
+    // Opened by the button after the text (EDIT_TEMPLATE): no button of its own
+    $modal = $link->addModal('link', 'content', [
       'label' => 'content_block.editor.link.title',
-      'button' => ['label' => 'content_block.editor.link.edit', 'picto' => 'austral-picto/link', 'class' => 'content-block-link-edit'],
       'modal' => ['class' => 'content-block-link-modal'],
     ]);
+    $link->add(TextField::create('content', $this->options($context, [
+      'required' => false,
+      'label_position' => 'default',
+      'after' => ['template' => self::EDIT_TEMPLATE, 'parameters' => ['modal' => $modal->getId()]],
+      'outside' => ['template' => self::SUMMARY_TEMPLATE],
+    ])));
     $editor = $modal->addGroup('link_editor')->setDirection(Group::DIRECTION_ROW);
     $editor->addGroup('link_types')
       ->setDirection(Group::DIRECTION_COLUMN)
       ->setSize(Group::SIZE_COL_4)
       ->setAttr($this->typeViews())
       ->add($this->typeField());
+
     $values = $editor->addGroup('link_values')->setDirection(Group::DIRECTION_COLUMN);
     $values->add(TextField::create('title', $this->subOptions('content_block.editor.fields.link_title', $this->dataAccessors('title'))));
     $this->addTargets($values);
@@ -137,6 +144,7 @@ class LinkFieldFormBuilder extends AbstractFieldFormBuilder
     }
 
     return ChoiceField::create('linkType', $types, $this->subOptions('content_block.editor.fields.link_type', [
+      'label' => false,
       'setter' => static function (ComponentValueInterface $value, mixed $type): void {
         // Closed list: an unknown type is never stored
         $value->setLinkType(\is_string($type) && \in_array($type, Link::TYPES, true) ? $type : null);

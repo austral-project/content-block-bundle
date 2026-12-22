@@ -17,8 +17,15 @@
 // -------------------------------------------------------------------
 
 .content-block-field-types-row,
-.content-block-field-add-row {
+.content-block-field-add-row,
+.content-block-field-collapse-row {
   list-style: none;
+}
+
+// The button "collapse all / expand all" of the fields, at the top right of the tree
+.content-block-field-collapse-row {
+  @include flex.display();
+  @include flex.justify-content(flex-end);
 }
 
 .content-block-field-entry {

@@ -13,8 +13,12 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder;
 
+use Austral\AdminBundle\Module\ModuleAction;
+use Austral\AdminBundle\Module\ModuleRegistry;
+use Austral\AdminBundle\Security\ModuleAccess;
+use Austral\ContentBlockBundle\Bridge\Admin\Admin\LinkSelectorAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
-use Austral\FormBundle\Field\TemplateField;
+use Austral\ContentBlockBundle\Bridge\Admin\Module\AdminModules;
 use Austral\FormBundle\Field\TextareaField;
 use Austral\FormBundle\Field\WysiwygField;
 use Austral\FormBundle\Mapper\FormMapper;
@@ -22,8 +26,9 @@ use Austral\FormBundle\Mapper\FormMapper;
 /**
  * Austral Textarea Field Form Builder.
  *
- * textarea (a text on several lines) and wysiwyg (rich text of design-bundle). A wysiwyg field has the button of the
- * internal links: the item chosen in the selector of the internal links is inserted as a link in the text, its URL the
+ * textarea (a text on several lines) and wysiwyg (rich text of design-bundle). The editor of a wysiwyg field has the
+ * button "Internal link" (option linkSelector of form-bundle) when the user can use the selector of the internal links
+ * (module content-block-link-selector): the item chosen in the selector is inserted as a link in the text, its URL the
  * placeholder #INTERNAL_LINK_<class>:<id># (stored unsigned, signed and resolved at render).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
@@ -36,9 +41,16 @@ class TextareaFieldFormBuilder extends AbstractFieldFormBuilder
   protected const array TYPES = ['textarea', 'wysiwyg'];
 
   /**
-   * Template of the button of the internal links.
+   * TextareaFieldFormBuilder constructor
+   *
+   * @param ModuleRegistry $modules
+   * @param ModuleAccess   $moduleAccess
    */
-  public const string INTERNAL_LINKS_TEMPLATE = '@AustralContentBlock/admin/internal-links/internal-links.html.twig';
+  public function __construct(
+    private readonly ModuleRegistry $modules,
+    private readonly ModuleAccess $moduleAccess,
+  ) {
+  }
 
   /**
    * {@inheritDoc}
@@ -47,11 +59,25 @@ class TextareaFieldFormBuilder extends AbstractFieldFormBuilder
   {
     if ('textarea' === $context->type::getName())
     {
-      $mapper->add(TextareaField::create('content', TextareaField::HEIGHT_MIDDLE, $this->options($context)));
+      $mapper->add(TextareaField::create('content', TextareaField::HEIGHT_MIDDLE, $this->options($context, ['label_position' => 'default'])));
 
       return;
     }
-    $mapper->add(WysiwygField::create('content', $this->options($context)));
-    $mapper->add(TemplateField::create('internalLinks', self::INTERNAL_LINKS_TEMPLATE));
+    $mapper->add(WysiwygField::create('content', $this->options($context, [
+      'wysiwyg_options' => ['linkSelector' => $this->canSelectLinks()],
+    ])));
+  }
+
+  /**
+   * canSelectLinks
+   * Whether the user can use the selector of the internal links (role of the module content-block-link-selector).
+   *
+   * @return bool
+   */
+  private function canSelectLinks(): bool
+  {
+    $definition = AdminModules::byAdmin($this->modules, LinkSelectorAdmin::class);
+
+    return null !== $definition && $this->moduleAccess->isGranted($definition, ModuleAction::LIST);
   }
 }
