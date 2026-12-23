@@ -23,6 +23,7 @@ use Austral\AdminBundle\Module\ModuleAction;
 use Austral\AdminBundle\Module\ModuleRegistry;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
 use Austral\AdminBundle\Security\ModuleAccess;
+use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\TargetChoices;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\EditorComponentFieldType;
@@ -219,6 +220,7 @@ class EditorComponentAdmin extends Admin
    * @param ModuleAccess                        $moduleAccess
    * @param AdminUrlGenerator                   $urls
    * @param RestrictionMapper                   $restrictionMapper
+   * @param EditorTexts                         $texts             texts of the components in the other languages
    * @param array<string, array<string, mixed>> $channels          austral_content_block.channels
    * @param bool                                $cacheEnabled      the cache of the content blocks is enabled
    * @param array<string, array<string, mixed>> $categories        austral_content_block.categories
@@ -236,6 +238,7 @@ class EditorComponentAdmin extends Admin
     private readonly ModuleAccess $moduleAccess,
     private readonly AdminUrlGenerator $urls,
     private readonly RestrictionMapper $restrictionMapper,
+    private readonly EditorTexts $texts,
     private readonly array $channels,
     private readonly bool $cacheEnabled = false,
     private readonly array $categories = [],
@@ -272,7 +275,7 @@ class EditorComponentAdmin extends Admin
     $counts = $this->usageFinder->countsByEditorComponent();
     $mapper = $event->getMapper()
       ->add(new TemplateColumn('picture', ['template' => self::PICTURE_TEMPLATE, 'label' => 'fields.picture.entitled', 'getter' => static fn (EditorComponentInterface $component): ?string => $component->getGraphicItem()]))
-      ->add(new ValueColumn('name'))
+      ->add(new ValueColumn('name', ['getter' => fn (EditorComponentInterface $component): string => $this->texts->name($component)]))
       ->add(new ValueColumn('keyname'))
       ->add(new ValueColumn('category'))
       ->add(new ValueColumn('kind', [
@@ -406,8 +409,9 @@ class EditorComponentAdmin extends Admin
         'helper' => 'content_block.editor_component.helpers.keyname',
         'constraints' => [new Regex(pattern: '/^[A-Za-z0-9_-]{1,255}\z/', message: 'content_block.editor_component.errors.keyname')],
       ]))
-      ->add(TextField::create('name', ['required' => true, 'constraints' => [new NotBlank(message: 'errors.required')]]))
-      ->add($this->categoryField($component, $create));
+      ->add(TextField::create('name', ['required' => true, 'constraints' => [new NotBlank(message: 'errors.required')]]));
+    $this->addNameTranslations($fieldset, 'content_block.editor_component.fields.name_translated');
+    $fieldset->add($this->categoryField($component, $create));
     $groupMedia = $fieldset->addGroup('media')->setDirection(Group::DIRECTION_ROW);
     $groupMedia->add(UploadField::create('image', ['label' => 'fields.picture.entitled']));
     if (null !== $this->graphicItemPicto)
@@ -535,9 +539,16 @@ class EditorComponentAdmin extends Admin
   {
     $mapper->addFieldset('variants', 'content_block.editor_component.fieldsets.variants')
       ->add($this->collection('variants', $this->variantMapper(), 'content_block.editor_component.actions.add_variant', [
-        'getter' => static fn (EditorComponentInterface $component): array => VariantModel::fromArray($component->getVariants()),
-        'setter' => static function (EditorComponentInterface $component, mixed $models): void {
-          $component->setVariants(VariantModel::toArray(\is_iterable($models) ? $models : []));
+        'getter' => static fn (EditorComponentInterface $component): array => VariantModel::fromArray($component->getVariants(), $component->getTranslations()),
+        'setter' => function (EditorComponentInterface $component, mixed $models): void {
+          $models = \is_iterable($models) ? $models : [];
+          $component->setVariants(VariantModel::toArray($models));
+          $translations = $component->getTranslations();
+          foreach ($this->texts->languages() as $language)
+          {
+            $translations = EditorTexts::with($translations, $language, 'variants', VariantModel::labels($models, $language));
+          }
+          $component->setTranslations($translations);
         },
         'helper' => 'content_block.editor_component.helpers.variants',
       ]));
@@ -858,6 +869,7 @@ class EditorComponentAdmin extends Admin
         ]))
       ->end()
     ;
+    $this->addNameTranslations($mapper, 'content_block.editor_component.fields.field_name_translated');
     $this->addOptionFields($mapper, $type);
     if (GroupType::getName() === $type)
     {
@@ -973,6 +985,14 @@ class EditorComponentAdmin extends Admin
         }
       }
     }
+    // The labels of the choices in the other languages of the interface, after the choices
+    if (\in_array($type, self::OPTION_TYPES['choices'], true))
+    {
+      foreach ($this->choicesTranslations() as $field)
+      {
+        $mapper->add($field);
+      }
+    }
   }
 
   /**
@@ -1083,6 +1103,84 @@ class EditorComponentAdmin extends Admin
         }
         $field->setOptions($options);
       },
+    ];
+  }
+
+  /**
+   * addNameTranslations
+   * The name of a component or of a field in the other languages of the interface (EditorTexts), in a group: one input
+   * by language, its code before the value.
+   *
+   * @param FormMapper|Fieldset $node
+   * @param string              $label
+   *
+   * @return void
+   */
+  private function addNameTranslations(FormMapper|Fieldset $node, string $label): void
+  {
+    if ([] === $this->texts->languages())
+    {
+      return;
+    }
+    $group = $node->addGroup('name_translations')->setDirection(Group::DIRECTION_ROW);
+    foreach ($this->texts->languages() as $language)
+    {
+      $group->add(TextField::create("name_{$language}", $this->translatedOptions($label, $language) + [
+        'getter' => static fn (EditorComponentInterface|EditorComponentTypeInterface $model): ?string => $model->getTranslations()[$language]['name'] ?? null,
+        'setter' => static function (EditorComponentInterface|EditorComponentTypeInterface $model, mixed $name) use ($language): void {
+          $model->setTranslations(EditorTexts::with($model->getTranslations(), $language, 'name', \is_scalar($name) ? (string) $name : null));
+        },
+      ]));
+    }
+  }
+
+  /**
+   * choicesTranslations
+   * The labels of the choices of a field "choice" in the other languages of the interface: one textarea by language,
+   * "value: Label" by line (the values of the field), its code before the value.
+   *
+   * @return array<string, Field>
+   */
+  private function choicesTranslations(): array
+  {
+    $fields = [];
+    foreach ($this->texts->languages() as $language)
+    {
+      // The label above the textarea, as the choices
+      $fields[$language] = TextareaField::create("optionChoices_{$language}", TextareaField::HEIGHT_MIDDLE, ['label_position' => 'external'] + $this->translatedOptions('content_block.editor_component.options.choices_translated', $language) + [
+        'helper' => 'content_block.editor_component.helpers.choices_translated',
+        'getter' => fn (EditorComponentTypeInterface $field): string => $this->formatChoices($field->getTranslations()[$language]['choices'] ?? []),
+        'setter' => function (EditorComponentTypeInterface $field, mixed $text) use ($language): void {
+          $values = array_map('strval', array_keys((array) $field->getOption('choices', [])));
+          $labels = array_intersect_key($this->parseChoices($text) ?? [], array_flip($values));
+          // A line without label ("value") is not a translation
+          $labels = array_filter($labels, static fn (string $label, string|int $value): bool => $label !== (string) $value, \ARRAY_FILTER_USE_BOTH);
+          $field->setTranslations(EditorTexts::with($field->getTranslations(), $language, 'choices', $labels));
+        },
+      ]);
+    }
+
+    return $fields;
+  }
+
+  /**
+   * translatedOptions
+   * The options of an input of a text in another language of the interface: not required, its code before the value.
+   *
+   * @param string $label
+   * @param string $language
+   *
+   * @return array<string, mixed>
+   */
+  private function translatedOptions(string $label, string $language): array
+  {
+    return [
+      'label' => $label,
+      'required' => false,
+      'label_position' => 'default',
+      'auto_constraints' => false,
+      'before' => strtoupper($language),
+      'before_background' => true,
     ];
   }
 
@@ -1445,6 +1543,20 @@ class EditorComponentAdmin extends Admin
         ->add(TextField::create('label', ['label' => 'content_block.editor_component.fields.label', 'label_position' => 'default']))
         ->add(SwitchField::create('default', ['label' => 'content_block.editor_component.fields.default_variant', 'label_position' => 'default']))
       ->end();
+    // The label in the other languages of the interface
+    if ([] !== $this->texts->languages())
+    {
+      $group = $formMapper->addGroup('label_translations')->setDirection(Group::DIRECTION_ROW);
+      foreach ($this->texts->languages() as $language)
+      {
+        $group->add(TextField::create("label_{$language}", $this->translatedOptions('content_block.editor_component.fields.label_translated', $language) + [
+          'getter' => static fn (VariantModel $variant): ?string => $variant->labels[$language] ?? null,
+          'setter' => static function (VariantModel $variant, mixed $label) use ($language): void {
+            $variant->labels[$language] = \is_scalar($label) ? trim((string) $label) : '';
+          },
+        ]));
+      }
+    }
 
     return $formMapper;
   }

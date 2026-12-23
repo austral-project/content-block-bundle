@@ -40,7 +40,9 @@ use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
  *     slider: { label: Sliders }
  *   areas:             areas of the owners, by short classname of the owner (the area "master" is always declared):
  *     Page: [sidebar]  the editors of the admin, the restrictions of the components and the configuration page use
- *                      them (an area of an editor not declared: an exception in debug, a warning otherwise)
+ *                      them (an area of an editor not declared: an exception in debug, a warning otherwise);
+ *     Page: { hero: { containers: [hero-banner], max: 1 } }: the containers accepted by an area and their maximum
+ *                      number
  *   layout_max_depth:  maximum depth of the layout blocks (default 2)
  *   cache:
  *     enabled:         cache of the blocks (also needs austral_cache.enabled)
@@ -385,8 +387,8 @@ class Configuration implements ConfigurationInterface
 
   /**
    * areasNode
-   * The areas of the owners, by short classname of the owner: list of area names (AREA_PATTERN), the area "master"
-   * is always declared.
+   * The areas of the owners, by short classname of the owner: names of areas (AREA_PATTERN), in a list or with their
+   * limits (containers accepted, maximum number); the area "master" is always declared.
    *
    * @return ArrayNodeDefinition
    */
@@ -394,7 +396,7 @@ class Configuration implements ConfigurationInterface
   {
     $node = new ArrayNodeDefinition('areas');
     $node
-      ->info('Areas of the owners, by short classname of the owner (Page: [sidebar]); the area "'.ComponentsInterface::DEFAULT_AREA.'" is always declared')
+      ->info('Areas of the owners, by short classname of the owner (Page: [sidebar], or Page: { hero: { containers: [hero-banner], max: 1 } }); the area "'.ComponentsInterface::DEFAULT_AREA.'" is always declared')
       ->useAttributeAsKey('owner')
       ->validate()
         ->ifTrue(static fn (array $areas): bool => [] !== array_filter(array_keys($areas), static fn (int|string $owner): bool => 1 !== preg_match('/^[A-Za-z][A-Za-z0-9_]*\z/', (string) $owner)))
@@ -403,16 +405,55 @@ class Configuration implements ConfigurationInterface
       ->arrayPrototype()
         ->beforeNormalization()
           ->ifArray()
-          ->then(static fn (array $areas): array => array_values(array_unique(array_map(static fn (mixed $area): mixed => \is_string($area) ? trim($area) : $area, $areas), \SORT_REGULAR)))
+          ->then($this->normalizeAreas(...))
         ->end()
+        ->useAttributeAsKey('name')
+        ->normalizeKeys(false)
         ->validate()
-          ->ifTrue(static fn (array $areas): bool => [] !== array_filter($areas, static fn (mixed $area): bool => !\is_string($area) || 1 !== preg_match(self::AREA_PATTERN, $area)))
+          ->ifTrue(static fn (array $areas): bool => [] !== array_filter(array_keys($areas), static fn (int|string $area): bool => 1 !== preg_match(self::AREA_PATTERN, (string) $area)))
           ->thenInvalid('The areas of "austral_content_block.areas" are names of letters, digits, "_" and "-": %s')
         ->end()
-        ->scalarPrototype()->end()
+        ->arrayPrototype()
+          ->children()
+            ->arrayNode('containers')
+              ->info('Keynames of the containers accepted by the area, every container by default')
+              ->performNoDeepMerging()
+              ->scalarPrototype()->cannotBeEmpty()->end()
+            ->end()
+            ->integerNode('max')
+              ->info('Maximum number of containers of the area, no maximum by default')
+              ->defaultNull()
+              ->min(1)
+            ->end()
+          ->end()
+        ->end()
       ->end();
 
     return $node;
+  }
+
+  /**
+   * normalizeAreas
+   * The areas of an owner by name: a name in a list is an area without limits.
+   *
+   * @param array<array-key, mixed> $areas
+   *
+   * @return array<string, mixed>
+   */
+  private function normalizeAreas(array $areas): array
+  {
+    $normalized = [];
+    foreach ($areas as $name => $area)
+    {
+      if (\is_int($name) && \is_string($area))
+      {
+        $normalized[trim($area)] = [];
+        continue;
+      }
+      $normalized[(string) $name] = $area ?? [];
+    }
+
+    return $normalized;
   }
 
   /**

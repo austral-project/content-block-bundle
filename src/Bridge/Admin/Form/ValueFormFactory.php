@@ -15,6 +15,7 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\Form;
 
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorBlock;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorState;
+use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormBuilderRegistry;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentValueInterface;
@@ -80,6 +81,7 @@ class ValueFormFactory
    * @param FieldTypeRegistry        $fieldTypes
    * @param FieldFormBuilderRegistry $builders
    * @param TranslatorInterface      $translator
+   * @param EditorTexts              $texts         names and choices of the fields in the language of the interface
    * @param LoggerInterface|null     $logger
    */
   public function __construct(
@@ -87,6 +89,7 @@ class ValueFormFactory
     private readonly FieldTypeRegistry $fieldTypes,
     private readonly FieldFormBuilderRegistry $builders,
     private readonly TranslatorInterface $translator,
+    private readonly EditorTexts $texts,
     private readonly ?LoggerInterface $logger = null,
   ) {
   }
@@ -203,7 +206,8 @@ class ValueFormFactory
 
   /**
    * options
-   * The options of a field resolved by its type, the defaults of the type when they are invalid.
+   * The options of a field resolved by its type, the defaults of the type when they are invalid; the labels of its
+   * choices in the language of the interface.
    *
    * @param FieldTypeInterface           $type
    * @param EditorComponentTypeInterface $field
@@ -214,7 +218,7 @@ class ValueFormFactory
   {
     try
     {
-      return $this->fieldTypes->resolveOptions($type, $field);
+      $options = $this->fieldTypes->resolveOptions($type, $field);
     }
     catch (\Throwable $exception)
     {
@@ -222,6 +226,12 @@ class ValueFormFactory
 
       return [];
     }
+    if (\is_array($options['choices'] ?? null))
+    {
+      $options['choices'] = $this->texts->choices($field, $options['choices']);
+    }
+
+    return $options;
   }
 
   /**
@@ -254,7 +264,7 @@ class ValueFormFactory
    */
   private function valueField(EditorComponentTypeInterface $field, FieldTypeInterface $type, ComponentValueInterface $value, array $rowAttr): SymfonyField
   {
-    $context = new FieldFormContext($field, $type, $this->options($type, $field), $value);
+    $context = new FieldFormContext($field, $type, $this->options($type, $field), $value, $this->texts->name($field));
     $fieldBuilder = $this->builders->get($type::getName());
     $mapper = $this->mapperFactory->create(self::MAPPER_NAME, $value::class, $value, static function (FormMapper $mapper) use ($fieldBuilder, $context): void {
       $mapper->setTranslationDomain('austral')->setDefaultFieldsetWrapped(false);

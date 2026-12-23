@@ -169,8 +169,8 @@ After step 5, the schema of 4.0:
 |-------|-------|---------|
 | `austral_content_block_component` | `area`, `parent_id`, `slot`, `variant`, `styles`, `anchor`, `css_class`, `is_enabled`; index `austral_content_block_component_owner` (`object_classname`, `object_id`, `area`) | `object_container_name`, `container_id`, `theme_id`, `option_id`, `layout_id`, `size_id` |
 | `austral_content_block_component_value` | `row_index`, `data` | `options` |
-| `austral_content_block_editor_component` | `templates`, `variants`, `style_axes`, `accepts`, `data_provider`, `render_cache` | `template_path`, `themes`, `options`, `layouts`, `sizes`, `layout_view_choice`, `auto_hydrate`, `is_guideline_view` |
-| `austral_content_block_editor_component_type` | `name`, `options`, `variants`, `is_required` | `entitled`, `parameters`, `css_class`, `block_direction`, `can_has_link` |
+| `austral_content_block_editor_component` | `templates`, `variants`, `style_axes`, `accepts`, `data_provider`, `render_cache`, `translations` | `template_path`, `themes`, `options`, `layouts`, `sizes`, `layout_view_choice`, `auto_hydrate`, `is_guideline_view` |
+| `austral_content_block_editor_component_type` | `name`, `options`, `variants`, `is_required`, `translations` | `entitled`, `parameters`, `css_class`, `block_direction`, `can_has_link` |
 | `austral_content_block_library` | `render_cache`; unique `austral_content_block_library_keyname` (`keyname`, `domain_id`) | `is_navigation_menu`, `navigation_theme`, `container_id` |
 | `austral_content_block_navigation`, `austral_content_block_navigation_translate` | new tables | |
 | `austral_content_block_component_values` | | the whole table |

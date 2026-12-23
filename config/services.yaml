@@ -244,12 +244,14 @@ services:
   ##### Areas of the owners (austral_content_block.areas)
   Austral\ContentBlockBundle\Area\AreaRegistry:
     arguments:
-      $areas: '%austral_content_block.areas%'
+      $areas:  '%austral_content_block.areas%'
+      $limits: '%austral_content_block.area_limits%'
 
   ##### What can go where (admin)
   Austral\ContentBlockBundle\Placement\PlacementRules:
     arguments:
       $layoutMaxDepth: '%austral_content_block.layout_max_depth%'
+      $areas:          '@Austral\ContentBlockBundle\Area\AreaRegistry'
 
   ##### Rendering
   Austral\ContentBlockBundle\Render\TemplateResolver:

@@ -15,6 +15,7 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\Form;
 
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorBlock;
 use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorState;
+use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
 use Austral\FormBundle\Field\SwitcherField;
 use Austral\FormBundle\Field\SymfonyField;
@@ -73,9 +74,12 @@ final class ContentBlockBlockType extends AbstractType
    * ContentBlockBlockType constructor
    *
    * @param ValueFormFactory $valueForms
+   * @param EditorTexts      $texts      labels of the variants in the language of the interface
    */
-  public function __construct(private readonly ValueFormFactory $valueForms)
-  {
+  public function __construct(
+    private readonly ValueFormFactory $valueForms,
+    private readonly EditorTexts $texts,
+  ) {
   }
 
   /**
@@ -206,9 +210,9 @@ final class ContentBlockBlockType extends AbstractType
   {
     $editorComponent = $this->editorComponent($block);
     $variants = [];
-    foreach ($editorComponent?->getVariants() ?? [] as $keyname => $variant)
+    foreach (null !== $editorComponent ? $this->texts->variants($editorComponent) : [] as $keyname => $label)
     {
-      $variants['' !== $variant['label'] ? $variant['label'] : (string) $keyname] = (string) $keyname;
+      $variants[$label] = $keyname;
     }
     if ([] === $variants)
     {

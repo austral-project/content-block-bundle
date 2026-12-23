@@ -52,12 +52,14 @@ final class EditorBlock
    * @param ComponentInterface|null       $component       null for a new block
    * @param EditorComponentInterface|null $editorComponent
    * @param LibraryInterface|null         $library
+   * @param string|null                   $label           name of its EditorComponent in the language of the interface
    */
   public function __construct(
     public readonly string $key,
     public readonly ?ComponentInterface $component,
     public readonly ?EditorComponentInterface $editorComponent,
     public readonly ?LibraryInterface $library = null,
+    public readonly ?string $label = null,
   ) {
   }
 
@@ -65,12 +67,13 @@ final class EditorBlock
    * fromComponent
    *
    * @param ComponentInterface $component
+   * @param string|null        $label     name of its EditorComponent in the language of the interface
    *
    * @return self
    */
-  public static function fromComponent(ComponentInterface $component): self
+  public static function fromComponent(ComponentInterface $component, ?string $label = null): self
   {
-    return new self($component->getId(), $component, $component->getEditorComponent(), $component->getLibrary());
+    return new self($component->getId(), $component, $component->getEditorComponent(), $component->getLibrary(), $label);
   }
 
   /**
@@ -84,7 +87,7 @@ final class EditorBlock
    */
   public static function fromCandidate(string $key, EditorCandidate $candidate): self
   {
-    return new self($key, null, $candidate->getEditorComponent(), $candidate->getLibrary());
+    return new self($key, null, $candidate->getEditorComponent(), $candidate->getLibrary(), null !== $candidate->getEditorComponent() ? $candidate->name : null);
   }
 
   /**
@@ -112,13 +115,13 @@ final class EditorBlock
 
   /**
    * name
-   * Name of its EditorComponent or the keyname of its Library.
+   * Name of its EditorComponent (in the language of the interface when it is given) or the keyname of its Library.
    *
    * @return string
    */
   public function name(): string
   {
-    return (string) ($this->library?->getKeyname() ?? $this->editorComponent?->getName() ?? $this->editorComponent?->getKeyname() ?? '');
+    return (string) ($this->library?->getKeyname() ?? $this->label ?? $this->editorComponent?->getName() ?? $this->editorComponent?->getKeyname() ?? '');
   }
 
   /**

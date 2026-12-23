@@ -131,6 +131,7 @@ content_block:
     parent:                                     'Un bloc se place dans un conteneur ou dans un emplacement d''un bloc de mise en page.'
     slot:                                       'Cet emplacement n''existe pas dans le bloc de mise en page.'
     not_accepted:                               'Cet endroit n''accepte pas ce bloc.'
+    max_containers:                             'Cette zone a déjà son nombre maximum de conteneurs.'
     layout:                                     'Cet endroit n''accepte pas les blocs de mise en page.'
     max_depth:                                  'Trop de blocs de mise en page imbriqués.'
     restriction:                                'Les restrictions de ce bloc ne l''autorisent pas ici.'
@@ -282,6 +283,9 @@ content_block:
       field_variants:                           Variantes qui affichent le champ
       field_name:                               Libellé
       field_keyname:                            Clé
+      name_translated:                          Nom traduit
+      field_name_translated:                    Libellé traduit
+      label_translated:                         Libellé traduit
     options:
       tags:                                     Balises de titre proposées
       choices:                                  Choix proposés
@@ -300,6 +304,7 @@ content_block:
       slot_components:                          Blocs acceptés
       slot_layout:                              Accepte les blocs de mise en page
       slot_libraries:                           Accepte les blocs des bibliothèques
+      choices_translated:                       Choix traduits
     directions:
       col:                                      "L'un sous l'autre (colonne)"
       row:                                      'Côte à côte (ligne)'
@@ -352,6 +357,7 @@ content_block:
       slot_components:                          'Seuls ces blocs peuvent y être déposés. Vide : tous les blocs des catégories acceptées.'
       slot_layout:                              'Les blocs de mise en page (blocs avec des emplacements) peuvent y être déposés.'
       slot_libraries:                           'Les blocs des bibliothèques peuvent y être déposés.'
+      choices_translated:                       'Un choix par ligne, écrit « valeur: Libellé » avec une valeur des choix proposés ; un choix sans libellé garde son libellé.'
     errors:
       keyname:                                  'La clé ne contient que des lettres, chiffres, « _ » et « - ».'
       template:                                 "Le template est le chemin d'un fichier Twig (« .twig »), sans « .. »."

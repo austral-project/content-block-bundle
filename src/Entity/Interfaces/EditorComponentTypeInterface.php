@@ -21,6 +21,10 @@ use Doctrine\Common\Collections\Collection;
  * A field of an EditorComponent: its type (name of a field type service: title, text, image, list, group…), its
  * options, the variants where it is shown (all without variant), and its children for a list or a group.
  *
+ * Shape of the JSON column translations: {"fr": {"name": "Titre", "choices": {"left": "Gauche"}}} (the texts of the
+ * admin in the languages of the interface other than the first one: the name and the labels of the choices as typed
+ * are in the first one).
+ *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
 interface EditorComponentTypeInterface
@@ -223,4 +227,21 @@ interface EditorComponentTypeInterface
    * @return $this
    */
   public function setIsRequired(bool $isRequired): static;
+
+  /**
+   * getTranslations
+   * The name and the labels of the choices in the other languages of the interface of the admin, by language.
+   *
+   * @return array<string, array{name?: string, choices?: array<string, string>}>
+   */
+  public function getTranslations(): array;
+
+  /**
+   * setTranslations
+   *
+   * @param array<string, array{name?: string, choices?: array<string, string>}> $translations
+   *
+   * @return $this
+   */
+  public function setTranslations(array $translations): static;
 }

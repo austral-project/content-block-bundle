@@ -17,7 +17,8 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\Model;
  * Austral Variant Model.
  *
  * A variant of an EditorComponent in its admin form (an entry of the collection "variants"), stored in the JSON column
- * variants: {"simple": {"label": "Simple", "default": true}}.
+ * variants: {"simple": {"label": "Simple", "default": true}}; its label in the other languages of the interface of the
+ * admin in the column translations: {"fr": {"variants": {"simple": "Simple"}}}.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -34,6 +35,11 @@ final class VariantModel
   public ?string $label = null;
 
   /**
+   * @var array<string, string> label in the other languages of the interface, by language
+   */
+  public array $labels = [];
+
+  /**
    * @var bool
    */
   public bool $default = false;
@@ -47,10 +53,11 @@ final class VariantModel
    * fromArray
    *
    * @param array<string, array{label?: mixed, default?: mixed}> $variants
+   * @param array<string, array<string, mixed>>                  $translations translations of the EditorComponent
    *
    * @return list<self>
    */
-  public static function fromArray(array $variants): array
+  public static function fromArray(array $variants, array $translations = []): array
   {
     $models = [];
     foreach ($variants as $keyname => $variant)
@@ -59,6 +66,14 @@ final class VariantModel
       $model->keyname = (string) $keyname;
       $model->label = \is_scalar($variant['label'] ?? null) ? (string) $variant['label'] : (string) $keyname;
       $model->default = (bool) ($variant['default'] ?? false);
+      foreach ($translations as $language => $translation)
+      {
+        $label = \is_array($translation['variants'] ?? null) ? ($translation['variants'][$keyname] ?? null) : null;
+        if (\is_string($label) && '' !== $label)
+        {
+          $model->labels[(string) $language] = $label;
+        }
+      }
       $model->position = \count($models);
       $models[] = $model;
     }
@@ -88,5 +103,29 @@ final class VariantModel
     }
 
     return $variants;
+  }
+
+  /**
+   * labels
+   * The labels of the variants in a language, by keyname (the variants of toArray()).
+   *
+   * @param iterable<mixed> $models
+   * @param string          $language
+   *
+   * @return array<string, string>
+   */
+  public static function labels(iterable $models, string $language): array
+  {
+    $labels = [];
+    foreach ($models as $model)
+    {
+      $keyname = $model instanceof self ? Keyname::normalize($model->keyname) : null;
+      if (null !== $keyname && '' !== trim($model->labels[$language] ?? ''))
+      {
+        $labels[$keyname] = trim($model->labels[$language]);
+      }
+    }
+
+    return $labels;
   }
 }

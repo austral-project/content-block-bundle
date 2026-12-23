@@ -131,6 +131,7 @@ content_block:
     parent:                                     'A block is placed in a container or in a slot of a layout block.'
     slot:                                       'This slot does not exist in the layout block.'
     not_accepted:                               'This place does not accept this block.'
+    max_containers:                             'This area already has its maximum number of containers.'
     layout:                                     'This place does not accept the layout blocks.'
     max_depth:                                  'Too many layout blocks in each other.'
     restriction:                                'The restrictions of this block do not allow it here.'
@@ -282,6 +283,9 @@ content_block:
       field_variants:                           Variants showing the field
       field_name:                               Label
       field_keyname:                            Keyname
+      name_translated:                          Translated name
+      field_name_translated:                    Translated label
+      label_translated:                         Translated label
     options:
       tags:                                     Heading tags offered
       choices:                                  Choices offered
@@ -300,6 +304,7 @@ content_block:
       slot_components:                          Blocks accepted
       slot_layout:                              Accepts layout blocks
       slot_libraries:                           Accepts blocks of the libraries
+      choices_translated:                       Translated choices
     directions:
       col:                                      'One below the other (column)'
       row:                                      'Side by side (row)'
@@ -352,6 +357,7 @@ content_block:
       slot_components:                          'Only these blocks can be dropped in it. Empty: every block of the categories accepted.'
       slot_layout:                              'Layout blocks (blocks with slots) can be dropped in it.'
       slot_libraries:                           'Blocks of the libraries can be dropped in it.'
+      choices_translated:                       'One choice per line, written "value: Label" with a value of the choices offered; a choice without label keeps its label.'
     errors:
       keyname:                                  'The keyname contains only letters, digits, "_" and "-".'
       template:                                 'The template is a path of a Twig file (".twig"), without "..".'

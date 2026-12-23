@@ -54,6 +54,8 @@ final class EditorState
    * @param class-string<ComponentValueInterface> $valueClass     class of the ComponentValues of the application
    * @param array<string, string>                 $categories     labels (translation keys or texts) of the categories
    *                                                              of the EditorComponents, by name
+   * @param int|null                              $maxContainers  maximum number of containers of the area, null
+   *                                                              without maximum
    */
   public function __construct(
     public readonly ComponentsInterface $owner,
@@ -67,6 +69,7 @@ final class EditorState
     public readonly string $componentClass,
     public readonly string $valueClass,
     public readonly array $categories = [],
+    public readonly ?int $maxContainers = null,
   ) {
     foreach ($blocks as $block)
     {

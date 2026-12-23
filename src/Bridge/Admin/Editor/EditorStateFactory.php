@@ -66,6 +66,7 @@ class EditorStateFactory implements ResetInterface
    *
    * @param EntityManagerInterface              $entityManager
    * @param PlacementRules                      $placementRules
+   * @param EditorTexts                         $texts          names of the EditorComponents (language of the interface)
    * @param array<string, array<string, mixed>> $styleAxes      austral_content_block.style_axes
    * @param array<string, array<string, mixed>> $breakpoints    austral_content_block.breakpoints
    * @param Generator<object>|null              $fileGenerator  URLs of the images of the EditorComponents
@@ -75,6 +76,7 @@ class EditorStateFactory implements ResetInterface
   public function __construct(
     private readonly EntityManagerInterface $entityManager,
     private readonly PlacementRules $placementRules,
+    private readonly EditorTexts $texts,
     private readonly array $styleAxes,
     private readonly array $breakpoints,
     private readonly ?Generator $fileGenerator = null,
@@ -134,6 +136,7 @@ class EditorStateFactory implements ResetInterface
       componentClass: $this->entityManager->getClassMetadata(ComponentInterface::class)->getName(),
       valueClass: $this->entityManager->getClassMetadata(ComponentValueInterface::class)->getName(),
       categories: $this->labels($this->categories),
+      maxContainers: $this->placementRules->maxContainers($context),
     );
   }
 
@@ -159,7 +162,8 @@ class EditorStateFactory implements ResetInterface
     $blocks = [];
     foreach (ComponentRepository::of($this->entityManager)->findForOwners([[$owner->getClassname(), $owner->getId()]], [$area], true) as $row)
     {
-      $blocks[$row['component']->getId()] = EditorBlock::fromComponent($row['component']);
+      $editorComponent = $row['component']->getEditorComponent();
+      $blocks[$row['component']->getId()] = EditorBlock::fromComponent($row['component'], null !== $editorComponent ? $this->texts->name($editorComponent) : null);
     }
     if ([] === $blocks)
     {
@@ -221,7 +225,7 @@ class EditorStateFactory implements ResetInterface
         $candidates[] = new EditorCandidate(
           key: EditorCandidate::keyOf($editorComponent),
           model: $editorComponent,
-          name: (string) ($editorComponent->getName() ?? $editorComponent->getKeyname()),
+          name: $this->texts->name($editorComponent),
           category: $editorComponent->getCategory(),
           picture: null !== $editorComponent->getImage() ? $this->picture($editorComponent) : null,
           picto: $this->picto($editorComponent->getGraphicItem()),

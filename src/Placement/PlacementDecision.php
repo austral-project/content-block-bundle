@@ -54,9 +54,14 @@ final readonly class PlacementDecision
   public const string REASON_SLOT = 'slot';
 
   /**
-   * The parent (its accepts) does not accept the block.
+   * The parent (its accepts), or the area at its first level, does not accept the block.
    */
   public const string REASON_NOT_ACCEPTED = 'not_accepted';
+
+  /**
+   * The area has its maximum number of containers (checked by the editor, not by PlacementRules::canPlace()).
+   */
+  public const string REASON_MAX_CONTAINERS = 'max_containers';
 
   /**
    * The parent does not accept the layout blocks (default of the slots).

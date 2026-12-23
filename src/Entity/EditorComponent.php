@@ -160,6 +160,12 @@ abstract class EditorComponent extends Entity implements EditorComponentInterfac
   protected bool $renderCache = false;
 
   /**
+   * @var array<string, array{name?: string, variants?: array<string, string>}>|null null for a row added before the column (no translation)
+   */
+  #[ORM\Column(name: 'translations', type: 'json', nullable: true)]
+  protected ?array $translations = [];
+
+  /**
    * EditorComponent constructor
    */
   public function __construct()
@@ -595,6 +601,24 @@ abstract class EditorComponent extends Entity implements EditorComponentInterfac
   public function setRenderCache(bool $renderCache): static
   {
     $this->renderCache = $renderCache;
+
+    return $this;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getTranslations(): array
+  {
+    return $this->translations ?? [];
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function setTranslations(array $translations): static
+  {
+    $this->translations = $translations;
 
     return $this;
   }

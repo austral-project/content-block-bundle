@@ -17,6 +17,7 @@ use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockBlockType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockEditorType;
 use Austral\ContentBlockBundle\Field\Type\PhoneType;
+use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\User;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\WebPage;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\ComponentValue;
@@ -224,6 +225,66 @@ final class EditorTest extends AdminTestCase
     self::assertSame(422, $response->getStatusCode());
     $block = $this->doctrine()->find(Component::class, $this->ids['block']);
     self::assertSame($this->ids['root'], $block?->getParent()?->getId());
+  }
+
+  /**
+   * testTheLimitsOfAnArea
+   * The area "hero" (AdminKernel): the container "hero" only, once.
+   *
+   * @return void
+   */
+  public function testTheLimitsOfAnArea(): void
+  {
+    $this->ids['hero'] = (string) $this->editorComponent('hero', true)->getId();
+    $this->save();
+    $this->login('root');
+
+    $editors = self::html($this->request('GET', $this->editUrl()))->querySelectorAll('[data-content-block-editor]');
+    self::assertSame(2, $editors->length);
+    self::assertFalse($editors->item(0)?->hasAttribute('data-content-block-max'));
+    self::assertSame('1', $editors->item(1)?->getAttribute('data-content-block-max'));
+    $places = json_decode((string) $editors->item(1)->getAttribute('data-content-block-places'), true);
+    self::assertIsArray($places);
+    self::assertSame(['ec:'.$this->ids['hero']], $places['root']);
+
+    self::assertSame(422, $this->submit($this->addToHero(['section']))->getStatusCode(), 'A container that the area does not accept.');
+    self::assertSame(422, $this->submit($this->addToHero(['hero', 'hero']))->getStatusCode(), 'More containers than the maximum.');
+    self::assertSame(2, $this->rows(Component::class));
+
+    $response = $this->submit($this->addToHero(['hero']));
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    self::assertCount(1, $this->doctrine()->getRepository(Component::class)->findBy(['area' => 'hero']));
+
+    $response = $this->submit($this->addToHero(['hero']));
+    self::assertSame(422, $response->getStatusCode(), 'The area is full.');
+    self::assertStringContainsString('This area already has its maximum number of containers.', (string) $response->getContent());
+  }
+
+  /**
+   * testALimitAddedLaterDoesNotBlockTheSave
+   * The containers already in the area are kept when the page is saved.
+   *
+   * @return void
+   */
+  public function testALimitAddedLaterDoesNotBlockTheSave(): void
+  {
+    $page = $this->doctrine()->find(WebPage::class, $this->ids['page']);
+    self::assertInstanceOf(WebPage::class, $page);
+    $hero = $this->editorComponent('hero', true);
+    foreach ([0, 1] as $position)
+    {
+      $component = new Component();
+      $component->setEditorComponent($hero)->setPosition($position);
+      $page->addComponent('hero', $component);
+      $this->doctrine()->persist($component);
+    }
+    $this->save();
+    $this->login('root');
+
+    $response = $this->submit();
+
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    self::assertCount(2, $this->doctrine()->getRepository(Component::class)->findBy(['area' => 'hero']));
   }
 
   /**
@@ -852,6 +913,52 @@ final class EditorTest extends AdminTestCase
   }
 
   /**
+   * testTheTextsAreInTheLanguageOfTheInterface
+   * The name of a component (block, candidate), the labels of its variants and the name of a field translated in the
+   * language of the user (interface languages en, fr: the texts as typed in en).
+   *
+   * @return void
+   */
+  public function testTheTextsAreInTheLanguageOfTheInterface(): void
+  {
+    $text = $this->doctrine()->find(EditorComponent::class, $this->ids['text']);
+    self::assertInstanceOf(EditorComponent::class, $text);
+    $text->setVariants(['simple' => ['label' => 'Simple', 'default' => true], 'wide' => ['label' => 'Wide', 'default' => false]])
+      ->setTranslations(['fr' => ['name' => 'Texte', 'variants' => ['wide' => 'Large']]]);
+    $this->field('text', 'title')->setTranslations(['fr' => ['name' => 'Titre']]);
+    $this->save();
+    $read = function (): array {
+      $html = self::html($this->request('GET', $this->editUrl()));
+      $block = $html->querySelector('[data-content-block-block="'.$this->ids['block'].'"]');
+      $input = $block?->querySelector('input[name="'.self::PREFIX."[{$this->ids['block']}][values][{$this->ids['title']}][content]\"]");
+      $label = $html->querySelector('label[for="'.$input?->getAttribute('id').'"]');
+      $variants = [];
+      foreach ($block?->querySelectorAll('[data-content-block-variant] input[type="radio"]') ?? [] as $radio)
+      {
+        $variants[] = trim((string) $block->querySelector('label[for="'.$radio->getAttribute('id').'"]')?->textContent);
+      }
+      // The name of the candidate: the last line of its tile (after its picto)
+      $candidate = array_filter(array_map('trim', explode("\n", (string) $html->querySelector('[data-content-block-candidate="ec:'.$this->ids['text'].'"]')?->textContent)));
+
+      return [
+        trim((string) $block?->querySelector('.content-block-block-name')?->textContent),
+        trim((string) $label?->textContent),
+        $variants,
+        (string) end($candidate),
+      ];
+    };
+
+    $this->login('root');
+    self::assertSame(['Text', 'Title', ['Simple', 'Wide'], 'Text'], $read(), 'en: the texts as typed.');
+
+    $user = $this->doctrine()->getRepository(User::class)->findOneBy(['username' => 'root']);
+    self::assertInstanceOf(User::class, $user);
+    $user->setLanguage('fr');
+    $this->save();
+    self::assertSame(['Texte', 'Titre', ['Simple', 'Large'], 'Texte'], $read(), 'fr: the translations, the text as typed without one.');
+  }
+
+  /**
    * testTheLabelOfAFieldCanBeHidden
    * A field with the option hideLabel: its label is only read by the screen readers in the editor of the blocks (class
    * visually-hidden), the title of a list too; the other labels are shown.
@@ -1179,6 +1286,27 @@ final class EditorTest extends AdminTestCase
     {
       $this->set($values, "[{$key}][values][{$this->ids[$field]}][content]", $content);
     }
+  }
+
+  /**
+   * addToHero
+   * The change of a submission that adds containers at the first level of the area "hero".
+   *
+   * @param list<string> $editorComponents keynames
+   *
+   * @return callable(list<array{string, string}>, string): void
+   */
+  private function addToHero(array $editorComponents): callable
+  {
+    return function (array &$values, string $html) use ($editorComponents): void {
+      foreach ($editorComponents as $index => $editorComponent)
+      {
+        foreach (self::formValues(self::prototype($html, 'ec:'.$this->ids[$editorComponent])) as [$name, $value])
+        {
+          $values[] = [str_replace(['[contentBlocks_master]', '[__block__]'], ['[contentBlocks_hero]', "[nhero000{$index}]"], $name), $value];
+        }
+      }
+    };
   }
 
   /**

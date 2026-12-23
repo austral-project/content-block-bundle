@@ -297,6 +297,8 @@ final class ContainerTest extends TestCase
     self::assertTrue($with->getDefinition(InUseExceptionListener::class)->hasTag('kernel.event_listener'));
     self::assertSame([['event' => 'austral.admin.configuration_check', 'method' => 'configurationCheck']], $with->getDefinition(AreasCheckListener::class)->getTag('kernel.event_listener'), 'The areas on the configuration page.');
     self::assertSame('%austral_content_block.areas%', $with->getDefinition(AreaRegistry::class)->getArgument('$areas'));
+    self::assertSame('%austral_content_block.area_limits%', $with->getDefinition(AreaRegistry::class)->getArgument('$limits'));
+    self::assertSame(AreaRegistry::class, (string) $with->getDefinition(PlacementRules::class)->getArgument('$areas'));
     self::assertSame('%kernel.debug%', $with->getDefinition(ContentBlockEditorType::class)->getArgument('$debug'), 'An area not declared: an exception in debug.');
     self::assertArrayHasKey(FieldFormBuilderInterface::class, $with->getAutoconfiguredInstanceof(), 'The builders of the application.');
     self::assertTrue($with->getAutoconfiguredInstanceof()[FieldFormBuilderInterface::class]->hasTag(FieldFormBuilderInterface::TAG));

@@ -156,7 +156,7 @@ final class AdminKernel extends Kernel
           'navigation_translate' => Entity\NavigationTranslate::class,
         ],
         'cache' => ['enabled' => true],
-        'areas' => ['WebPage' => ['sidebar']],
+        'areas' => ['WebPage' => ['sidebar' => null, 'hero' => ['containers' => ['hero'], 'max' => 1]]],
       ]);
       $container->loadFromExtension('austral_security', [
         'entities' => ['user' => User::class, 'role' => Role::class, 'group' => Group::class],

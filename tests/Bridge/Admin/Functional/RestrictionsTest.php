@@ -31,7 +31,7 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * The restrictions of the components ("where this component can be placed"): selects of the owner classes, of the
  * objects and the areas of the owner class (also loaded again by the module of the choices), of the containers; the
- * areas declared by austral_content_block.areas (AdminKernel: WebPage: [sidebar]), checked by the editors and on the
+ * areas declared by austral_content_block.areas (AdminKernel: WebPage, sidebar and hero), checked by the editors and on the
  * configuration page.
  */
 #[CoversClass(RestrictionChoices::class)]
@@ -79,9 +79,9 @@ final class RestrictionsTest extends AdminTestCase
     self::assertSame(['Contact' => $this->ids['contact'], 'Home' => $this->ids['home']], $choices->objects('WebPage'), 'By label.');
     self::assertSame([], $choices->objects('all'));
     self::assertSame([], $choices->objects('Unknown'));
-    self::assertSame(['master' => 'master', 'sidebar' => 'sidebar'], $choices->areas('WebPage'));
+    self::assertSame(['master' => 'master', 'sidebar' => 'sidebar', 'hero' => 'hero'], $choices->areas('WebPage'));
     self::assertSame(['master' => 'master'], $choices->areas('Library'), 'Not in the configuration: "master" only.');
-    self::assertSame(['master' => 'master', 'sidebar' => 'sidebar'], $choices->areas('all'));
+    self::assertSame(['master' => 'master', 'sidebar' => 'sidebar', 'hero' => 'hero'], $choices->areas('all'));
     self::assertSame(['Section (section)' => 'section'], $choices->containers());
   }
 
@@ -101,7 +101,7 @@ final class RestrictionsTest extends AdminTestCase
     self::assertSame([['value' => 'all', 'label' => 'All'], ['value' => $this->ids['contact'], 'label' => 'Contact'], ['value' => $this->ids['home'], 'label' => 'Home']], json_decode((string) $response->getContent(), true));
 
     $areas = json_decode((string) $this->request('GET', '/austral-admin/content-block-restriction-choices?kind=areas&owner=WebPage')->getContent(), true);
-    self::assertSame(['all', 'master', 'sidebar'], array_column($areas, 'value'));
+    self::assertSame(['all', 'master', 'sidebar', 'hero'], array_column($areas, 'value'));
     self::assertSame(404, $this->request('GET', '/austral-admin/content-block-restriction-choices?kind=unknown&owner=WebPage')->getStatusCode());
 
     $this->user('pager', 'admin', ['ROLE_PAGES', 'ROLE_CONTENT_BLOCK_RESTRICTION_CHOICES']);
@@ -227,7 +227,7 @@ final class RestrictionsTest extends AdminTestCase
       $checks[$check->key] = $check;
     }
 
-    self::assertSame(['master', 'sidebar'], $checks['areas.WebPage']->value ?? null);
+    self::assertSame(['master', 'sidebar', 'hero'], $checks['areas.WebPage']->value ?? null);
     self::assertSame(ConfigurationCheck::STATUS_WARNING, $checks['undeclared.WebPage.footer']->status ?? null, 'An area with blocks, not declared.');
     self::assertArrayNotHasKey('undeclared.WebPage.master', $checks);
   }

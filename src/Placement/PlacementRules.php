@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Placement;
 
+use Austral\ContentBlockBundle\Area\AreaRegistry;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
 
@@ -26,9 +27,11 @@ use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
  * 2. structure: the first level of an area is a container, a container is only at the
  *    first level, a block goes in a container or in a declared slot of a layout block;
  * 3. a Library is accessibleInContent and does not contain the place (loop);
- * 4. parent side, its "accepts" (the container's, or the slot's): {"categories": […], "components": […keynames],
- *    "layout": bool, "libraries": bool}; no category nor component: every block. A container accepts the layout
- *    blocks by default, a slot refuses them by default; the libraries are accepted by default;
+ * 4. parent side: at the first level, the containers accepted by the area (austral_content_block.areas, every
+ *    container by default; their maximum number: maxContainers()); below, its "accepts" (the container's, or the
+ *    slot's): {"categories": […], "components": […keynames], "layout": bool, "libraries": bool}; no category nor
+ *    component: every block. A container accepts the layout blocks by default, a slot refuses them by default; the
+ *    libraries are accepted by default;
  * 5. a layout block: at most austral_content_block.layout_max_depth layout blocks in each other;
  * 6. block side, its restrictions: [{"value": "<owner classname>:<all|owner id>", "condition": "include|exclude",
  *    "area": "<area|all>", "container": "<container keyname|all>"}]. "all" as classname matches every owner; the
@@ -50,10 +53,13 @@ class PlacementRules
   /**
    * PlacementRules constructor
    *
-   * @param int $layoutMaxDepth austral_content_block.layout_max_depth
+   * @param int          $layoutMaxDepth austral_content_block.layout_max_depth
+   * @param AreaRegistry $areas          limits of the areas
    */
-  public function __construct(private readonly int $layoutMaxDepth = 2)
-  {
+  public function __construct(
+    private readonly int $layoutMaxDepth = 2,
+    private readonly AreaRegistry $areas = new AreaRegistry(),
+  ) {
   }
 
   /**
@@ -73,6 +79,20 @@ class PlacementRules
       ?? ($this->restrictionsAllow($candidate->getRestrictions(), $context) ? null : PlacementDecision::REASON_RESTRICTION);
 
     return null === $reason ? PlacementDecision::allow() : PlacementDecision::refuse($reason);
+  }
+
+  /**
+   * maxContainers
+   * The maximum number of containers of an area, null without maximum. canPlace() does not count the blocks of the
+   * area: the editor does.
+   *
+   * @param ParentContext $context
+   *
+   * @return int|null
+   */
+  public function maxContainers(ParentContext $context): ?int
+  {
+    return $this->areas->limits($context->ownerClasses, $context->area)->max;
   }
 
   /**
@@ -123,7 +143,8 @@ class PlacementRules
 
   /**
    * parentReason
-   * The accepts of the parent, the layout blocks and their depth.
+   * The containers accepted by the area at its first level; below, the accepts of the parent, the layout blocks and
+   * their depth.
    *
    * @param EditorComponentInterface|LibraryInterface $candidate
    * @param ParentContext                             $context
@@ -134,7 +155,7 @@ class PlacementRules
   {
     if ($context->isRoot())
     {
-      return null;
+      return $this->areas->limits($context->ownerClasses, $context->area)->accepts($candidate->getKeyname()) ? null : PlacementDecision::REASON_NOT_ACCEPTED;
     }
     $accepts = $this->accepts($context);
     if (!$this->isAccepted($candidate, $accepts))

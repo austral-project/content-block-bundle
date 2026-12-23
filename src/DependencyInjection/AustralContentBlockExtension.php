@@ -116,10 +116,16 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
     {
       $container->setParameter("austral.entity.content_block.{$name}.class", $class);
     }
-    foreach (['channels', 'template_root', 'template_namespaces', 'breakpoints', 'categories', 'title_tags', 'areas', 'style_axes', 'layout_max_depth'] as $name)
+    foreach (['channels', 'template_root', 'template_namespaces', 'breakpoints', 'categories', 'title_tags', 'style_axes', 'layout_max_depth'] as $name)
     {
       $container->setParameter("austral_content_block.{$name}", $config[$name]);
     }
+    // The names of the areas, and the limits of those that have some
+    $container->setParameter('austral_content_block.areas', array_map(static fn (array $areas): array => array_map('strval', array_keys($areas)), $config['areas']));
+    $container->setParameter('austral_content_block.area_limits', array_filter(array_map(
+      static fn (array $areas): array => array_filter($areas, static fn (array $limits): bool => [] !== $limits['containers'] || null !== $limits['max']),
+      $config['areas'],
+    )));
     $container->setParameter('austral_content_block.cache.enabled', $config['cache']['enabled']);
     $container->setParameter('austral_content_block.embed.allowed_hosts', $config['embed']['allowed_hosts']);
     // Value classes of the cached trees: the ones of the bridges, completed by ValueClassesPass

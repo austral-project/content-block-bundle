@@ -38,6 +38,7 @@ services:
       $moduleAccess:         '@Austral\AdminBundle\Security\ModuleAccess'
       $urls:                 '@Austral\AdminBundle\Routing\AdminUrlGenerator'
       $restrictionMapper:    '@Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionMapper'
+      $texts:                '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts'
       $channels:             '%austral_content_block.channels%'
       $cacheEnabled:         '%austral_content_block.cache.enabled%'
       $categories:           '%austral_content_block.categories%'
@@ -108,11 +109,18 @@ services:
       - { name: austral.admin }
 
   ##### Editor of the blocks of an area (field ContentBlockField of the forms of the owners)
+  # The texts of the EditorComponents in the language of the interface (the first language: the texts as typed)
+  Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts:
+    arguments:
+      $translator: '@translator'
+      $languages:  '%austral_admin.languages.interface%'
+
   # Blocks and values (two queries), candidates (one query each, for the request), places of the candidates
   Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorStateFactory:
     arguments:
       $entityManager:  '@doctrine.orm.entity_manager'
       $placementRules: '@Austral\ContentBlockBundle\Placement\PlacementRules'
+      $texts:          '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts'
       $styleAxes:      '%austral_content_block.style_axes%'
       $breakpoints:    '%austral_content_block.breakpoints%'
       $fileGenerator:  '@?austral.entity_file.link.generator'
@@ -126,6 +134,7 @@ services:
       $placementRules: '@Austral\ContentBlockBundle\Placement\PlacementRules'
       $valueForms:     '@Austral\ContentBlockBundle\Bridge\Admin\Form\ValueFormFactory'
       $translator:     '@translator'
+      $texts:          '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts'
 
   Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorSaver:
     arguments:
@@ -175,6 +184,7 @@ services:
   Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockBlockType:
     arguments:
       $valueForms: '@Austral\ContentBlockBundle\Bridge\Admin\Form\ValueFormFactory'
+      $texts:      '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts'
     tags: [ form.type ]
 
   Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockRowsType:
@@ -209,6 +219,7 @@ services:
       $fieldTypes:    '@Austral\ContentBlockBundle\Field\FieldTypeRegistry'
       $builders:      '@Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormBuilderRegistry'
       $translator:    '@translator'
+      $texts:         '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts'
       $logger:        '@?logger'
 
   ##### Admin forms of the field types: the builders of the application (autoconfigured, priority 0) come before the
@@ -291,5 +302,6 @@ services:
       $moduleAccess: '@Austral\AdminBundle\Security\ModuleAccess'
       $urls:         '@Austral\AdminBundle\Routing\AdminUrlGenerator'
       $linkSelector: '@Austral\ContentBlockBundle\Link\Selector\LinkSelector'
+      $texts:        '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts'
     tags: [ twig.extension ]
 

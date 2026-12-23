@@ -20,7 +20,8 @@ use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockField;
 use Austral\ListBundle\Column\ValueColumn;
 
 /**
- * Admin of the pages of the functional tests: the editor of the blocks of the area "master".
+ * Admin of the pages of the functional tests: the editors of the blocks of the areas "master" and "hero"
+ * (limited to one container "hero", see AdminKernel).
  */
 class PageAdmin extends Admin
 {
@@ -37,6 +38,8 @@ class PageAdmin extends Admin
    */
   public function configureFormMapper(FormAdminEvent $event): void
   {
-    $event->getMapper()->addFieldset('general')->add(ContentBlockField::create('master'));
+    $event->getMapper()->addFieldset('general')
+      ->add(ContentBlockField::create('master'))
+      ->add(ContentBlockField::create('hero'));
   }
 }

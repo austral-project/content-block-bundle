@@ -17,7 +17,9 @@ import { Collection } from "@austral/design/components/form/fields/collection";
  * The page is rendered by the server; this component only moves the elements of the form and writes the hidden inputs
  * of the blocks (parent, slot, position, enabled, source), read again by the server when the form of the owner is
  * saved (one POST with its CSRF token). Every place offers only the candidates the server allows there
- * (data-content-block-places: keys of the candidates by place); the server checks them again.
+ * (data-content-block-places: keys of the candidates by place); the server checks them again. When the first level has
+ * its maximum number of containers (data-content-block-max), its buttons "add" and "duplicate" are hidden and a drop is
+ * refused.
  *
  * Key of a place: "root" for the first level, else "<keyname of the container above>|<id of the EditorComponent of the
  * parent block>|<slot>|<number of layout blocks above, the parent included>" (EditorState::placeKey()).
@@ -48,6 +50,7 @@ export default class ContentBlockEditor extends abstractComponent {
   create() {
     this.places = ContentBlockEditor.json(this.element.getAttribute("data-content-block-places"), {});
     this.labels = ContentBlockEditor.json(this.element.getAttribute("data-content-block-labels"), {});
+    this.max = parseInt(this.element.getAttribute("data-content-block-max") ?? "", 10) || null;
     this.live = this.element.querySelector("[data-content-block-live]");
     this.addPanel = this.element.querySelector("[data-content-block-panel='add']");
     // The aside "add" at the end of the page: fixed on the left over the layout of the admin, whatever the containers
@@ -338,7 +341,7 @@ export default class ContentBlockEditor extends abstractComponent {
   }
 
   addCandidate(type) {
-    if (!this.target) {
+    if (!this.target || this.isFull(this.target.zone)) {
       return;
     }
     const block = this.createBlock(type, this.target.zone, this.target.index);
@@ -836,16 +839,16 @@ export default class ContentBlockEditor extends abstractComponent {
   }
 
   /**
-   * A block or a candidate enters a place: refused when the place does not allow it, is not of this editor, or is
-   * inside the block itself.
+   * A block or a candidate enters a place: refused when the place does not allow it, is full, is not of this editor, or
+   * is inside the block itself.
    */
   onSortableMove(event) {
-    const {item, to} = event.detail;
+    const {item, from, to} = event.detail;
     const type = ContentBlockEditor.draggedType(item);
     if (type === null || !to?.hasAttribute("data-content-block-zone")) {
       return;
     }
-    if (!this.element.contains(to) || item.contains(to) || !(this.places[this.placeKey(to)] || []).includes(type)) {
+    if (!this.element.contains(to) || item.contains(to) || (from !== to && this.isFull(to)) || !(this.places[this.placeKey(to)] || []).includes(type)) {
       event.preventDefault();
     }
   }
@@ -899,6 +902,13 @@ export default class ContentBlockEditor extends abstractComponent {
   /* ---------- Structure ---------- */
 
   /**
+   * The first level of the area has its maximum number of containers (never the other places).
+   */
+  isFull(zone) {
+    return this.max !== null && zone.getAttribute("data-parent") === "" && ContentBlockEditor.blocksOf(zone).length >= this.max;
+  }
+
+  /**
    * The key of a place (see the class).
    */
   placeKey(zone) {
@@ -922,21 +932,41 @@ export default class ContentBlockEditor extends abstractComponent {
   }
 
   /**
-   * Writes the parent, slot and position of every block from its place in the page, and the insertion buttons.
+   * Writes the parent, slot and position of every block from its place in the page, and the insertion buttons; the
+   * buttons that add a container are hidden when the first level is full.
    */
   refresh() {
     this.writeStructure();
     this.element.querySelectorAll("[data-content-block-zone]").forEach((zone) => {
       zone.querySelectorAll(":scope > .content-block-insert").forEach((button) => button.remove());
       ContentBlockEditor.blocksOf(zone).forEach((block, index) => {
-        const button = index > 0 ? this.insertButton(zone, index) : null;
+        const button = index > 0 && !this.isFull(zone) ? this.insertButton(zone, index) : null;
         if (button) {
           block.before(button);
         }
       });
       zone.classList.toggle("is-empty", ContentBlockEditor.blocksOf(zone).length === 0);
     });
+    this.refreshMax();
     this.element.querySelectorAll("[data-content-block-rows]").forEach((rows) => this.refreshRows(rows));
+  }
+
+  refreshMax() {
+    const zone = this.element.querySelector(":scope > [data-content-block-zone]");
+    if (this.max === null || !zone) {
+      return;
+    }
+    const full = this.isFull(zone);
+    const footer = this.element.querySelector(":scope > .content-block-editor-footer");
+    if (footer) {
+      footer.hidden = full;
+    }
+    ContentBlockEditor.blocksOf(zone).forEach((block) => {
+      const button = ContentBlockEditor.ownPart(block).querySelector("[data-content-block-duplicate]");
+      if (button) {
+        button.hidden = full;
+      }
+    });
   }
 
   writeStructure() {

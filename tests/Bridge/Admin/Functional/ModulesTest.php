@@ -505,8 +505,9 @@ final class ModulesTest extends AdminTestCase
     $prototype = self::fieldPrototype($html, 'group');
     self::assertNotNull($prototype->querySelector('[data-content-block-field-children="__field__"]'), 'The place of the children of a new group: its key.');
     self::assertNotNull($prototype->querySelector('[data-content-block-field-add="__field__"]'));
-    // Limit raised from 600 000 (18/12/2026): buttons - / + of the numbers and switchers in every prototype
-    self::assertLessThan(650000, \strlen($html), 'The page stays small: one prototype by type, no nesting.');
+    // Limit raised from 600 000 (18/12/2026): buttons - / + of the numbers and switchers in every prototype; from
+    // 650 000 (23/12/2026): the name in the other languages of the interface in every prototype
+    self::assertLessThan(700000, \strlen($html), 'The page stays small: one prototype by type, no nesting.');
   }
 
   /**
@@ -625,6 +626,45 @@ final class ModulesTest extends AdminTestCase
   }
 
   /**
+   * testTheTextsAreSavedInTheOtherLanguages
+   * The name of the component, the labels of its variants, the name of a field and the labels of its choices in the
+   * other languages of the interface (en, fr: fr): stored in the column translations, shown again by the edit form. A
+   * choice without label or with a value that is not one of the choices is left out.
+   *
+   * @return void
+   */
+  public function testTheTextsAreSavedInTheOtherLanguages(): void
+  {
+    $this->login('root');
+    $response = $this->createComponent('Align', [
+      'nAlign' => ['position' => '0', 'parent' => '', 'name' => 'Alignment', 'name_fr' => 'Alignement', 'keyname' => 'align', 'type' => 'choice', 'optionChoices' => "left: Left\nright: Right", 'optionChoices_fr' => "left: Gauche\nright\nunknown: Inconnu"],
+    ], [
+      'form[name_fr]' => 'Alignement du texte',
+      'form[variants][0][position]' => '0',
+      'form[variants][0][keyname]' => 'wide',
+      'form[variants][0][label]' => 'Wide',
+      'form[variants][0][label_fr]' => 'Large',
+      'form[variants][1][position]' => '1',
+      'form[variants][1][keyname]' => 'small',
+      'form[variants][1][label]' => 'Small',
+    ]);
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+
+    $component = $this->doctrine()->getRepository(EditorComponent::class)->findOneBy(['name' => 'Align']);
+    self::assertInstanceOf(EditorComponent::class, $component);
+    self::assertSame(['fr' => ['name' => 'Alignement du texte', 'variants' => ['wide' => 'Large']]], $component->getTranslations());
+    $field = $component->getRootFields()[0];
+    self::assertSame(['fr' => ['name' => 'Alignement', 'choices' => ['left' => 'Gauche']]], $field->getTranslations());
+
+    $form = self::html($this->request('GET', "/austral-admin/content-block/editor/{$component->getId()}/edit"))->querySelector('form#austral-admin-form');
+    self::assertNotNull($form);
+    self::assertSame('Alignement du texte', $form->querySelector('input[name="form[name_fr]"]')?->getAttribute('value'));
+    self::assertSame('Large', $form->querySelector('input[name="form[variants][0][label_fr]"]')?->getAttribute('value'));
+    self::assertSame('Alignement', $form->querySelector('input[name$="[name_fr]"][name^="form[fields]"]')?->getAttribute('value'));
+    self::assertSame('left: Gauche', trim((string) $form->querySelector('textarea[name$="[optionChoices_fr]"][name^="form[fields]"]')?->textContent));
+  }
+
+  /**
    * testTheTreeIsValidated
    * A parent that is not a group or a list of the collection, a cycle, a tree too deep: refused.
    *
@@ -728,10 +768,11 @@ final class ModulesTest extends AdminTestCase
    *
    * @param string                               $name
    * @param array<string, array<string, string>> $fields the inputs by path of the field below form[fields] ("nA][children][nB")
+   * @param array<string, string>                $inputs other inputs of the form, by name
    *
    * @return \Symfony\Component\HttpFoundation\Response
    */
-  private function createComponent(string $name, array $fields): \Symfony\Component\HttpFoundation\Response
+  private function createComponent(string $name, array $fields, array $inputs = []): \Symfony\Component\HttpFoundation\Response
   {
     $url = '/austral-admin/content-block/editor/new';
     $form = self::html($this->request('GET', $url))->querySelector('form#austral-admin-form');
@@ -743,8 +784,13 @@ final class ModulesTest extends AdminTestCase
       {
         'form[name]' => $name,
         'form[category]' => 'layout',
-        default => $value,
+        default => $inputs[$input] ?? $value,
       }];
+      unset($inputs[$input]);
+    }
+    foreach ($inputs as $input => $value)
+    {
+      $values[] = [$input, $value];
     }
     foreach ($fields as $path => $inputs)
     {

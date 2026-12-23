@@ -29,6 +29,8 @@ use Doctrine\Common\Collections\Collection;
  *   styleAxes:    {"align": {"values": {"left": "Left", "center": "Center"}, "default": "left"}}
  *   accepts:      {"categories": ["default"], "components": ["title", "text"], "layout": false} (empty: all)
  *   restrictions: [{"value": "Page:all", "condition": "include", "area": "all"}]
+ *   translations: {"fr": {"name": "Titre", "variants": {"simple": "Simple"}}} (the texts of the admin in the languages of
+ *                 the interface other than the first one: the name and the variants as typed are in the first one)
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -389,4 +391,21 @@ interface EditorComponentInterface
    * @return $this
    */
   public function setRenderCache(bool $renderCache): static;
+
+  /**
+   * getTranslations
+   * The name and the labels of the variants in the other languages of the interface of the admin, by language.
+   *
+   * @return array<string, array{name?: string, variants?: array<string, string>}>
+   */
+  public function getTranslations(): array;
+
+  /**
+   * setTranslations
+   *
+   * @param array<string, array{name?: string, variants?: array<string, string>}> $translations
+   *
+   * @return $this
+   */
+  public function setTranslations(array $translations): static;
 }

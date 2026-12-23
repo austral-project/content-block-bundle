@@ -112,6 +112,12 @@ abstract class EditorComponentType extends Entity implements EditorComponentType
   protected bool $isRequired = false;
 
   /**
+   * @var array<string, array{name?: string, choices?: array<string, string>}>|null null for a row added before the column (no translation)
+   */
+  #[ORM\Column(name: 'translations', type: 'json', nullable: true)]
+  protected ?array $translations = [];
+
+  /**
    * EditorComponentType constructor
    */
   public function __construct()
@@ -339,6 +345,24 @@ abstract class EditorComponentType extends Entity implements EditorComponentType
   public function setIsRequired(bool $isRequired): static
   {
     $this->isRequired = $isRequired;
+
+    return $this;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getTranslations(): array
+  {
+    return $this->translations ?? [];
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function setTranslations(array $translations): static
+  {
+    $this->translations = $translations;
 
     return $this;
   }

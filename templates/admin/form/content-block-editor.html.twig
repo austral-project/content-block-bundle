@@ -9,7 +9,8 @@
  #
  # Structure (data-* attributes read by the component):
  # - [data-content-block-editor]: the editor, its places (keys of the candidates allowed by place) in
- #   data-content-block-places; [data-content-block-zone]: a place where blocks go (first level, container, slot of a
+ #   data-content-block-places, the maximum number of its containers in data-content-block-max (only when the area has
+ #   one); [data-content-block-zone]: a place where blocks go (first level, container, slot of a
  #   layout block: data-parent = key of the parent block, data-slot, data-parent-component = id of its EditorComponent),
  #   a sortable list of design-bundle (group "content-block", its handle [data-content-block-handle]);
  #   the zone of a slot is in the values of its layout block, after the fields of its group (a group that can receive
@@ -52,6 +53,7 @@
       {%- set add_label = 'content_block.editor.add_container'|trans({}, 'austral') -%}
       <div class="content-block-editor" id="{{ id }}" data-content-block-editor="{{ id }}" data-content-block-collapse-all-scope=""
         data-content-block-places="{{ state.placements|json_encode }}"
+        {% if state.maxContainers is not null %}data-content-block-max="{{ state.maxContainers }}"{% endif %}
         data-content-block-labels="{{ {
           add_block: 'content_block.editor.add_block'|trans({}, 'austral'),
           link_none: 'content_block.editor.link.none'|trans({}, 'austral'),
@@ -118,7 +120,7 @@
   {%- set element = tag|default('div') -%}
   <{{ element }} class="content-block-rows{{ form.vars.content_block_group ? ' is-group is-direction-' ~ form.vars.content_block_direction }}{{ slot_zone is not null ? ' is-slot' }}{{ row_attr['data-field-type'] is defined ? ' content-block-field-' ~ row_attr['data-field-type'] }}" data-content-block-rows="{{ form.vars.content_block_prototype_name }}" data-max="{{ form.vars.content_block_max }}"{% for name, value in row_attr %} {{ name }}="{{ value }}"{% endfor %}>
     {%- if form.vars.content_block_group -%}
-      <twig:Austral:Title htmlTag="h4" size="sm" value="{{ (field.name)|e }}" {{ ...(form.vars.content_block_show_label ? {} : {class: 'visually-hidden'}) }}/>
+      <twig:Austral:Title htmlTag="h4" size="sm" value="{{ austral_content_block_name(field)|e }}" {{ ...(form.vars.content_block_show_label ? {} : {class: 'visually-hidden'}) }}/>
       {{- form_errors(form) -}}
       <ol class="content-block-rows-list" data-content-block-rows-list="">
         {%- for row in form -%}
@@ -137,7 +139,7 @@
       {#- In the row of a collection of the design system (Austral:Form:Row, type collection: its styles, the handle and
        # the button "delete" of the entries shown on hover), its label the name of the field -#}
       <twig:Austral:Form:Row tag="div" name="{{ form.vars.name }}" typeField="collection">
-        <twig:block name="label_external"><twig:Austral:Form:Label tag="span" entitled="{{ field.name }}" class="content-block-rows-label{{ form.vars.content_block_show_label ? '' : ' visually-hidden' }}"/></twig:block>
+        <twig:block name="label_external"><twig:Austral:Form:Label tag="span" entitled="{{ austral_content_block_name(field) }}" class="content-block-rows-label{{ form.vars.content_block_show_label ? '' : ' visually-hidden' }}"/></twig:block>
         <twig:block name="field">
           <twig:Austral:Form:Fields:Collection id="{{ form.vars.id }}" name="{{ form.vars.id }}" sortable="{{ true }}" addLabel="{{ 'content_block.editor.add_row'|trans({}, 'austral') }}" templates="{{ templates }}" prototypeName="{{ form.vars.content_block_prototype_name }}" hasEntries="{{ form|length > 0 }}" keyPrefix="n" max="{{ form.vars.content_block_max }}">
             <twig:block name="entries">{{- rows_html -}}</twig:block>
@@ -329,7 +331,7 @@
 {% macro slot_zone(field, zone) -%}
   {%- import _self as editor -%}
   {%- set slot = field.keyname -%}
-  {%- set label = field.name ?: slot -%}
+  {%- set label = austral_content_block_name(field) ?: slot -%}
   <section class="content-block-slot" aria-label="{{ label }}">
     <div class="content-block-zone" data-content-block-zone="" data-sortable="" data-sortable-group="content-block" data-sortable-draggable="[data-content-block-block]" data-sortable-handle="[data-content-block-handle]" data-sortable-multi-drag="false" data-parent="{{ zone.key }}" data-slot="{{ slot }}" data-parent-component="{{ zone.component.id }}" role="list" aria-label="{{ label }}">
       {%- for child in zone.tree[zone.key][slot]|default([]) -%}

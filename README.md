@@ -85,7 +85,9 @@ austral_content_block:
     slider: { label: Sliders }    # (example) a category of the project
   title_tags: [h1, h2, h3, h4, h5, h6, p, span]  # tags offered for the option "tags" of a field "title"
   areas:                          # areas of the content blocks by short class name of the owner; "master" always
-    Page: [sidebar, footer]
+    Page:
+      sidebar: ~                  # without limits (a list of names also works: Page: [sidebar, footer])
+      hero: { containers: [hero-banner], max: 1 }
   style_axes:                     # catalogue of the style axes
     align: { responsive: true, values: [left, center, right] }
     border: { responsive: false, values: [none, thin] }
@@ -109,6 +111,7 @@ austral_content_block:
 - `categories`: the categories of the components (lowercase letters, digits, `_` and `-`), with a label for the admin (a translation key of the domain `austral` or a text, the name by default). Merged with the defaults `container`, `text`, `media`, `layout`, `other` (labels `content_block.categories.<name>`): a project adds a category or changes a label. They are the choices of the category of a component, the groups of the panel "add a block" of the editor and the choices of the categories accepted by a slot.
 - `title_tags`: the HTML tags offered in the admin for the option `tags` of a field `title`, as checkboxes, in this order (default `h1` to `h6`, `p`, `span`). Each one is a tag of `Title::TAGS` (`h1` to `h6`, `p`, `span`, `div`, `strong`); the list of the project replaces the default one. The tags checked are saved in this order and the first one is the tag by default; none checked: `h2` to `h6`, `p` and `span`.
 - `areas`: the areas other than `master` (always declared) that the Admins give to `ContentBlockField::create()`, by short class name of the owner (letters, digits, `_` and `-`); the lists of several files are added together. They are the choices of the area of a restriction. With `kernel.debug`, the editor of an area that is not declared for its owner (or for its master class, for a translation) throws a `\LogicException`; otherwise a warning is logged and the editor is shown. The page "Configuration status" lists the declared areas and warns about the areas that have blocks but are not declared.
+  An area can limit its first level: `containers`, the keynames of the containers it accepts (every container by default; the list of a later file replaces the one of an earlier file), and `max`, their maximum number (no maximum by default). The editor offers only these containers and hides its buttons "add" and "duplicate" when the area is full; the server checks a container added or moved again. The containers already in the area are not checked: a limit added later does not block the save. `containers` does not reserve a container to the area: to refuse it in the other areas, add a restriction to its component (see [Placement rules](#placement-rules)).
 - `style_axes`: merged with the default axes, key by key. A project adds an axis, changes the values of a default axis (the other keys are kept), or removes a default axis with `enabled: false`. An enabled axis without values is refused (`values: []` included). The default axes:
 
   | Axis | Responsive | Values |
@@ -130,7 +133,7 @@ austral_content_block:
 - `embed.allowed_hosts`: host names only (no scheme, path, port or wildcard). The list replaces the default one: `www.youtube.com`, `youtube.com`, `youtu.be`, `www.youtube-nocookie.com`, `youtube-nocookie.com`, `vimeo.com`, `player.vimeo.com`, `www.google.com`, `www.openstreetmap.org`. It is also the list of the hosts of the HLS streams and video files given by an https URL: add the host of your media or of your CDN.
 - `wysiwyg.sanitizer`: the service id of a `Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface` (for example one of `framework.html_sanitizer.sanitizers`) used to clean the wysiwyg texts at render. Default `null`: the rule `html` of entity-bundle.
 
-The values are exposed as container parameters: `austral_content_block.channels`, `.template_root`, `.template_namespaces`, `.breakpoints`, `.categories`, `.title_tags`, `.areas`, `.style_axes`, `.layout_max_depth`, `.cache.enabled`, `.embed.allowed_hosts`, and `austral.entity.content_block.<name>.class` for each entity.
+The values are exposed as container parameters: `austral_content_block.channels`, `.template_root`, `.template_namespaces`, `.breakpoints`, `.categories`, `.title_tags`, `.areas` (names of the areas), `.area_limits` (the areas that have limits), `.style_axes`, `.layout_max_depth`, `.cache.enabled`, `.embed.allowed_hosts`, and `austral.entity.content_block.<name>.class` for each entity.
 
 The images of the `EditorComponent` and `LibraryTranslate` entities use the upload rule `editor_component` of entity-file-bundle (8M, JPEG, PNG, GIF, SVG): change it in `austral_entity_file.uploads.editor_component`. The image of a value (`ComponentValue`) uses the default rule `default_image` of entity-file-bundle: public. The file of a value (the documents) uses the rule `content_block_file` of the bundle (100M, the MIME types of `default_file`), **private**: it is stored in `austral_entity_file.private.path` and sent by entity-file-bundle after a vote on `AUSTRAL_FILE_ACCESS`. The bundle answers the event `austral.entity_file.file_owner` with the owner of the block (and its master for a translation). With seo-bundle (voter `AUSTRAL_FILE_ACCESS`), a document of a block is open to everyone when the page that carries the block has a published and public URL; when this URL is protected, the rules of the page apply (its role, or its password once unlocked); for a draft, an unpublished URL or a page without URL, only the users with the role `austral_entity_file.private.access_role` of entity-file-bundle open it. A translation is judged on the URL of its own language. A document of a library or a navigation is open to everyone, even when the library or the navigation is placed on a protected page. Without seo-bundle (or another voter of the application), only the users with `austral_entity_file.private.access_role` can open them: keep the documents public in this case:
 
@@ -469,7 +472,7 @@ $block->getStyles();                                // ['align' => ['base' => 'c
 1. the component is enabled and has a template for the channel of the owner;
 2. the first level of an area is a container, a container is only at the first level, a block goes in a container or in a slot of a layout block. A slot is a field of type `group` of the layout component with the option `slot` (not in a list): its keyname is the name of the slot, its option `accepts` what it accepts (`EditorComponent::getSlots()`); a block in a slot that no group declares is not rendered;
 3. a library is `accessibleInContent` and does not contain the place;
-4. the `accepts` of the container or of the slot: `{"categories": […], "components": […], "layout": bool, "libraries": bool}`; a slot refuses the layout blocks by default;
+4. at the first level, the `containers` of the area (`austral_content_block.areas`); below, the `accepts` of the container or of the slot: `{"categories": […], "components": […], "layout": bool, "libraries": bool}`; a slot refuses the layout blocks by default;
 5. at most `layout_max_depth` layout blocks in each other;
 6. the restrictions of the component: `[{"value": "<owner class>:<all|id>", "condition": "include|exclude", "area": "<area|all>", "container": "<container keyname|all>"}]`; the class of a translation also matches its master.
 
@@ -649,6 +652,7 @@ The form of an `EditorComponent`:
 - on the right: the state, "Container" and "Keep the render in cache";
 - a template by render channel: a path for a channel of format `html`, a switch for a channel of format `json`;
 - the variants, one of them the default;
+- the texts in the other languages of the interface of the admin (`austral_admin.languages.interface`): the name, the label of each variant (its code before the input), and in the form of a field its name and the labels of its choices. The texts as typed are in the first language; a text without translation is shown as typed (see [Texts of the components](#texts-of-the-components));
 - the style axes: the axes of `style_axes`, their allowed values and **one** default value;
 - "Allowed content", what a container accepts (shown when "Container" is "yes");
 - "Where this component can be placed": the restrictions (include / exclude, by owner class, area, container);
@@ -660,6 +664,10 @@ The form of an `EditorComponent`:
 "Used by" lists the owners of its blocks, their area and a link to their edit page. A component (or a library) still used is not deleted: a translated message, and the user goes back to the list.
 
 When the cache of the blocks is enabled and the user has the role of the cache module, the list of the components has the button "Clear the cache of the blocks" (POST and CSRF token; a GET is refused with a 405).
+
+### Texts of the components
+
+The texts of an `EditorComponent` shown in the editor of the blocks (its name, the labels of its variants) and of its fields (their names, the labels of the choices of a field `choice`) follow the language of the interface of the user. They are typed in the first language of `austral_admin.languages.interface`; the other languages are in the JSON column `translations` of the entity (`{"fr": {"name": "Titre", "variants": {"wide": "Large"}}}`, `{"fr": {"name": "Alignement", "choices": {"left": "Gauche"}}}`), a text without translation stays as typed. `EditorTexts` (`Bridge\Admin\Editor`) gives them; in Twig, `austral_content_block_name(component or field)`. The site is not concerned: these are texts of the admin.
 
 ### Field forms
 

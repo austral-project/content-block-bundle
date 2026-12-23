@@ -39,12 +39,14 @@ final readonly class FieldFormContext
    * @param FieldTypeInterface           $type
    * @param array<string, mixed>         $options options of the field resolved by its type
    * @param ComponentValueInterface      $value   value edited by the form
+   * @param string|null                  $name    name of the field in the language of the interface (EditorTexts)
    */
   public function __construct(
     public EditorComponentTypeInterface $field,
     public FieldTypeInterface $type,
     public array $options,
     public ComponentValueInterface $value,
+    public ?string $name = null,
   ) {
   }
 
@@ -88,13 +90,14 @@ final readonly class FieldFormContext
 
   /**
    * label
-   * The name of the field given in the EditorComponent (not a translation key).
+   * The name of the field given in the EditorComponent, in the language of the interface when it is given (not a
+   * translation key).
    *
    * @return string
    */
   public function label(): string
   {
-    return (string) ($this->field->getName() ?? $this->field->getKeyname() ?? '');
+    return (string) ($this->name ?? $this->field->getName() ?? $this->field->getKeyname() ?? '');
   }
 
   /**

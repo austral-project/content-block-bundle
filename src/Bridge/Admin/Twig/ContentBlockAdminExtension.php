@@ -19,7 +19,10 @@ use Austral\AdminBundle\Routing\AdminUrlGenerator;
 use Austral\AdminBundle\Security\ModuleAccess;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockPreviewAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\LinkSelectorAdmin;
+use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts;
 use Austral\ContentBlockBundle\Bridge\Admin\Module\AdminModules;
+use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
+use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
 use Austral\ContentBlockBundle\Link\Selector\LinkSelector;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
@@ -34,7 +37,8 @@ use Twig\TwigFunction;
  * - austral_content_block_link_selector_url(): the URL of the selector of the internal links when the user has the
  *   role of the module content-block-link-selector, null otherwise (no selector);
  * - austral_content_block_link_label(key): the label of the target of an internal link ("<short classname>:<id>"),
- *   null when no provider of the selector knows it.
+ *   null when no provider of the selector knows it;
+ * - austral_content_block_name(model): the name of an EditorComponent or of a field in the language of the interface.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -47,12 +51,14 @@ final class ContentBlockAdminExtension extends AbstractExtension
    * @param ModuleAccess      $moduleAccess
    * @param AdminUrlGenerator $urls
    * @param LinkSelector      $linkSelector
+   * @param EditorTexts       $texts
    */
   public function __construct(
     private readonly ModuleRegistry $modules,
     private readonly ModuleAccess $moduleAccess,
     private readonly AdminUrlGenerator $urls,
     private readonly LinkSelector $linkSelector,
+    private readonly EditorTexts $texts,
   ) {
   }
 
@@ -65,7 +71,21 @@ final class ContentBlockAdminExtension extends AbstractExtension
       new TwigFunction('austral_content_block_preview_url', $this->previewUrl(...)),
       new TwigFunction('austral_content_block_link_selector_url', $this->linkSelectorUrl(...)),
       new TwigFunction('austral_content_block_link_label', $this->linkLabel(...)),
+      new TwigFunction('austral_content_block_name', $this->name(...)),
     ];
+  }
+
+  /**
+   * name
+   * The name of an EditorComponent or of a field in the language of the interface (EditorTexts).
+   *
+   * @param EditorComponentInterface|EditorComponentTypeInterface $model
+   *
+   * @return string
+   */
+  public function name(EditorComponentInterface|EditorComponentTypeInterface $model): string
+  {
+    return $this->texts->name($model);
   }
 
   /**

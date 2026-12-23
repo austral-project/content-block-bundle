@@ -8,5 +8,5 @@
  # EditorComponentType), row_attr (the variants of the field, read by the editor), form, austral.
  #}
 <li class="content-block-separate content-block-field-separate"{% for name, value in row_attr %} {{ name }}="{{ value }}"{% endfor %}>
-  <twig:Austral:Title htmlTag="h4" size="xs" value="{{ (field.name)|e }}"/>
+  <twig:Austral:Title htmlTag="h4" size="xs" value="{{ austral_content_block_name(field)|e }}"/>
 </li>

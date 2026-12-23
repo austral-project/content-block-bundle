@@ -19,7 +19,8 @@ use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
  * Austral Area Registry.
  *
  * The areas of the owners declared in the configuration (austral_content_block.areas), by short classname of the
- * owner. The area "master" (ComponentsInterface::DEFAULT_AREA) is always declared.
+ * owner. The area "master" (ComponentsInterface::DEFAULT_AREA) is always declared. An area can limit the containers of
+ * its first level (AreaLimits).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -28,10 +29,13 @@ class AreaRegistry
   /**
    * AreaRegistry constructor
    *
-   * @param array<string, list<string>> $areas areas by short classname of the owner (configuration)
+   * @param array<string, list<string>>                                                  $areas  areas by short classname of the owner (configuration)
+   * @param array<string, array<string, array{containers: list<string>, max: int|null}>> $limits limits of the areas that have some, by short classname of the owner and area
    */
-  public function __construct(private readonly array $areas = [])
-  {
+  public function __construct(
+    private readonly array $areas = [],
+    private readonly array $limits = [],
+  ) {
   }
 
   /**
@@ -99,5 +103,28 @@ class AreaRegistry
     }
 
     return false;
+  }
+
+  /**
+   * limits
+   * The limits of an area: those of the first class of the owner that has some (its class, the class of its master).
+   *
+   * @param list<string> $owners short classnames
+   * @param string       $area
+   *
+   * @return AreaLimits
+   */
+  public function limits(array $owners, string $area): AreaLimits
+  {
+    foreach ($owners as $owner)
+    {
+      $limits = $this->limits[$owner][$area] ?? null;
+      if (null !== $limits)
+      {
+        return new AreaLimits($limits['containers'], $limits['max']);
+      }
+    }
+
+    return new AreaLimits();
   }
 }

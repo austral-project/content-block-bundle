@@ -185,7 +185,25 @@ final class ConfigurationTest extends TestCase
   {
     $config = self::process([['areas' => ['Page' => ['sidebar']]], ['areas' => ['Page' => [' footer ', 'footer'], 'Service' => ['aside']]]]);
 
-    self::assertSame(['Page' => ['sidebar', 'footer'], 'Service' => ['aside']], $config['areas'], 'The areas of an owner of several files are added.');
+    self::assertSame(['Page' => ['sidebar', 'footer'], 'Service' => ['aside']], array_map(array_keys(...), $config['areas']), 'The areas of an owner of several files are added.');
+    self::assertSame(['containers' => [], 'max' => null], $config['areas']['Page']['sidebar'], 'No limit by default.');
+  }
+
+  /**
+   * testTheLimitsOfTheAreas
+   * An area is declared in a list or with its limits; the limits of a later file replace those of an earlier one.
+   *
+   * @return void
+   */
+  public function testTheLimitsOfTheAreas(): void
+  {
+    $config = self::process([
+      ['areas' => ['Page' => ['hero' => ['containers' => ['hero-banner'], 'max' => 1], 'side-bar' => null]]],
+      ['areas' => ['Page' => ['hero' => ['containers' => ['hero', 'slider']]]]],
+      ['areas' => ['Page' => ['hero']]],
+    ]);
+
+    self::assertSame(['hero' => ['containers' => ['hero', 'slider'], 'max' => 1], 'side-bar' => ['containers' => [], 'max' => null]], $config['areas']['Page']);
   }
 
   /**
@@ -315,6 +333,8 @@ final class ConfigurationTest extends TestCase
     yield 'title tag not allowed' => [['title_tags' => ['h2', 'script']], '"austral_content_block.title_tags" is a non empty list of the tags h1, h2, h3, h4, h5, h6, p, span, div, strong'];
     yield 'empty title tags' => [['title_tags' => []], '"austral_content_block.title_tags" is a non empty list of the tags'];
     yield 'area with a space' => [['areas' => ['Page' => ['side bar']]], 'The areas of "austral_content_block.areas" are names'];
+    yield 'area with limits and a space' => [['areas' => ['Page' => ['side bar' => ['max' => 1]]]], 'The areas of "austral_content_block.areas" are names'];
+    yield 'maximum 0' => [['areas' => ['Page' => ['hero' => ['max' => 0]]]], 'The value 0 is too small for path "austral_content_block.areas.Page.hero.max"'];
     yield 'owner not a classname' => [['areas' => ['App\\Entity\\Page' => ['sidebar']]], 'The keys of "austral_content_block.areas" are short classnames'];
     yield 'unknown option' => [['unknown' => true], 'Unrecognized option "unknown" under "austral_content_block"'];
   }

@@ -33,8 +33,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * - structure: the parent of a block is a block of the editor, a container or a layout block, without loop; the
  *   blocks added or moved (parent or slot changed) are checked by the PlacementRules from the first level of the area
  *   through their ancestors (a block outside a container, a slot that does not exist, a block not accepted, a
- *   restriction, a channel without template, the depth of the layout blocks…); the blocks that did not move are not
- *   checked again, so that a rule changed later does not block the save of the page;
+ *   restriction, a channel without template, the depth of the layout blocks, more containers than the maximum of the
+ *   area…); the blocks that did not move are not checked again, so that a rule changed later does not block the save
+ *   of the page;
  * - settings: the anchor (an id: letters, digits, "_", ":", ".", "-", starting with a letter) and the CSS classes;
  * - values: a required field visible in the variant of the block has a value.
  *
@@ -56,11 +57,13 @@ class EditorValidator
    * @param PlacementRules      $placementRules
    * @param ValueFormFactory    $valueForms
    * @param TranslatorInterface $translator
+   * @param EditorTexts         $texts          names of the fields in the language of the interface
    */
   public function __construct(
     private readonly PlacementRules $placementRules,
     private readonly ValueFormFactory $valueForms,
     private readonly TranslatorInterface $translator,
+    private readonly EditorTexts $texts,
   ) {
   }
 
@@ -128,8 +131,16 @@ class EditorValidator
       $context = $context->withParent($ancestor->editorComponent, $submission->entries[$childKey]['slot']);
     }
     $decision = $this->placementRules->canPlace($model, $context);
+    if (!$decision->allowed)
+    {
+      return [$this->placementError((string) $decision->reason, $block)];
+    }
+    if ([] === $ancestors && null !== $state->maxContainers && \count($submission->children('')) > $state->maxContainers)
+    {
+      return [$this->placementError(PlacementDecision::REASON_MAX_CONTAINERS, $block)];
+    }
 
-    return $decision->allowed ? [] : [$this->placementError((string) $decision->reason, $block)];
+    return [];
   }
 
   /**
@@ -191,7 +202,7 @@ class EditorValidator
       $resolved = $type->resolve($value, new FieldContext($field, $this->valueForms->options($type, $field), $variant));
       if (null === $resolved || '' === $resolved || [] === $resolved)
       {
-        $valueForm->addError(new FormError($this->translator->trans('content_block.editor.errors.required', ['%name%' => (string) $field->getName()], 'austral')));
+        $valueForm->addError(new FormError($this->translator->trans('content_block.editor.errors.required', ['%name%' => $this->texts->name($field)], 'austral')));
         $valid = false;
       }
     }

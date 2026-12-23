@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Tests\Placement;
 
+use Austral\ContentBlockBundle\Area\AreaRegistry;
 use Austral\ContentBlockBundle\Field\Type\GroupType;
 use Austral\ContentBlockBundle\Placement\ParentContext;
 use Austral\ContentBlockBundle\Placement\PlacementDecision;
@@ -71,6 +72,28 @@ final class PlacementRulesTest extends TestCase
     self::assertTrue($this->decide(self::component('section', container: true), $root)->allowed);
     self::assertSame(PlacementDecision::REASON_CONTAINER_REQUIRED, $this->decide(self::component('text'), $root)->reason);
     self::assertSame(PlacementDecision::REASON_CONTAINER_REQUIRED, $this->decide(self::library(), $root)->reason);
+  }
+
+  /**
+   * testTheContainersOfAnArea
+   * An area with limits accepts its containers only at its first level; the other areas are not limited.
+   *
+   * @return void
+   */
+  public function testTheContainersOfAnArea(): void
+  {
+    $rules = new PlacementRules(2, new AreaRegistry(['Page' => ['hero']], ['Page' => ['hero' => ['containers' => ['hero-banner'], 'max' => 1]]]));
+    $hero = ParentContext::forOwner($this->page, 'hero');
+    $banner = self::component('hero-banner', container: true);
+    $section = self::component('section', container: true);
+
+    self::assertTrue($rules->canPlace($banner, $hero)->allowed);
+    self::assertSame(PlacementDecision::REASON_NOT_ACCEPTED, $rules->canPlace($section, $hero)->reason);
+    self::assertSame(PlacementDecision::REASON_CONTAINER_REQUIRED, $rules->canPlace(self::component('text'), $hero)->reason);
+    self::assertTrue($rules->canPlace(self::component('text'), $hero->withParent($banner))->allowed, 'The limits are those of the first level.');
+    self::assertTrue($rules->canPlace($section, ParentContext::forOwner($this->page))->allowed);
+    self::assertSame(1, $rules->maxContainers($hero));
+    self::assertNull($rules->maxContainers(ParentContext::forOwner($this->page)));
   }
 
   /**
@@ -311,7 +334,7 @@ final class PlacementRulesTest extends TestCase
     self::assertSame('content_block.placement.loop', PlacementDecision::refuse(PlacementDecision::REASON_LOOP)->getMessageKey());
 
     $reasons = new \ReflectionClass(PlacementDecision::class)->getConstants();
-    self::assertCount(12, $reasons);
+    self::assertCount(13, $reasons);
     foreach (['en', 'fr'] as $locale)
     {
       $translations = Yaml::parseFile(\dirname(__DIR__, 2)."/translations/austral.{$locale}.yaml");
