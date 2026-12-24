@@ -1,0 +1,10 @@
+# Messages des contraintes de content-block-bundle (domaine validators).
+content_block:
+  editor_component:
+    errors:
+      keyname:                                  'La clé ne contient que des lettres, chiffres, « _ » et « - ».'
+      template:                                 "Le template est le chemin d'un fichier Twig (« .twig »), sans « .. »."
+      variant_keyname:                          "La clé d'une variante ne contient que des minuscules, chiffres, « _ » et « - »."
+      field_keyname:                            "La clé « %keyname% » d'un champ ne contient que des lettres, chiffres, « _ » et « - »."
+      field_keyname_unique:                     'Deux champs du même niveau ont la clé « %keyname% ».'
+      field_type:                               'Le type d''un champ est un des types de champs enregistrés.'

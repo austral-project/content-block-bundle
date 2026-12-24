@@ -160,6 +160,15 @@ services:
     tags:
       - { name: kernel.event_listener, event: 'austral.admin.form.save_before', method: saveBefore }
 
+  # Action of the dashboard of admin-bundle: "Add a navigation"
+  Austral\ContentBlockBundle\Bridge\Admin\Listener\DashboardListener:
+    arguments:
+      $moduleRegistry: '@Austral\AdminBundle\Module\ModuleRegistry'
+      $moduleAccess:   '@Austral\AdminBundle\Security\ModuleAccess'
+      $adminUrls:      '@Austral\AdminBundle\Routing\AdminUrlGenerator'
+    tags:
+      - { name: kernel.event_listener, event: austral.admin.dashboard, method: dashboard }
+
   # A component or a library still used is not deleted: a message instead of an error page
   Austral\ContentBlockBundle\Bridge\Admin\Listener\InUseExceptionListener:
     arguments:

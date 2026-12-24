@@ -481,6 +481,11 @@ actions:
   picture:
     edit:                                       Modifier le fichier
 
+dashboard:
+  actions:
+    navigation:
+      entitled:                                 Ajouter une navigation
+
 configuration:
   descriptions:
     content_block:                              "Les zones des objets porteurs de blocs de contenu (austral_content_block.areas) : la zone « master » est toujours déclarée."

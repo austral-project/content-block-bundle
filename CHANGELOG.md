@@ -10,6 +10,7 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 
 ### Added
 
+- Dashboard, as in 3.1: the action "Add a navigation" (`Bridge\Admin\Listener\DashboardListener`, `DashboardEvent::addAction()`), for the users who can create a navigation; text `dashboard.actions.navigation.entitled` (en/fr).
 - Preview of a block with the assets of the site: `austral_content_block.preview.build` (`entrypoints.json` of the build of the site, the one of the administration by default, read by the `BuildExtension` of admin-bundle), `preview.entries` (its entries) and `preview.scripts` (their scripts run in a frame isolated from the administration: sandbox `allow-scripts`, CSP `script-src 'self'`); widths of the preview (mobile 375 px, tablet 768 px, desktop 1280 px). Without scripts, the frame keeps the origin of the site (sandbox `allow-same-origin`, was empty): its fonts load. Twig function `austral_content_block_preview_sandbox()`.
 - Editor of the blocks: a library placed in the content has the button "Edit the library" under its message, which opens its form in a new window, for the users who can edit the libraries (in the variant of the module that holds it, e.g. its domain). Twig function `austral_content_block_library_url()`; `ContentBlockAdminExtension` gets the argument `$moduleFactory`.
 - Form of a library: the picto is chosen in the selector of graphic-items-bundle, as for the components (`LibraryAdmin` gets the optional argument `$graphicItemPicto`; without graphic-items-bundle, no picto input instead of a text input); the restrictions are shown to the root only, as the fieldset of development (kept as they are when another user saves the library).
@@ -157,6 +158,7 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 
 ### Fixed
 
+- The errors of the forms of the components (keyname, template, type of a field) are sentences, in French and in English: their translations are also in the domain `validators`, read by the constraints.
 - Deleting an `EditorComponent` no longer deletes every block of this component on the site.
 - Deleting an entity with blocks no longer leaves orphan blocks.
 - No more PHP objects serialized in the database: the models are stored in JSON.

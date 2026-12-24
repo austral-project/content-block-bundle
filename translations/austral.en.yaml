@@ -478,6 +478,11 @@ actions:
   picture:
     edit:                                       Edit the file
 
+dashboard:
+  actions:
+    navigation:
+      entitled:                                 Add a navigation
+
 configuration:
   descriptions:
     content_block:                              "The areas of the owners of content blocks (austral_content_block.areas): the area \"master\" is always declared."

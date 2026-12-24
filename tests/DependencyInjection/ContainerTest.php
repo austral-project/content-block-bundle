@@ -38,6 +38,7 @@ use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockStylesType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\EditorComponentFieldType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\StyleAxesType;
 use Austral\ContentBlockBundle\Bridge\Admin\Listener\AreasCheckListener;
+use Austral\ContentBlockBundle\Bridge\Admin\Listener\DashboardListener;
 use Austral\ContentBlockBundle\Bridge\Admin\Listener\EditorSaveListener;
 use Austral\ContentBlockBundle\Bridge\Admin\Listener\InUseExceptionListener;
 use Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionChoices;
@@ -302,6 +303,7 @@ final class ContainerTest extends TestCase
     }
     self::assertTrue($with->getDefinition(EditorSaveListener::class)->hasTag('kernel.event_listener'));
     self::assertTrue($with->getDefinition(InUseExceptionListener::class)->hasTag('kernel.event_listener'));
+    self::assertSame([['event' => 'austral.admin.dashboard', 'method' => 'dashboard']], $with->getDefinition(DashboardListener::class)->getTag('kernel.event_listener'), 'The action "Add a navigation".');
     self::assertSame([['event' => 'austral.admin.configuration_check', 'method' => 'configurationCheck']], $with->getDefinition(AreasCheckListener::class)->getTag('kernel.event_listener'), 'The areas on the configuration page.');
     self::assertSame('%austral_content_block.areas%', $with->getDefinition(AreaRegistry::class)->getArgument('$areas'));
     self::assertSame('%austral_content_block.area_limits%', $with->getDefinition(AreaRegistry::class)->getArgument('$limits'));

@@ -16,6 +16,7 @@ namespace Austral\ContentBlockBundle\Tests\Bridge\Admin\Functional;
 use Austral\AdminBundle\Module\ModuleRegistry;
 use Austral\ContentBlockBundle\DependencyInjection\AustralContentBlockExtension;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\Yaml\Yaml;
 
 /**
@@ -70,5 +71,25 @@ final class AdminServicesTest extends AdminTestCase
     {
       self::assertSame(200, $this->request('GET', $url)->getStatusCode(), $url);
     }
+  }
+
+  /**
+   * testTheActionOfTheDashboard
+   * "Add a navigation" of 3.1, an action of the dashboard of the admin.
+   *
+   * @return void
+   */
+  public function testTheActionOfTheDashboard(): void
+  {
+    $this->login('root');
+    $response = $this->request('GET', '/austral-admin/');
+    self::assertSame(200, $response->getStatusCode());
+
+    $crawler = new Crawler((string) $response->getContent());
+    // XPath: symfony/css-selector is not a dependency of the bundle
+    $action = $crawler->filterXPath('//section[contains(@class, "austral-admin-dashboard-block--actions")]//a[contains(@class, "austral-admin-dashboard-action--navigation")]');
+    self::assertCount(1, $action);
+    self::assertSame('/austral-admin/navigation/new', $action->attr('href'));
+    self::assertSame('Add a navigation', $action->filterXPath('descendant::*[contains(@class, "entitled")]')->text());
   }
 }

@@ -1,0 +1,10 @@
+# Messages of the constraints of content-block-bundle (domain validators).
+content_block:
+  editor_component:
+    errors:
+      keyname:                                  'The keyname contains only letters, digits, "_" and "-".'
+      template:                                 'The template is a path of a Twig file (".twig"), without "..".'
+      variant_keyname:                          'The keyname of a variant contains only lowercase letters, digits, "_" and "-".'
+      field_keyname:                            'The keyname "%keyname%" of a field contains only letters, digits, "_" and "-".'
+      field_keyname_unique:                     'Two fields of the same level have the keyname "%keyname%".'
+      field_type:                               'The type of a field is one of the registered field types.'
