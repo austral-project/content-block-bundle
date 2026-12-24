@@ -40,6 +40,7 @@ use Austral\ContentBlockBundle\DependencyInjection\Configuration;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
 use Austral\ContentBlockBundle\Field\FieldTypeRegistry;
+use Austral\ContentBlockBundle\Field\JsonLdRole;
 use Austral\ContentBlockBundle\Field\Type\ColorType;
 use Austral\ContentBlockBundle\Field\Type\GroupType;
 use Austral\ContentBlockBundle\Field\Type\ListType;
@@ -86,14 +87,15 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  *   the allowed content (what a container accepts: shown for a container), the restrictions (where the component can
  *   be placed), data provider, render cache, and the tree of the fields (EditorComponentType: name, keyname, type
  *   among the registered field types and the settings of its type, required, variants when the component has some,
- *   the fields of a list or a group), each one with the number of its values (deleted with the field). The fields
- *   are ONE flat collection: each entry has its parent (hidden: the id of a field, or the key of a field added in the
- *   page) and its position; the page shows them as a tree, the tree is rebuilt when the component is saved
- *   (setTree()). A field is added by the aside of the field types (the buttons "add" of the root and of each group or
- *   list open it; component editor-component-fields of assets/): its type is fixed (a hidden input, shown in its
- *   header) and its form is the one of its type (EditorComponentFieldType: one prototype by type in the page). A
- *   group lays out its children in a row or a column (block editor) and can receive blocks: it is a slot of a layout
- *   block (keyname unique in the component, not in a list), with what it accepts. "Used by": the owners of its blocks, their area and a link to their edit page.
+ *   its role JSON-LD with seo-bundle, the fields of a list or a group), each one with the number of its values
+ *   (deleted with the field). The fields are ONE flat collection: each entry has its parent (hidden: the id of a
+ *   field, or the key of a field added in the page) and its position; the page shows them as a tree, the tree is
+ *   rebuilt when the component is saved (setTree()). A field is added by the aside of the field types (the buttons
+ *   "add" of the root and of each group or list open it; component editor-component-fields of assets/): its type is
+ *   fixed (a hidden input, shown in its header) and its form is the one of its type (EditorComponentFieldType: one
+ *   prototype by type in the page). A group lays out its children in a row or a column (block editor) and can receive
+ *   blocks: it is a slot of a layout block (keyname unique in the component, not in a list), with what it accepts.
+ *   "Used by": the owners of its blocks, their area and a link to their edit page.
  * - A component still used is not deleted (DoctrineListener, message of InUseExceptionListener).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
@@ -121,6 +123,11 @@ class EditorComponentAdmin extends Admin
    * content.
    */
   public const string ACCEPTS_TOGGLE = 'content-block-accepts';
+
+  /**
+   * Toggle of the inputs of the allowed content, shown when the container receives blocks.
+   */
+  public const string ACCEPTS_BLOCKS_TOGGLE = 'content-block-accepts-blocks';
 
   /**
    * Template of the panel of the field types.
@@ -226,6 +233,7 @@ class EditorComponentAdmin extends Admin
    * @param array<string, array<string, mixed>> $categories        austral_content_block.categories
    * @param GraphicItemPicto|null               $graphicItemPicto  the selector of pictos (graphic-items-bundle)
    * @param list<string>                        $titleTags         austral_content_block.title_tags
+   * @param bool                                $jsonLd            seo-bundle is enabled: the role JSON-LD of the fields is offered
    */
   public function __construct(
     private readonly EntityManagerInterface $entityManager,
@@ -244,6 +252,7 @@ class EditorComponentAdmin extends Admin
     private readonly array $categories = [],
     private readonly ?GraphicItemPicto $graphicItemPicto = null,
     private readonly array $titleTags = Configuration::DEFAULT_TITLE_TAGS,
+    private readonly bool $jsonLd = false,
   ) {
   }
 
@@ -616,7 +625,8 @@ class EditorComponentAdmin extends Admin
 
   /**
    * addAccepts
-   * What a container accepts: categories, components, layout blocks, libraries.
+   * What a container accepts: blocks or none (then the other inputs are hidden), categories, components, layout
+   * blocks, libraries.
    *
    * @param Fieldset              $fieldset
    * @param array<string, string> $componentKeynames
@@ -625,17 +635,42 @@ class EditorComponentAdmin extends Admin
    */
   private function addAccepts(Fieldset $fieldset, array $componentKeynames): void
   {
+    $blocksToggle = (string) json_encode(['name' => self::ACCEPTS_BLOCKS_TOGGLE, 'view' => '1', 'hide' => '0']);
+    $shownWithBlocks = ['data-toggle-element' => self::ACCEPTS_BLOCKS_TOGGLE];
     $fieldset
-      ->add(TextField::create('acceptsCategories', [
+      // "No": a container without blocks (e.g. a banner placed at the root), the other inputs hidden
+      ->add(SwitcherField::create('acceptsBlocks', [
+        'choices.status.no' => false,
+        'choices.status.yes' => true,
+      ], [
+        'label' => 'content_block.editor_component.fields.accepts_blocks',
+        'helper' => 'content_block.editor_component.helpers.accepts_blocks',
+        'form_options' => ['choice_attr' => static fn (mixed $value, string|int $label): array => [
+          'class' => 'field_'.str_replace(['.', ' '], '_', strtolower((string) $label)),
+          'autocomplete' => 'off',
+          'data-toggle' => $blocksToggle,
+        ]],
+        'getter' => static fn (EditorComponentInterface $component): bool => false !== ($component->getAccepts()['blocks'] ?? true),
+        // Stored only when the container receives no blocks
+        'setter' => static function (EditorComponentInterface $component, mixed $blocks): void {
+          $accepts = $component->getAccepts();
+          unset($accepts['blocks']);
+          $component->setAccepts((bool) $blocks ? $accepts : ['blocks' => false] + $accepts);
+        },
+      ]))
+      ->add(SelectField::create('acceptsCategories', self::categoryChoices($this->categories), [
         'label' => 'content_block.editor_component.fields.accepts_categories',
         'helper' => 'content_block.editor_component.helpers.accepts',
-        'getter' => static fn (EditorComponentInterface $component): string => implode(', ', GroupType::names((array) ($component->getAccepts()['categories'] ?? []))),
+        'row_attr' => $shownWithBlocks,
+        'form_options' => ['multiple' => true],
+        'getter' => static fn (EditorComponentInterface $component): array => GroupType::names((array) ($component->getAccepts()['categories'] ?? [])),
         'setter' => static function (EditorComponentInterface $component, mixed $categories): void {
-          $component->setAccepts(['categories' => GroupType::names(explode(',', \is_scalar($categories) ? (string) $categories : ''))] + $component->getAccepts());
+          $component->setAccepts(['categories' => GroupType::names(\is_array($categories) ? $categories : [])] + $component->getAccepts());
         },
       ]))
       ->add(SelectField::create('acceptsComponents', $componentKeynames, [
         'label' => 'content_block.editor_component.fields.accepts_components',
+        'row_attr' => $shownWithBlocks,
         'form_options' => ['multiple' => true, 'choice_translation_domain' => false],
         'getter' => static fn (EditorComponentInterface $component): array => GroupType::names((array) ($component->getAccepts()['components'] ?? [])),
         'setter' => static function (EditorComponentInterface $component, mixed $keynames): void {
@@ -644,6 +679,7 @@ class EditorComponentAdmin extends Admin
       ]))
       ->add(SwitchField::create('acceptsLayout', [
         'label' => 'content_block.editor_component.fields.accepts_layout',
+        'row_attr' => $shownWithBlocks,
         'getter' => static fn (EditorComponentInterface $component): bool => (bool) ($component->getAccepts()['layout'] ?? true),
         'setter' => static function (EditorComponentInterface $component, mixed $layout): void {
           $component->setAccepts(['layout' => (bool) $layout] + $component->getAccepts());
@@ -651,6 +687,7 @@ class EditorComponentAdmin extends Admin
       ]))
       ->add(SwitchField::create('acceptsLibraries', [
         'label' => 'content_block.editor_component.fields.accepts_libraries',
+        'row_attr' => $shownWithBlocks,
         'getter' => static fn (EditorComponentInterface $component): bool => (bool) ($component->getAccepts()['libraries'] ?? true),
         'setter' => static function (EditorComponentInterface $component, mixed $libraries): void {
           $component->setAccepts(['libraries' => (bool) $libraries] + $component->getAccepts());
@@ -697,6 +734,7 @@ class EditorComponentAdmin extends Admin
           }),
           new Callback(self::validateFields(...)),
           new Callback(self::validateSlots(...)),
+          new Callback(self::validateJsonLdRoles(...)),
         ],
       ]))
       ->add(TemplateField::create('fieldAdd', self::FIELD_ADD_TEMPLATE))
@@ -825,7 +863,8 @@ class EditorComponentAdmin extends Admin
    * fieldMapper
    * The form of a field of a type: its position and parent (hidden), its type (fixed, hidden), name, keyname,
    * required, the variants showing the field only when the component has variants (without the input, the variants of
-   * the field are kept) and the settings of its type only.
+   * the field are kept), the settings of its type only and, with seo-bundle, its role JSON-LD when its type can have
+   * one (jsonLdRoleField()).
    *
    * @param string                                         $type
    * @param bool                                           $hasVariants
@@ -875,11 +914,48 @@ class EditorComponentAdmin extends Admin
     {
       $this->addGroupFields($mapper, $componentKeynames);
     }
+    $jsonLdRole = $this->jsonLdRoleField($type);
+    if (null !== $jsonLdRole)
+    {
+      $mapper->add($jsonLdRole);
+    }
     $mapper->add(SwitchField::create('isRequired', ['label' => 'content_block.editor_component.fields.is_required', 'helper' => 'content_block.editor_component.helpers.is_required']));
     // Stored only when the label is hidden (FieldFormContext::labelShown())
     $mapper->add(SwitchField::create('optionHideLabel', $this->option(FieldFormContext::OPTION_HIDE_LABEL, 'content_block.editor_component.fields.hide_label', 'content_block.editor_component.helpers.hide_label', static fn (mixed $hidden): ?bool => $hidden ? true : null, static fn (mixed $hidden): bool => true === $hidden)));
 
     return $mapper;
+  }
+
+  /**
+   * jsonLdRoleField
+   * The role JSON-LD of a field (JsonLdRole: question or answer of a FAQ, objects listed by the page), offered with
+   * seo-bundle only and to the types that can have a role; a role that the type cannot have is not saved. Without the
+   * input (seo-bundle disabled), the role of the field is kept.
+   *
+   * @param string $type
+   *
+   * @return SelectField|null
+   */
+  private function jsonLdRoleField(string $type): ?SelectField
+  {
+    $choices = JsonLdRole::choices($type);
+    if (!$this->jsonLd || [] === $choices)
+    {
+      return null;
+    }
+
+    return SelectField::create('jsonLdRole', $choices, [
+      'label' => 'content_block.editor_component.fields.json_ld_role',
+      'helper' => 'content_block.editor_component.helpers.json_ld_role',
+      'placeholder' => 'content_block.editor_component.json_ld_roles.none',
+      'required' => false,
+      'label_position' => 'default',
+      'auto_constraints' => false,
+      'getter' => static fn (EditorComponentTypeInterface $field): ?string => JsonLdRole::forField($field->getJsonLdRole(), $type)?->value,
+      'setter' => static function (EditorComponentTypeInterface $field, mixed $role) use ($type): void {
+        $field->setJsonLdRole(JsonLdRole::forField($role, $type)?->value);
+      },
+    ]);
   }
 
   /**
@@ -1454,6 +1530,45 @@ class EditorComponentAdmin extends Admin
         $context->buildViolation('content_block.editor_component.errors.slot_keyname_unique', ['%keyname%' => $keyname])->setTranslationDomain('austral')->addViolation();
       }
       $keynames[$keyname] = true;
+    }
+  }
+
+  /**
+   * validateJsonLdRoles
+   * The roles of FAQ of the fields (the flat collection, its tree rebuilt): a level of fields (the first level of the
+   * block, the fields of a list or a group) has one question and one answer, or none. The messages are translated in
+   * the domain of the bundle.
+   *
+   * @param mixed                     $fields
+   * @param ExecutionContextInterface $context
+   *
+   * @return void
+   */
+  public static function validateJsonLdRoles(mixed $fields, ExecutionContextInterface $context): void
+  {
+    /** @var array<int, array{question: int, answer: int, keyname: string}> $levels */
+    $levels = [];
+    foreach (\is_iterable($fields) ? $fields : [] as $field)
+    {
+      if (!$field instanceof EditorComponentTypeInterface)
+      {
+        continue;
+      }
+      $role = JsonLdRole::forField($field->getJsonLdRole(), $field->getType());
+      if (JsonLdRole::FaqQuestion !== $role && JsonLdRole::FaqAnswer !== $role)
+      {
+        continue;
+      }
+      $level = null === $field->getParent() ? 0 : spl_object_id($field->getParent());
+      $levels[$level] ??= ['question' => 0, 'answer' => 0, 'keyname' => (string) $field->getKeyname()];
+      ++$levels[$level][JsonLdRole::FaqQuestion === $role ? 'question' : 'answer'];
+    }
+    foreach ($levels as $level)
+    {
+      if (1 !== $level['question'] || 1 !== $level['answer'])
+      {
+        $context->buildViolation('content_block.editor_component.errors.json_ld_faq', ['%keyname%' => $level['keyname']])->setTranslationDomain('austral')->addViolation();
+      }
     }
   }
 

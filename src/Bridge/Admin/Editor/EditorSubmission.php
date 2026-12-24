@@ -76,7 +76,7 @@ final class EditorSubmission
 
   /**
    * children
-   * The keys of the blocks placed in a parent (and a slot), sorted by position then key.
+   * The keys of the blocks placed in a parent (and a slot), sorted by position then key; a fixed block first.
    *
    * @param string      $parent '' for the first level
    * @param string|null $slot
@@ -86,7 +86,7 @@ final class EditorSubmission
   public function children(string $parent, ?string $slot = null): array
   {
     $children = array_filter($this->entries, static fn (array $entry): bool => $entry['parent'] === $parent && $entry['slot'] === $slot);
-    uksort($children, static fn (string $a, string $b): int => [$children[$a]['position'], $a] <=> [$children[$b]['position'], $b]);
+    uksort($children, static fn (string $a, string $b): int => [!$children[$a]['block']->fixed, $children[$a]['position'], $a] <=> [!$children[$b]['block']->fixed, $children[$b]['position'], $b]);
 
     return array_map('strval', array_keys($children));
   }

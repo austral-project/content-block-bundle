@@ -18,6 +18,7 @@ use Austral\AdminBundle\Event\PageAdminEvent;
 use Austral\AdminBundle\Module\ModuleAction;
 use Austral\AdminBundle\Module\ModuleRegistry;
 use Austral\AdminBundle\Security\ModuleAccess;
+use Austral\AdminBundle\Twig\BuildExtension;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\ContentBlockBundle\Link\LinkPlaceholderResolver;
@@ -43,8 +44,11 @@ use Twig\Markup;
  *   of the owner, or of its master for a translation): 403 otherwise, 404 for an unknown block;
  * - the block is rendered by the engine with its disabled blocks (includeDisabled) and without cache (the preview is
  *   never cached, nothing is written in the cache), on the channel of its owner (the html channels only);
- * - the page has its own Content-Security-Policy (no script; styles and images of the site) and the application can
- *   add its stylesheets by overriding the template (templates/bundles/AustralContentBlockBundle/admin/preview/).
+ * - the page has the assets of the site, the entries given by austral_content_block.preview.entries of its build
+ *   (austral_content_block.preview.build, the build of the administration by default): their
+ *   styles, and their scripts with austral_content_block.preview.scripts (the frame of the editor is then isolated from
+ *   the administration: sandbox "allow-scripts", without "allow-same-origin"), and its own Content-Security-Policy
+ *   (styles, scripts, images and fonts of the site only).
  *
  * The preview shows the saved block: a change of the form is visible after the save.
  *
@@ -58,9 +62,14 @@ final class ContentBlockPreviewAdmin extends Admin
   public const string TEMPLATE = '@AustralContentBlock/admin/preview/preview.html.twig';
 
   /**
-   * Policy of the page of the preview.
+   * Policy of the page of the preview, without its scripts.
    */
   public const string CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'self'; img-src 'self' https: data:; font-src 'self'; media-src 'self' https:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
+
+  /**
+   * Policy of the page of the preview with its scripts (austral_content_block.preview.scripts).
+   */
+  public const string CONTENT_SECURITY_POLICY_SCRIPTS = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; font-src 'self'; media-src 'self' https:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
 
   /**
    * ContentBlockPreviewAdmin constructor
@@ -74,6 +83,9 @@ final class ContentBlockPreviewAdmin extends Admin
    * @param ModuleAccess            $moduleAccess
    * @param Environment             $twig
    * @param OwnerClassResolver      $ownerClassResolver
+   * @param BuildExtension          $build              reader of the entrypoints.json of the build of the site
+   * @param list<string>            $previewEntries     entries of the build loaded in the page (austral_content_block.preview.entries)
+   * @param bool                    $previewScripts     their scripts are loaded too (austral_content_block.preview.scripts)
    */
   public function __construct(
     private readonly EntityManagerInterface $entityManager,
@@ -85,6 +97,9 @@ final class ContentBlockPreviewAdmin extends Admin
     private readonly ModuleAccess $moduleAccess,
     private readonly Environment $twig,
     private readonly OwnerClassResolver $ownerClassResolver,
+    private readonly BuildExtension $build,
+    private readonly array $previewEntries = [],
+    private readonly bool $previewScripts = false,
   ) {
   }
 
@@ -115,8 +130,13 @@ final class ContentBlockPreviewAdmin extends Admin
     $tree = $this->componentLoader->loadArea($owner, $component->getArea(), $context->locale, true);
     $block = $this->find($tree->blocks, $component->getId());
     $html = null !== $block ? $this->linkResolver->replace($this->renderer->renderBlock($block, $context)) : '';
-    $response = new Response($this->twig->render(self::TEMPLATE, ['content' => new Markup($html, 'UTF-8'), 'block' => $block]));
-    $response->headers->set('Content-Security-Policy', self::CONTENT_SECURITY_POLICY);
+    $response = new Response($this->twig->render(self::TEMPLATE, [
+      'content' => new Markup($html, 'UTF-8'),
+      'block' => $block,
+      'stylesheets' => new Markup(implode("\n", array_map($this->build->styles(...), $this->previewEntries)), 'UTF-8'),
+      'javascripts' => new Markup($this->previewScripts ? implode("\n", array_map($this->build->scripts(...), $this->previewEntries)) : '', 'UTF-8'),
+    ]));
+    $response->headers->set('Content-Security-Policy', $this->previewScripts ? self::CONTENT_SECURITY_POLICY_SCRIPTS : self::CONTENT_SECURITY_POLICY);
     $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
     $response->headers->set('Cache-Control', 'no-store, private');
     $event->setResponse($response);

@@ -43,6 +43,10 @@ use Symfony\Contracts\Service\ResetInterface;
  * austral_content_block.layout_max_depth: the panel "add" and the drag and drop of the editor offer only these
  * candidates; the save checks them again (EditorValidator).
  *
+ * The container "auto" of an area (austral_content_block.areas) is a fixed block (EditorBlock::$fixed): its first block
+ * at the first level, or a new block added first when the area has none, it can be placed there and the maximum of
+ * containers is not reached. The new block has the same key at each request (autoKey()): it is saved with the owner.
+ *
  * Owner of the editor of an object (option "owner" of ContentBlockField):
  * - OWNER_AUTO: the object when it is an owner (ComponentsInterface), else its current translation when it is one;
  * - OWNER_OBJECT: the object (a master that carries blocks shared by its languages);
@@ -123,14 +127,21 @@ class EditorStateFactory implements ResetInterface
   {
     $context = ParentContext::forOwner($owner, $area);
     $candidates = $this->candidates();
+    $placements = $this->placements($context, $candidates);
+    $auto = $this->placementRules->autoContainer($context);
+    $blocks = $this->blocks($owner, $area, $auto);
+    if (null !== $auto)
+    {
+      $blocks = $this->withAutoBlock($blocks, $auto, $area, $candidates, $placements[EditorState::placeKey($context)] ?? [], $this->placementRules->maxContainers($context));
+    }
 
     return new EditorState(
       owner: $owner,
       area: $area,
       context: $context,
-      blocks: $this->blocks($owner, $area),
+      blocks: $blocks,
       candidates: $candidates,
-      placements: $this->placements($context, $candidates),
+      placements: $placements,
       styleAxes: $this->styleAxes,
       breakpoints: $this->breakpointLabels(),
       componentClass: $this->entityManager->getClassMetadata(ComponentInterface::class)->getName(),
@@ -149,21 +160,41 @@ class EditorStateFactory implements ResetInterface
   }
 
   /**
+   * autoKey
+   * The key of the new block of the container "auto" of an area: the same at each request, so that the block of the
+   * form submitted is the one of the editor.
+   *
+   * @param string $area
+   *
+   * @return string
+   */
+  public static function autoKey(string $area): string
+  {
+    return 'nauto'.hash('xxh64', $area);
+  }
+
+  /**
    * blocks
-   * The blocks of the area (disabled included) and their values: two queries.
+   * The blocks of the area (disabled included) and their values: two queries. The first block of the first level of
+   * the container "auto" is fixed.
    *
    * @param ComponentsInterface $owner
    * @param string              $area
+   * @param string|null         $auto  keyname of the container "auto" of the area
    *
    * @return array<string, EditorBlock>
    */
-  private function blocks(ComponentsInterface $owner, string $area): array
+  private function blocks(ComponentsInterface $owner, string $area, ?string $auto): array
   {
     $blocks = [];
+    $fixed = null === $auto;
     foreach (ComponentRepository::of($this->entityManager)->findForOwners([[$owner->getClassname(), $owner->getId()]], [$area], true) as $row)
     {
-      $editorComponent = $row['component']->getEditorComponent();
-      $blocks[$row['component']->getId()] = EditorBlock::fromComponent($row['component'], null !== $editorComponent ? $this->texts->name($editorComponent) : null);
+      $component = $row['component'];
+      $editorComponent = $component->getEditorComponent();
+      $isAuto = !$fixed && null === $component->getParent() && null === $component->getLibrary() && null !== $editorComponent && $auto === $editorComponent->getKeyname();
+      $fixed = $fixed || $isAuto;
+      $blocks[$component->getId()] = EditorBlock::fromComponent($component, null !== $editorComponent ? $this->texts->name($editorComponent) : null, $isAuto);
     }
     if ([] === $blocks)
     {
@@ -172,6 +203,40 @@ class EditorStateFactory implements ResetInterface
     foreach (ComponentValueRepository::of($this->entityManager)->findForComponents(array_keys($blocks)) as $row)
     {
       ($blocks[$row['componentId']] ?? null)?->addValue($row['value'], $row['parentId'], $row['fieldId']);
+    }
+
+    return $blocks;
+  }
+
+  /**
+   * withAutoBlock
+   * The blocks with a new fixed block of the container "auto" first, when the area has none, the container can be
+   * placed at the first level and the maximum of containers is not reached.
+   *
+   * @param array<string, EditorBlock>     $blocks
+   * @param string                         $auto       keyname of the container
+   * @param string                         $area
+   * @param array<string, EditorCandidate> $candidates
+   * @param list<string>                   $root       keys of the candidates allowed at the first level
+   * @param int|null                       $max        maximum number of containers of the area
+   *
+   * @return array<string, EditorBlock>
+   */
+  private function withAutoBlock(array $blocks, string $auto, string $area, array $candidates, array $root, ?int $max): array
+  {
+    $first = array_filter($blocks, static fn (EditorBlock $block): bool => null === $block->component?->getParent());
+    if ([] !== array_filter($first, static fn (EditorBlock $block): bool => $block->fixed) || (null !== $max && \count($first) >= $max))
+    {
+      return $blocks;
+    }
+    foreach ($candidates as $key => $candidate)
+    {
+      if ($auto === $candidate->getEditorComponent()?->getKeyname() && \in_array($key, $root, true))
+      {
+        $key = self::autoKey($area);
+
+        return [$key => EditorBlock::fromCandidate($key, $candidate, true)] + $blocks;
+      }
     }
 
     return $blocks;

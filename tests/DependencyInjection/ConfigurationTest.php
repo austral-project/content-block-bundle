@@ -61,9 +61,22 @@ final class ConfigurationTest extends TestCase
       'style_axes' => Configuration::DEFAULT_STYLE_AXES,
       'layout_max_depth' => 2,
       'cache' => ['enabled' => false],
+      'preview' => ['build' => null, 'entries' => [], 'scripts' => false],
       'embed' => ['allowed_hosts' => ['www.youtube.com', 'youtube.com', 'youtu.be', 'www.youtube-nocookie.com', 'youtube-nocookie.com', 'vimeo.com', 'player.vimeo.com', 'www.google.com', 'www.openstreetmap.org']],
       'wysiwyg' => ['sanitizer' => null],
     ], self::process([]));
+  }
+
+  /**
+   * testTheAssetsOfThePreview
+   * The entries of the build of the site, and their scripts, in the preview of a block.
+   *
+   * @return void
+   */
+  public function testTheAssetsOfThePreview(): void
+  {
+    $preview = ['build' => '%kernel.project_dir%/public/build/site/entrypoints.json', 'entries' => ['site'], 'scripts' => true];
+    self::assertSame($preview, self::process([['preview' => $preview]])['preview']);
   }
 
   /**
@@ -186,7 +199,7 @@ final class ConfigurationTest extends TestCase
     $config = self::process([['areas' => ['Page' => ['sidebar']]], ['areas' => ['Page' => [' footer ', 'footer'], 'Service' => ['aside']]]]);
 
     self::assertSame(['Page' => ['sidebar', 'footer'], 'Service' => ['aside']], array_map(array_keys(...), $config['areas']), 'The areas of an owner of several files are added.');
-    self::assertSame(['containers' => [], 'max' => null], $config['areas']['Page']['sidebar'], 'No limit by default.');
+    self::assertSame(['containers' => [], 'max' => null, 'auto' => null], $config['areas']['Page']['sidebar'], 'No limit by default.');
   }
 
   /**
@@ -203,7 +216,21 @@ final class ConfigurationTest extends TestCase
       ['areas' => ['Page' => ['hero']]],
     ]);
 
-    self::assertSame(['hero' => ['containers' => ['hero', 'slider'], 'max' => 1], 'side-bar' => ['containers' => [], 'max' => null]], $config['areas']['Page']);
+    self::assertSame(['hero' => ['containers' => ['hero', 'slider'], 'max' => 1, 'auto' => null], 'side-bar' => ['containers' => [], 'max' => null, 'auto' => null]], $config['areas']['Page']);
+  }
+
+  /**
+   * testTheContainerAddedToAnArea
+   * The container "auto" of an area: one of its containers, or any container when the area accepts all.
+   *
+   * @return void
+   */
+  public function testTheContainerAddedToAnArea(): void
+  {
+    $config = self::process([['areas' => ['Page' => ['hero' => ['containers' => ['hero-banner'], 'max' => 1, 'auto' => 'hero-banner'], 'top' => ['auto' => 'slider']]]]]);
+
+    self::assertSame('hero-banner', $config['areas']['Page']['hero']['auto']);
+    self::assertSame('slider', $config['areas']['Page']['top']['auto']);
   }
 
   /**
@@ -334,6 +361,7 @@ final class ConfigurationTest extends TestCase
     yield 'empty title tags' => [['title_tags' => []], '"austral_content_block.title_tags" is a non empty list of the tags'];
     yield 'area with a space' => [['areas' => ['Page' => ['side bar']]], 'The areas of "austral_content_block.areas" are names'];
     yield 'area with limits and a space' => [['areas' => ['Page' => ['side bar' => ['max' => 1]]]], 'The areas of "austral_content_block.areas" are names'];
+    yield 'auto container not accepted by the area' => [['areas' => ['Page' => ['hero' => ['containers' => ['hero-banner'], 'auto' => 'slider']]]], 'The container "auto" of an area of "austral_content_block.areas" is one of its "containers"'];
     yield 'maximum 0' => [['areas' => ['Page' => ['hero' => ['max' => 0]]]], 'The value 0 is too small for path "austral_content_block.areas.Page.hero.max"'];
     yield 'owner not a classname' => [['areas' => ['App\\Entity\\Page' => ['sidebar']]], 'The keys of "austral_content_block.areas" are short classnames'];
     yield 'unknown option' => [['unknown' => true], 'Unrecognized option "unknown" under "austral_content_block"'];

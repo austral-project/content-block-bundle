@@ -27,7 +27,8 @@
  # - <template data-content-block-prototype="ec:<id>">: a new block of a candidate (name __block__);
  #   <template data-content-block-insert-prototype>: the button "+" between two blocks;
  #   the preview of a block: an Austral:Modal "full" of design-bundle (data-content-block-preview-modal), its iframe
- #   [data-content-block-preview-frame] (sandbox: no script, no form) loaded by the button of the block.
+ #   [data-content-block-preview-frame] (sandbox: austral_content_block_preview_sandbox(), never a form) loaded by the
+ #   button of the block, and the widths of the frame (mobile, tablet, desktop: data-content-block-preview-size).
  #
  # The forms are rendered by form_widget(): a block, a row, the values, the styles, an entry of the fields of an
  # EditorComponent are Austral forms (form-bundle) whose content is the layout of their FormMapper, rendered by the
@@ -97,8 +98,26 @@
           <template data-content-block-prototype="{{ key }}">{{- editor.block(prototype, {}, {}, state) -}}</template>
         {%- endfor -%}
         <template data-content-block-insert-prototype="">{{- editor.icon_button('content_block.editor.add_block'|trans({}, 'austral'), 'austral-picto/plus', {class: 'content-block-insert', 'data-content-block-add': ''}) -}}</template>
+        {#- The macros of the template are not visible in the blocks of a component -#}
+        {%- set preview_sizes -%}
+          <div class="content-block-preview-sizes" role="group" aria-label="{{ 'content_block.editor.preview.sizes'|trans({}, 'austral') }}">
+            {%- for size, size_picto in {mobile: 'austral-picto/smartphone', tablet: 'austral-picto/tablet', desktop: 'austral-picto/monitor'} -%}
+              {%- set size_label = ('content_block.editor.preview.' ~ size)|trans({}, 'austral') -%}
+              <twig:Austral:Button htmlTag="button" type="button" theme="ghost" color="primary" size="sm" hideEntitled="{{ true }}" isInternal="{{ false }}" entitled="{{ size_label }}" aria-label="{{ size_label }}" title="{{ size_label }}" aria-pressed="{{ size == 'desktop' ? 'true' : 'false' }}" data-content-block-preview-size="{{ size }}">
+                <twig:block name="picto"><twig:Austral:Picto name="{{ size_picto }}"/></twig:block>
+              </twig:Austral:Button>
+            {%- endfor -%}
+          </div>
+        {%- endset -%}
         <twig:Austral:Modal modalId="{{ id ~ '_preview' }}" theme="full" hasLoader="{{ false }}" classValue="content-block-preview-modal" data-content-block-preview-modal="">
-          <twig:block name="content"><iframe class="content-block-preview-frame" title="" sandbox="" referrerpolicy="same-origin" data-content-block-preview-frame=""></iframe></twig:block>
+          <twig:block name="content">
+            <div class="content-block-preview">
+              {{- preview_sizes -}}
+              <div class="content-block-preview-viewport">
+                <iframe class="content-block-preview-frame" data-size="desktop" title="" sandbox="{{ austral_content_block_preview_sandbox() }}" referrerpolicy="same-origin" data-content-block-preview-frame=""></iframe>
+              </div>
+            </div>
+          </twig:block>
         </twig:Austral:Modal>
         {{- editor.link_selector(id) -}}
         <div class="content-block-editor-live visually-hidden" aria-live="polite" data-content-block-live=""></div>
@@ -244,10 +263,10 @@
   {%- set settings_id = view.vars.id ~ '_settings' -%}
   {%- set name = block.name() -%}
   {%- set summary = editor.summary(view, component)|trim -%}
-  <div class="content-block-block{{ block.isContainer() ? ' is-container' }}{{ block.isLayout() ? ' is-layout' }}{{ block.library is not null ? ' is-library' }}{{ not enabled ? ' is-disabled' }}{{ not view.vars.valid ? ' has-error' }}"
+  <div class="content-block-block{{ block.isContainer() ? ' is-container' }}{{ block.isLayout() ? ' is-layout' }}{{ block.library is not null ? ' is-library' }}{{ not enabled ? ' is-disabled' }}{{ not view.vars.valid ? ' has-error' }}{{ block.fixed ? ' is-fixed' }}"
     role="listitem" data-content-block-block="{{ key }}" data-type="{{ block.candidateKey() }}"
     data-component="{{ component ? component.id : '' }}" data-container-keyname="{{ block.isContainer() ? component.keyname : '' }}"
-    data-layout="{{ block.isLayout() ? '1' : '0' }}" data-name="{{ name }}"{{ block.isContainer() ? ' data-content-block-collapse-all-scope=""' }}>
+    data-layout="{{ block.isLayout() ? '1' : '0' }}" data-name="{{ name }}"{{ block.isContainer() ? ' data-content-block-collapse-all-scope=""' }}{{ block.fixed ? ' data-content-block-fixed=""' }}>
     {#- The settings of the block: the fieldset "settings" of its layout (position right), in its panel; rendered first:
      # form_widget() of the block renders the rest of the form -#}
     {%- set settings_html -%}
@@ -270,10 +289,12 @@
     {%- endset -%}
     {%- set actions_html -%}
       <div class="content-block-block-toolbar" role="toolbar" aria-label="{{ 'content_block.editor.block_actions'|trans({'%name%': name}, 'austral') }}">
-        {{- editor.icon_button('content_block.editor.actions.drag'|trans({'%name%': name}, 'austral'), 'austral-picto/move', {class: 'content-block-block-handle', 'data-content-block-handle': ''}) -}}
-        {{- editor.icon_button('content_block.editor.actions.move_up'|trans({}, 'austral'), 'austral-picto/arrow-up', {'data-content-block-move': 'up'}) -}}
-        {{- editor.icon_button('content_block.editor.actions.move_down'|trans({}, 'austral'), 'austral-picto/arrow-down', {'data-content-block-move': 'down'}) -}}
-        {{- editor.icon_button('content_block.editor.actions.duplicate'|trans({}, 'austral'), 'austral-picto/copy', {'data-content-block-duplicate': ''}) -}}
+        {%- if not block.fixed -%}
+          {{- editor.icon_button('content_block.editor.actions.drag'|trans({'%name%': name}, 'austral'), 'austral-picto/move', {class: 'content-block-block-handle', 'data-content-block-handle': ''}) -}}
+          {{- editor.icon_button('content_block.editor.actions.move_up'|trans({}, 'austral'), 'austral-picto/arrow-up', {'data-content-block-move': 'up'}) -}}
+          {{- editor.icon_button('content_block.editor.actions.move_down'|trans({}, 'austral'), 'austral-picto/arrow-down', {'data-content-block-move': 'down'}) -}}
+          {{- editor.icon_button('content_block.editor.actions.duplicate'|trans({}, 'austral'), 'austral-picto/copy', {'data-content-block-duplicate': ''}) -}}
+        {%- endif -%}
         {{- editor.icon_button('content_block.editor.actions.enabled'|trans({}, 'austral'), 'austral-picto/power', {'data-content-block-enable': '', 'aria-pressed': enabled ? 'true' : 'false'}) -}}
         {{- editor.icon_button('content_block.editor.actions.settings'|trans({}, 'austral'), 'austral-picto/cog', {'data-content-block-settings-open': '', 'aria-expanded': 'false', 'aria-controls': settings_id}) -}}
         {%- if not block.isNew() and block.component.id is defined -%}
@@ -282,12 +303,14 @@
             {{- editor.icon_button('content_block.editor.actions.preview'|trans({}, 'austral'), 'austral-picto/eye', {'data-content-block-preview': preview_url}) -}}
           {%- endif -%}
         {%- endif -%}
-        {{- editor.icon_button('content_block.editor.actions.delete'|trans({}, 'austral'), 'austral-picto/trash', {
-          'data-content-block-delete': '',
-          'data-confirm': 'content_block.editor.confirm_delete'|trans({'%name%': name}, 'austral'),
-          'data-confirm-yes': 'content_block.editor.actions.delete'|trans({}, 'austral'),
-          'data-confirm-color': 'tertiary'
-        }, 'tertiary') -}}
+        {%- if not block.fixed -%}
+          {{- editor.icon_button('content_block.editor.actions.delete'|trans({}, 'austral'), 'austral-picto/trash', {
+            'data-content-block-delete': '',
+            'data-confirm': 'content_block.editor.confirm_delete'|trans({'%name%': name}, 'austral'),
+            'data-confirm-yes': 'content_block.editor.actions.delete'|trans({}, 'austral'),
+            'data-confirm-color': 'tertiary'
+          }, 'tertiary') -}}
+        {%- endif -%}
       </div>
     {%- endset -%}
     {#- Its body: its inputs (place, variant) and its values (the layout of its mapper), its zone (a container) -#}
@@ -297,20 +320,32 @@
       {%- endif -%}
       {{- form_widget(view, {austral_part: 'main'}) -}}
       {%- if block.library is not null -%}
-        <twig:Austral:Text class="content-block-library-help" value="{{ ('content_block.editor.library_help'|trans({'%name%': name}, 'austral'))|e }}"/>
+        <div class="content-block-library-help">
+          <twig:Austral:Text value="{{ ('content_block.editor.library_help'|trans({'%name%': name}, 'austral'))|e }}"/>
+          {%- set library_url = austral_content_block_library_url(block.library) -%}
+          {%- if library_url -%}
+            <twig:Austral:Button href="{{ library_url }}" target="_blank" rel="noopener" theme="link" color="secondary" size="sm" isInternal="{{ false }}" entitled="{{ 'content_block.editor.actions.edit_library'|trans({}, 'austral') }}" title="{{ 'content_block.editor.actions.edit_library_title'|trans({'%name%': name}, 'austral') }}" data-content-block-library-edit="">
+              <twig:block name="picto"><twig:Austral:Picto name="austral-picto/edit"/></twig:block>
+            </twig:Austral:Button>
+          {%- endif -%}
+        </div>
       {%- endif -%}
-      {%- if block.isContainer() -%}
+      {#- A container without blocks (allowed content: no blocks) keeps its zone while it still has blocks, to remove
+       # them; it has no button "add a block" -#}
+      {%- if block.isContainer() and (block.acceptsBlocks() or tree[key]['']|default([]) is not empty) -%}
         <div class="content-block-zone-tools">{{- editor.collapse_all('.content-block-block-card') -}}</div>
         <div class="content-block-zone" data-content-block-zone="" data-sortable="" data-sortable-group="content-block" data-sortable-draggable="[data-content-block-block]" data-sortable-handle="[data-content-block-handle]" data-sortable-multi-drag="false" data-parent="{{ key }}" data-slot="" data-parent-component="{{ component.id }}" role="list" aria-label="{{ 'content_block.editor.blocks_of'|trans({'%name%': name}, 'austral') }}">
           {%- for child in tree[key]['']|default([]) -%}
             {{- editor.block(blocks[child], blocks, tree, state) -}}
           {%- endfor -%}
         </div>
-        <div class="content-block-zone-button">
-          <twig:Austral:Button htmlTag="button" type="button" full="{{ true }}" theme="link" color="secondary" size="sm" isInternal="{{ false }}" entitled="{{ 'content_block.editor.add_block'|trans({}, 'austral') }}" data-content-block-add="" data-parent="{{ key }}" data-slot="">
-            <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
-          </twig:Austral:Button>
-        </div>
+        {%- if block.acceptsBlocks() -%}
+          <div class="content-block-zone-button">
+            <twig:Austral:Button htmlTag="button" type="button" full="{{ true }}" theme="link" color="secondary" size="sm" isInternal="{{ false }}" entitled="{{ 'content_block.editor.add_block'|trans({}, 'austral') }}" data-content-block-add="" data-parent="{{ key }}" data-slot="">
+              <twig:block name="picto"><twig:Austral:Picto name="austral-picto/plus"/></twig:block>
+            </twig:Austral:Button>
+          </div>
+        {%- endif -%}
       {%- endif -%}
     {%- endset -%}
     {#- The block: a collapsible card (closed, open when it has an error), its toolbar in its actions -#}

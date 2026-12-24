@@ -2,7 +2,15 @@
   "symbol-whitelist": [
     "Austral\\DomainBundle\\Attribute\\DomainFilter",
     "Austral\\DomainBundle\\Services\\DomainsManagement",
-    "Austral\\GraphicItemsBundle\\Bridge\\Form\\GraphicItemField"
+    "Austral\\GraphicItemsBundle\\Bridge\\Form\\GraphicItemField",
+    "Austral\\SeoBundle\\JsonLd\\Catalog\\AbstractJsonLdType",
+    "Austral\\SeoBundle\\JsonLd\\Catalog\\JsonLdProperty",
+    "Austral\\SeoBundle\\JsonLd\\Catalog\\JsonLdTypeGroup",
+    "Austral\\SeoBundle\\JsonLd\\Catalog\\PropertyType",
+    "Austral\\SeoBundle\\JsonLd\\JsonLdContext",
+    "Austral\\SeoBundle\\JsonLd\\Mapping\\BuildContext",
+    "Austral\\SeoBundle\\JsonLd\\Mapping\\ItemListResolverInterface",
+    "Austral\\SeoBundle\\JsonLd\\Mapping\\ListSource"
   ],
   "php-core-extensions": [
     "Core",

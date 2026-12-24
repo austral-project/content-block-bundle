@@ -24,6 +24,7 @@ use Austral\ContentBlockBundle\Bridge\Admin\Model\KeynameGenerator;
 use Austral\ContentBlockBundle\Bridge\Admin\Model\RestrictionModel;
 use Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionMapper;
 use Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder;
+use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemPicto;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
 use Austral\FilterBundle\Filter\SearchFilter;
@@ -40,9 +41,9 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
  * Austral Library Admin.
  *
  * Module content-block/library: the reusable fragments of content (Library), by domain (domain-bundle, variants of the
- * module) and by language (LibraryTranslate). Form: name and state of the translation, keyname (root), accessible in
- * the content (placed as a block), render cache, CSS class, template, picto, restrictions, and the editor of its blocks
- * (area "master" of its translation). "Used by": the blocks that place it; it is not deleted while it is placed.
+ * module) and by language (LibraryTranslate). Form: name and state of the translation, keyname and template (root),
+ * accessible in the content (placed as a block), render cache, CSS class, picto (selector of graphic-items-bundle, when
+ * it is enabled), restrictions (root), and the editor of its blocks (area "master" of its translation). "Used by": the blocks that place it; it is not deleted while it is placed.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -57,12 +58,14 @@ class LibraryAdmin extends Admin
    * @param UsageFinder                   $usageFinder
    * @param KeynameGenerator              $keynames
    * @param RestrictionMapper             $restrictionMapper
+   * @param GraphicItemPicto|null         $graphicItemPicto     the selector of pictos (graphic-items-bundle)
    */
   public function __construct(
     private readonly AuthorizationCheckerInterface $authorizationChecker,
     private readonly UsageFinder $usageFinder,
     private readonly KeynameGenerator $keynames,
     private readonly RestrictionMapper $restrictionMapper,
+    private readonly ?GraphicItemPicto $graphicItemPicto = null,
   ) {
   }
 
@@ -140,8 +143,7 @@ class LibraryAdmin extends Admin
     }
     $mapper = $event->getMapper();
     $isRoot = $this->authorizationChecker->isGranted('ROLE_ROOT');
-    $mapper->addFieldset('devConfig', 'fieldset.dev.config')
-      ->setCollapse(true)
+    $mapper->addDevFieldset()
       ->setVisible($isRoot)
       ->add(TextField::create('keyname', ['visible' => $isRoot, 'required' => false, 'auto_constraints' => false, 'helper' => 'content_block.library.helpers.keyname']))
       ->add(TextField::create('templatePath', ['label' => 'content_block.library.fields.template_path', 'helper' => 'content_block.library.helpers.template_path', 'visible' => $isRoot]));
@@ -179,11 +181,16 @@ class LibraryAdmin extends Admin
         'helper' => 'content_block.editor_component.helpers.render_cache',
       ]));
 
-    $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
+    $general = $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
       ->add($this->translatedName())
-      ->add(TextField::create('cssClass', ['label' => 'content_block.editor.css_class']))
-      ->add(TextField::create('graphicItem', ['label' => 'fields.graphicItem.entitled', 'helper' => 'content_block.editor_component.helpers.graphic_item']));
-    $mapper->addFieldset('restrictions', 'content_block.editor_component.fields.restrictions')->setCollapse(true)
+      ->add(TextField::create('cssClass', ['label' => 'content_block.editor.css_class']));
+    if (null !== $this->graphicItemPicto)
+    {
+      $general->add($this->graphicItemPicto->field('graphicItem', ['label' => 'fields.graphicItem.entitled', 'helper' => 'content_block.editor_component.helpers.graphic_item']));
+    }
+    $mapper->addFieldset('restrictions', 'content_block.editor_component.fields.restrictions')
+      ->setCollapse(true)
+      ->setVisible($isRoot)
       ->add($this->restrictions());
     $mapper->addFieldset('content', 'content_block.editor.fieldset')
       ->add(ContentBlockField::create(ComponentsInterface::DEFAULT_AREA));

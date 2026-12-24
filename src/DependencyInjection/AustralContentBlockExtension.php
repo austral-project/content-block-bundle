@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace Austral\ContentBlockBundle\DependencyInjection;
 
 use Austral\AdminBundle\DependencyInjection\AdminModulesPrepender;
+use Austral\AdminBundle\Twig\BuildExtension;
+use Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockPreviewAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormBuilderInterface;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItem;
 use Austral\ContentBlockBundle\Cache\ContentBlockCache;
@@ -26,6 +28,7 @@ use Austral\ContentBlockBundle\Link\Selector\LinkSelectorProviderInterface;
 use Austral\ContentBlockBundle\Render\ContentBlockRenderer;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
@@ -42,6 +45,11 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
    * Form theme of the editor of the blocks (admin), added to the form themes of Twig.
    */
   public const string ADMIN_FORM_THEME = '@AustralContentBlock/admin/form/content-block-editor.html.twig';
+
+  /**
+   * Id of the reader of the build of the site for the preview of a block (austral_content_block.preview.build).
+   */
+  public const string PREVIEW_BUILD = 'austral_content_block.preview.build';
 
   /**
    * {@inheritDoc}
@@ -89,6 +97,7 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
     // Rule of the uploads of the images of the components, merged by entity-file-bundle (EntityFileCompiler)
     $loader->load('austral_entity_file.yaml');
     $this->loadBridges($container, $loader);
+    $this->previewBuild($container, $config['preview']['build']);
 
     // The field types, the data providers and the providers of the selector of the internal links of the application
     // are found by their interface
@@ -100,6 +109,28 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
     {
       $container->getDefinition(WysiwygSanitizer::class)->setArgument('$sanitizer', new Reference($config['wysiwyg']['sanitizer']));
     }
+  }
+
+  /**
+   * previewBuild
+   * The build of the site read by the preview of a block, when it is not the one of the administration: an own reader
+   * of entrypoints.json (BuildExtension of admin-bundle, not a Twig extension).
+   *
+   * @param ContainerBuilder $container
+   * @param string|null      $build     entrypoints.json of the build of the site (austral_content_block.preview.build)
+   *
+   * @return void
+   */
+  private function previewBuild(ContainerBuilder $container, ?string $build): void
+  {
+    if (null === $build || !$container->hasDefinition(ContentBlockPreviewAdmin::class))
+    {
+      return;
+    }
+    $container->register(self::PREVIEW_BUILD, BuildExtension::class)
+      ->setArguments(['$entrypointsPath' => $build, '$requestStack' => new Reference('request_stack', ContainerInterface::NULL_ON_INVALID_REFERENCE)])
+      ->addTag('kernel.reset', ['method' => 'reset']);
+    $container->getDefinition(ContentBlockPreviewAdmin::class)->setArgument('$build', new Reference(self::PREVIEW_BUILD));
   }
 
   /**
@@ -123,10 +154,12 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
     // The names of the areas, and the limits of those that have some
     $container->setParameter('austral_content_block.areas', array_map(static fn (array $areas): array => array_map('strval', array_keys($areas)), $config['areas']));
     $container->setParameter('austral_content_block.area_limits', array_filter(array_map(
-      static fn (array $areas): array => array_filter($areas, static fn (array $limits): bool => [] !== $limits['containers'] || null !== $limits['max']),
+      static fn (array $areas): array => array_filter($areas, static fn (array $limits): bool => [] !== $limits['containers'] || null !== $limits['max'] || null !== $limits['auto']),
       $config['areas'],
     )));
     $container->setParameter('austral_content_block.cache.enabled', $config['cache']['enabled']);
+    $container->setParameter('austral_content_block.preview.entries', $config['preview']['entries']);
+    $container->setParameter('austral_content_block.preview.scripts', $config['preview']['scripts']);
     $container->setParameter('austral_content_block.embed.allowed_hosts', $config['embed']['allowed_hosts']);
     // Value classes of the cached trees: the ones of the bridges, completed by ValueClassesPass
     $container->setParameter(ValueClassesPass::PARAMETER, []);
@@ -135,7 +168,9 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
   /**
    * loadBridges
    * The services of the bridges of the bundles that are enabled: domain-bundle, graphic-items-bundle, cache-bundle,
-   * admin-bundle (the administration of the content blocks, its field form builders found by their interface).
+   * admin-bundle (the administration of the content blocks, its field form builders found by their interface),
+   * seo-bundle (the JSON-LD of the blocks: FAQ, objects listed by the page; the parameter austral_content_block.json_ld
+   * offers the role JSON-LD of the fields in the admin).
    *
    * @param ContainerBuilder $container
    * @param YamlFileLoader   $loader
@@ -158,6 +193,12 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
       // Cache of the trees and renders: the renderer uses it (without cache-bundle, no cache at all)
       $loader->load('cache.yaml');
       $container->getDefinition(ContentBlockRenderer::class)->setArgument('$cache', new Reference(ContentBlockCache::class));
+    }
+    $jsonLd = $this->isBundleEnabled($container, 'AustralSeoBundle');
+    $container->setParameter('austral_content_block.json_ld', $jsonLd);
+    if ($jsonLd)
+    {
+      $loader->load('bridge/seo.yaml');
     }
     if ($this->isBundleEnabled($container, 'AustralAdminBundle'))
     {

@@ -19,7 +19,8 @@ use Doctrine\Common\Collections\Collection;
  * Austral EditorComponentType Interface.
  *
  * A field of an EditorComponent: its type (name of a field type service: title, text, image, list, group…), its
- * options, the variants where it is shown (all without variant), and its children for a list or a group.
+ * options, the variants where it is shown (all without variant), its children for a list or a group, and its role in
+ * the JSON-LD of the pages (JsonLdRole, read by the bridge of seo-bundle).
  *
  * Shape of the JSON column translations: {"fr": {"name": "Titre", "choices": {"left": "Gauche"}}} (the texts of the
  * admin in the languages of the interface other than the first one: the name and the labels of the choices as typed
@@ -244,4 +245,22 @@ interface EditorComponentTypeInterface
    * @return $this
    */
   public function setTranslations(array $translations): static;
+
+  /**
+   * getJsonLdRole
+   * Role of the field in the JSON-LD of the pages of its blocks (a value of JsonLdRole: question or answer of a FAQ,
+   * objects of a list), null without role.
+   *
+   * @return string|null
+   */
+  public function getJsonLdRole(): ?string;
+
+  /**
+   * setJsonLdRole
+   *
+   * @param string|null $jsonLdRole A value of JsonLdRole, null (or empty) without role
+   *
+   * @return $this
+   */
+  public function setJsonLdRole(?string $jsonLdRole): static;
 }

@@ -1,0 +1,8 @@
+{
+  "entrypoints": {
+    "site": {
+      "js": ["/build/site/runtime.js", "/build/site/site.js"],
+      "css": ["/build/site/site.css"]
+    }
+  }
+}

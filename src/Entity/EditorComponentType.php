@@ -26,7 +26,8 @@ use Ramsey\Uuid\Uuid;
  * Austral EditorComponentType Entity.
  *
  * A field of an EditorComponent. The options replace the column "parameters" of 3.x, the variants its key
- * "layoutChoiceViewKeyname" and isRequired its key "isRequired".
+ * "layoutChoiceViewKeyname" and isRequired its key "isRequired". The role JSON-LD (column json_ld_role, a value of
+ * JsonLdRole) is read by the bridge of seo-bundle.
  *
  * @template T of object
  *
@@ -116,6 +117,12 @@ abstract class EditorComponentType extends Entity implements EditorComponentType
    */
   #[ORM\Column(name: 'translations', type: 'json', nullable: true)]
   protected ?array $translations = [];
+
+  /**
+   * @var string|null
+   */
+  #[ORM\Column(name: 'json_ld_role', type: 'string', length: 32, nullable: true)]
+  protected ?string $jsonLdRole = null;
 
   /**
    * EditorComponentType constructor
@@ -363,6 +370,24 @@ abstract class EditorComponentType extends Entity implements EditorComponentType
   public function setTranslations(array $translations): static
   {
     $this->translations = $translations;
+
+    return $this;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getJsonLdRole(): ?string
+  {
+    return $this->jsonLdRole;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function setJsonLdRole(?string $jsonLdRole): static
+  {
+    $this->jsonLdRole = null !== $jsonLdRole && '' !== $jsonLdRole ? $jsonLdRole : null;
 
     return $this;
   }

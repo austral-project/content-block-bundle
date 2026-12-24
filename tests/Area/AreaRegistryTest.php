@@ -43,6 +43,20 @@ final class AreaRegistryTest extends TestCase
   }
 
   /**
+   * testTheContainerAddedToAnArea
+   *
+   * @return void
+   */
+  public function testTheContainerAddedToAnArea(): void
+  {
+    $registry = new AreaRegistry(['Page' => ['hero', 'sidebar']], ['Page' => ['hero' => ['containers' => ['hero-banner'], 'max' => 1, 'auto' => 'hero-banner'], 'sidebar' => ['containers' => [], 'max' => 2]]]);
+
+    self::assertSame('hero-banner', $registry->limits(['Page'], 'hero')->auto);
+    self::assertNull($registry->limits(['Page'], 'sidebar')->auto, 'Limits without "auto".');
+    self::assertNull($registry->limits(['Page'], 'master')->auto);
+  }
+
+  /**
    * testWithoutLimits
    *
    * @return void

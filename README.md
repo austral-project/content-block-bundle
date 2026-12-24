@@ -23,7 +23,8 @@ Content blocks for the pages of an Austral site. An entity (a page, a service…
 - Optional:
   - austral/domain-bundle 4: libraries and navigations by domain;
   - austral/graphic-items-bundle 4: the field type `graphicItem` and the picto of a component;
-  - austral/seo-bundle 4: the internal links (an implementation of `Austral\Contracts\Link\LinkResolverInterface`).
+  - austral/seo-bundle 4: the internal links (an implementation of `Austral\Contracts\Link\LinkResolverInterface`) and
+    the structured data (JSON-LD) of the blocks (see [Structured data (seo-bundle)](#structured-data-seo-bundle)).
 
 ## Installation
 
@@ -87,7 +88,7 @@ austral_content_block:
   areas:                          # areas of the content blocks by short class name of the owner; "master" always
     Page:
       sidebar: ~                  # without limits (a list of names also works: Page: [sidebar, footer])
-      hero: { containers: [hero-banner], max: 1 }
+      hero: { containers: [hero-banner], max: 1, auto: hero-banner }
   style_axes:                     # catalogue of the style axes
     align: { responsive: true, values: [left, center, right] }
     border: { responsive: false, values: [none, thin] }
@@ -112,6 +113,7 @@ austral_content_block:
 - `title_tags`: the HTML tags offered in the admin for the option `tags` of a field `title`, as checkboxes, in this order (default `h1` to `h6`, `p`, `span`). Each one is a tag of `Title::TAGS` (`h1` to `h6`, `p`, `span`, `div`, `strong`); the list of the project replaces the default one. The tags checked are saved in this order and the first one is the tag by default; none checked: `h2` to `h6`, `p` and `span`.
 - `areas`: the areas other than `master` (always declared) that the Admins give to `ContentBlockField::create()`, by short class name of the owner (letters, digits, `_` and `-`); the lists of several files are added together. They are the choices of the area of a restriction. With `kernel.debug`, the editor of an area that is not declared for its owner (or for its master class, for a translation) throws a `\LogicException`; otherwise a warning is logged and the editor is shown. The page "Configuration status" lists the declared areas and warns about the areas that have blocks but are not declared.
   An area can limit its first level: `containers`, the keynames of the containers it accepts (every container by default; the list of a later file replaces the one of an earlier file), and `max`, their maximum number (no maximum by default). The editor offers only these containers and hides its buttons "add" and "duplicate" when the area is full; the server checks a container added or moved again. The containers already in the area are not checked: a limit added later does not block the save. `containers` does not reserve a container to the area: to refuse it in the other areas, add a restriction to its component (see [Placement rules](#placement-rules)).
+  `auto` is the keyname of a container that the editor adds to the area when it has none (one of its `containers` when they are given): a new block, first, saved with the owner, when the component exists, can be placed there and the area is not full. This block cannot be removed, moved or duplicated (the server refuses a submission without it); it can still be disabled, and its content edited. The first container of this keyname at the first level of the area is this block.
 - `style_axes`: merged with the default axes, key by key. A project adds an axis, changes the values of a default axis (the other keys are kept), or removes a default axis with `enabled: false`. An enabled axis without values is refused (`values: []` included). The default axes:
 
   | Axis | Responsive | Values |
@@ -365,6 +367,39 @@ final class ServicesProvider implements DataProviderInterface
 - It is called at every render, never cached. `RenderContext` gives the channel, the format, the language, the owner of the blocks (`null` for a library or a navigation), the request (`null` for an email or the command line) and the `extra` values of the caller.
 - An unknown data provider gives `data = []` and a warning in the logs.
 
+A data provider that lists objects (latest articles, events of a category…) can also give them **without rendering** the block, for the structured data of the page (the `ItemList` of seo-bundle, written in the `<head>`, before the blocks are rendered). It implements the optional contract `DataProvider\ItemListDataProviderInterface`:
+
+```php
+use Austral\ContentBlockBundle\DataProvider\ItemListDataProviderInterface;
+use Austral\ContentBlockBundle\Render\RenderContext;
+use Austral\ContentBlockBundle\Tree\Block;
+
+final class LatestNewsProvider implements ItemListDataProviderInterface
+{
+  public function __construct(private readonly NewsRepository $news) {}
+
+  public static function getName(): string
+  {
+    return 'latest-news';
+  }
+
+  public function provide(Block $block, RenderContext $context): array
+  {
+    return ['news' => $this->items($block, $context, (int) ($block->values['nb_element'] ?? 3))];
+  }
+
+  public function items(Block $block, RenderContext $context, int $limit): iterable
+  {
+    return $this->news->latest($context->locale, min($limit, (int) ($block->values['nb_element'] ?? 3)));
+  }
+}
+```
+
+- `items()` receives what `provide()` receives, and the most objects used (at least 1). It gives the objects the block shows, in the same order, and renders nothing.
+- Implementing the contract is the opt-in: every block of the page whose data provider implements it gives its objects. Return an empty iterable for a block that must not count.
+- It should not throw: an exception is logged and the block is ignored.
+- `DataProviderRegistry::items($block, $context, $limit)` calls it; it returns `null` for a block without data provider, with an unknown one, or with one that does not implement the contract.
+
 ### Targets: objects and internal links
 
 An entity is chosen in a field `object` / `objects`, loaded by the templates and resolved as an internal link only when it has the attribute `ContentBlockTarget`. Closed by default: without the attribute, nothing.
@@ -574,6 +609,39 @@ The two exceptions extend `ContentBlockInUseException` (`getName()`, `getCount()
 
 With [austral/domain-bundle](https://github.com/austral-project/domain-bundle), the libraries and navigations are filtered by domain (`src/Bridge/Domain/`, nothing to configure): one by domain with the same keyname, and the ones without domain are shared by all the domains. A `DomainFilter` attribute written on the class of the application is kept. The pair (keyname, domain) is unique for the libraries and for the navigations.
 
+### Structured data (seo-bundle)
+
+With [austral/seo-bundle](https://github.com/austral-project/seo-bundle), the blocks feed the structured data (JSON-LD) of their page (`src/Bridge/Seo/`, `config/bridge/seo.yaml`, loaded when `AustralSeoBundle` is registered; the parameter `austral_content_block.json_ld` is then `true`). Nothing is rendered: the JSON-LD is written in the `<head>`.
+
+**Role of a field.** In the form of a component, a field has a "Role in the structured data (JSON-LD)" (column `json_ld_role` of `EditorComponentType`, enum `Field\JsonLdRole`). It is set without code, site by site:
+
+| Role | Field types | Effect |
+|------|-------------|--------|
+| FAQ question (`faq_question`) | `title`, `text`, `textarea` | The question of a FAQ |
+| FAQ answer (`faq_answer`) | `text`, `textarea`, `wysiwyg` | The answer of a FAQ |
+| Objects listed by the page (`item_list`) | `object`, `objects` | The objects of the list of the page |
+
+A question and an answer of the same level make a question: the first level of the block, or the fields of a list (one question by row). A level has one question and one answer, or none (the form refuses the rest). The roles are copied in the trees of the blocks (`Block::$jsonLdRoles`): they are read without query, and kept in the cache of the trees.
+
+**Automatic FAQ.** The type `content_block_faq_page` ("FAQPage (content blocks, questions and answers)", group "read by Bing and the AI engines") is added to the catalog of seo-bundle. Its `mainEntity` is automatic: one `Question` by question of the blocks of the page, in the order of the page, with its `acceptedAnswer`. The HTML is removed, a question already written is not repeated, 100 questions at most. Without question, no `FAQPage` is written. Add it to a type of page in the module "Structured data" of seo-bundle; disable it with `austral_seo.json_ld.types: { content_block_faq_page: false }`.
+
+**Objects listed by the page.** `Bridge\Seo\ContentBlockItemListResolver` is an `ItemListResolverInterface` of seo-bundle (tag `austral_seo.json_ld_item_list_resolver`). It gives, in the order of the page:
+
+- the objects chosen in the fields with the role "Objects listed by the page";
+- the objects of the data providers that implement `ItemListDataProviderInterface` (see [Data providers](#data-providers)). Each one receives the limit left after the objects already read on the page, and is not called when the list is full. At most 1000 values of a data provider are read, duplicates included (`ContentBlockJsonLdReader::ITEMS_READ_MAX`).
+
+It returns `null` when the blocks list no object: seo-bundle then uses the source of list set in the admin. A controller that gives its list to seo-bundle (`JsonLdItemList`) comes first.
+
+**Blocks read.** `Bridge\Seo\ContentBlockJsonLdReader` reads the blocks of the object of the page:
+
+- in every area, chosen as the render chooses them, on the channel of the owner;
+- in the language of the context of the URL of the page;
+- with the libraries placed in the areas; the navigations are not read;
+- through the cache of the trees when it is enabled (the same entries as the render), else in two queries;
+- once by request (`kernel.reset`).
+
+> **Note:** a library called by `austral_library()` in a Twig template (a layout, the template of a block) is not in the trees of the page: it is not read by the structured data.
+
 ## Administration
 
 With [austral/admin-bundle](https://github.com/austral-project/admin-bundle), the modules are added to the back office (`src/Bridge/Admin/`, added by `prepend()`):
@@ -640,7 +708,17 @@ In the editor:
 - the fields of a group are side by side or one below the other (option `direction` of the group); a field `separate` is a title;
 - the slots of a layout block are drop zones, after the fields of their group: blocks move by drag and drop between containers and slots;
 - keyboard: every action is a button; move up / down crosses to the previous or next container or slot at the ends of a list, when the place accepts the block; each change is announced in a live region;
-- the preview shows the **saved** block (a change of the form is visible after the save), rendered by the engine with its disabled blocks and without cache, in a sandboxed frame with its own Content-Security-Policy. It needs the role of the preview and the right to edit the owner. Add the stylesheets of the site by overriding `templates/bundles/AustralContentBlockBundle/admin/preview/preview.html.twig`.
+- the preview shows the **saved** block (a change of the form is visible after the save), rendered by the engine with its disabled blocks and without cache, in a sandboxed frame with its own Content-Security-Policy, at the width of a mobile (375 px), a tablet (768 px) or a desktop (1280 px). It needs the role of the preview and the right to edit the owner. The assets of the site are entries of a build of Webpack Encore (`entrypoints.json`): the build of the site, or the one of the administration (`austral_admin.build`) without `build`:
+
+  ```yaml
+  austral_content_block:
+      preview:
+          build: '%kernel.project_dir%/public/build/site/entrypoints.json'
+          entries: [site]  # styles of the site
+          scripts: true    # and its scripts (false by default)
+  ```
+
+  Without scripts, the frame keeps the origin of the site (sandbox `allow-same-origin`, no script can run). With scripts, it runs them in an origin of its own (`allow-scripts`, without `allow-same-origin`): they cannot reach the administration, its cookies or its forms; the fonts of the site are then cross-origin requests, served with `Access-Control-Allow-Origin: *` (e.g. nginx: `location ~* \.(woff2?|ttf|otf)$ { add_header Access-Control-Allow-Origin *; }`), and a script that calls the server (fetch) does the same. For more (a class of the body, a wrapper), override `templates/bundles/AustralContentBlockBundle/admin/preview/preview.html.twig` (blocks `stylesheets` and `javascripts`).
 
 The server checks every block added or moved with the placement rules again, the anchor and the CSS class, and the required fields visible in the variant. A block that did not move is not checked again. A duplicated block gets a copy of the files of its source, at every depth of its lists and groups.
 
@@ -654,11 +732,11 @@ The form of an `EditorComponent`:
 - the variants, one of them the default;
 - the texts in the other languages of the interface of the admin (`austral_admin.languages.interface`): the name, the label of each variant (its code before the input), and in the form of a field its name and the labels of its choices. The texts as typed are in the first language; a text without translation is shown as typed (see [Texts of the components](#texts-of-the-components));
 - the style axes: the axes of `style_axes`, their allowed values and **one** default value;
-- "Allowed content", what a container accepts (shown when "Container" is "yes");
+- "Allowed content", what a container accepts (shown when "Container" is "yes"): "Accepts blocks" (no: a container without blocks, e.g. a banner placed at the first level, `accepts.blocks: false`; no button "add a block" in the editor, its zone shown only while it still has blocks), the categories and the components accepted (multiple selects), the layout blocks, the libraries;
 - "Where this component can be placed": the restrictions (include / exclude, by owner class, area, container);
 - the data provider, among the registered ones;
 - the checkbox "Keep the render in cache": only for a template that depends on the values of the block only (see [Templates of a cached block](#templates-of-a-cached-block));
-- the tree of the fields (one flat collection shown as a tree, 3 levels, sorted by drag and drop): a field is added by the aside of the field types (by family, with a search), opened by the "add" button of the root or of a group or a list; its type is fixed and only the settings of its type are shown: keyname (filled from the name as it is typed, `Code postal` => `code_postal`, until it is changed by hand), name, required, hide the label (option `hideLabel`: the label of the field is only read by the screen readers in the editor of the blocks, nothing changes on the site), variants (only when the saved component has variants), the options of its type; each field shows the number of its values, deleted with it;
+- the tree of the fields (one flat collection shown as a tree, 3 levels, sorted by drag and drop): a field is added by the aside of the field types (by family, with a search), opened by the "add" button of the root or of a group or a list; its type is fixed and only the settings of its type are shown: keyname (filled from the name as it is typed, `Code postal` => `code_postal`, until it is changed by hand), name, required, hide the label (option `hideLabel`: the label of the field is only read by the screen readers in the editor of the blocks, nothing changes on the site), variants (only when the saved component has variants), the role in the structured data (only with seo-bundle, for the field types of a role: see [Structured data (seo-bundle)](#structured-data-seo-bundle)), the options of its type; each field shows the number of its values, deleted with it;
 - the slots: a group field with the switch "slot" (not in a list, keyname unique in the component) receives blocks; what it accepts (categories, components, layout blocks, libraries) is shown when the switch is on. A component with a slot is a layout block.
 
 "Used by" lists the owners of its blocks, their area and a link to their edit page. A component (or a library) still used is not deleted: a translated message, and the user goes back to the list.

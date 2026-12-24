@@ -162,10 +162,17 @@ content_block:
     row_actions:                                Actions of the row
     blocks_of:                                  'Blocks of %name%'
     library_help:                               'The library "%name%" is edited in its own module.'
+    preview:
+      sizes:                                    "Width of the preview"
+      mobile:                                   "Mobile (375 px)"
+      tablet:                                   "Tablet (768 px)"
+      desktop:                                  "Desktop (1280 px)"
     preview_empty:                              'This block has nothing to show on this channel.'
     confirm_delete:                             'Delete the block "%name%" and the blocks inside it? It is deleted when the page is saved.'
     actions:
       drag:                                     'Move the block %name% (drag and drop)'
+      edit_library:                             Edit the library
+      edit_library_title:                       'Edit the library "%name%" (new window)'
       move_up:                                  Move up
       move_down:                                Move down
       duplicate:                                Duplicate
@@ -240,6 +247,7 @@ content_block:
       error:                                    The elements cannot be loaded.
     errors:
       invalid:                                  'Some blocks cannot be saved: see the blocks in red.'
+      fixed:                                    '"%name%" is added to this area automatically: it cannot be removed or moved.'
       placement:                                '"%name%" cannot be placed here: %reason%'
       anchor:                                   'The anchor is not valid: letters, digits, "_", ":", ".", "-", starting with a letter.'
       css_class:                                'The CSS class is not valid: letters, digits, "_", "-" and spaces.'
@@ -268,6 +276,7 @@ content_block:
       no_data_provider:                         No data provider
       label:                                    Label
       default_variant:                          Default variant
+      accepts_blocks:                           Accepts blocks
       accepts_categories:                       Categories accepted
       accepts_components:                       Components accepted
       accepts_layout:                           Accepts the layout blocks
@@ -286,6 +295,7 @@ content_block:
       name_translated:                          Translated name
       field_name_translated:                    Translated label
       label_translated:                         Translated label
+      json_ld_role:                             Role in the structured data (JSON-LD)
     options:
       tags:                                     Heading tags offered
       choices:                                  Choices offered
@@ -334,6 +344,7 @@ content_block:
       variants:                                 'Versions of the block showing more or fewer fields (e.g. simple, advanced); one is the default.'
       styles:                                   'Choose the axes used by the component, their values and one default value.'
       accepts:                                  'What a container accepts (empty: every block). A slot of a layout block has its own settings, on its group field.'
+      accepts_blocks:                           'No: the container receives no block (e.g. a banner placed at the first level); the settings below are hidden.'
       restrictions:                             'Where the block may go: owner class, owner object, area (austral_content_block.areas) and container; "All" matches every value.'
       restriction_owner:                        'Class of the owner (Page, Service…): its objects and its areas are offered next.'
       field_keyname:                            'Letters, digits, "_", "-": the name of the value in the templates.'
@@ -345,6 +356,7 @@ content_block:
       field_name:                               'Label of the field shown to the editors in the block editor.'
       is_required:                              'The block cannot be saved while this field is empty.'
       hide_label:                               'The label of the field is hidden in the editor of the blocks; it is still read by the screen readers.'
+      json_ld_role:                             'Used by the structured data of the pages of the blocks (SEO): "FAQ question" and "FAQ answer" on two fields of the same level (the first level of the block, or the fields of a list: a question by row) make a question of the FAQ (type "FAQPage (content blocks, questions and answers)"); "Objects listed by the page" on a field of objects gives the objects of the list of the page (ItemList).'
       multiple:                                 'The editor can select several choices instead of one.'
       expanded:                                 'Radio buttons or checkboxes instead of a drop-down list.'
       min:                                      'Number: smallest value allowed. List: fewest rows. Empty: no minimum.'
@@ -369,6 +381,12 @@ content_block:
       field_type:                               'The type of a field is one of the registered field types.'
       field_parent:                             'The field "%keyname%" is placed in a field that is not a group nor a list of this component.'
       field_depth:                              'The field "%keyname%" is too deep: at most 3 levels of fields.'
+      json_ld_faq:                              'The fields of the same level as "%keyname%" have one "FAQ question" and one "FAQ answer", or none.'
+    json_ld_roles:
+      none:                                     No role
+      faq_question:                             FAQ question
+      faq_answer:                               FAQ answer
+      item_list:                                Objects listed by the page
     field_families:
       text:                                     Texts
       link:                                     Links and contact
@@ -471,3 +489,6 @@ configuration:
         title:                                  "Areas of the owners"
         master:                                 "Declared for every owner"
         undeclared:                             "This area has blocks but is not declared for this owner: the blocks are no longer edited. Add it to austral_content_block.areas or move its blocks."
+json_ld:
+  types:
+    content_block_faq_page:                     FAQPage (content blocks, questions and answers)

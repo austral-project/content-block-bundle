@@ -86,12 +86,18 @@ export default class ContentBlockEditor extends abstractComponent {
       this.addExternalListener("click", (event) => this.onClick(event), this.addPanel);
       this.addExternalListener("input", (event) => this.onSearch(event), this.addPanel);
     }
-    // The preview closed: its iframe emptied
+    // The preview closed: its iframe emptied; its widths (the modal can be moved out of the editor)
     const previewModal = this.element.querySelector("[data-content-block-preview-modal]");
     if (previewModal) {
       this.addExternalListener("modal::" + previewModal.id + "::close.finish", () => {
         previewModal.querySelector("[data-content-block-preview-frame]")?.removeAttribute("src");
       }, document);
+      this.addExternalListener("click", (event) => {
+        const button = event.target.closest("[data-content-block-preview-size]");
+        if (button) {
+          this.previewSize(previewModal, button.getAttribute("data-content-block-preview-size"));
+        }
+      }, previewModal);
     }
     // An aside closed by its button, Escape or a click outside (Aside of design-bundle): no place chosen any more
     this.addExternalListener("component::close.finish", (event) => {
@@ -349,6 +355,7 @@ export default class ContentBlockEditor extends abstractComponent {
     if (!block) {
       return;
     }
+    ContentBlockEditor.keepFixedFirst(block.parentElement);
     this.refresh();
     this.loadComponents();
     this.expand(block, true);
@@ -595,6 +602,20 @@ export default class ContentBlockEditor extends abstractComponent {
     frame.title = name;
     frame.src = url;
     DomEventManager.dispatch("modal::" + modal.id + "::open");
+  }
+
+  /**
+   * The width of the frame of the preview (mobile, tablet or desktop), kept for the next previews of the editor.
+   */
+  previewSize(modal, size) {
+    const frame = modal.querySelector("[data-content-block-preview-frame]");
+    if (!frame) {
+      return;
+    }
+    frame.setAttribute("data-size", size);
+    modal.querySelectorAll("[data-content-block-preview-size]").forEach((button) => {
+      button.setAttribute("aria-pressed", button.getAttribute("data-content-block-preview-size") === size ? "true" : "false");
+    });
   }
 
   /* ---------- Links (field "button") ---------- */
@@ -868,6 +889,7 @@ export default class ContentBlockEditor extends abstractComponent {
         this.addCandidate(type);
         return;
       }
+      ContentBlockEditor.keepFixedFirst(to);
       this.refresh();
       this.announce("moved", item);
       return;
@@ -1073,12 +1095,27 @@ export default class ContentBlockEditor extends abstractComponent {
     return Array.from(block.querySelectorAll("[data-content-block-zone]")).filter((zone) => zone.closest("[data-content-block-block]") === block);
   }
 
+  /**
+   * The block before a block in its place; none before the fixed block of an area (its container "auto"), which stays
+   * first.
+   */
   static previousBlock(block) {
     let sibling = block.previousElementSibling;
     while (sibling && !sibling.hasAttribute("data-content-block-block")) {
       sibling = sibling.previousElementSibling;
     }
-    return sibling;
+    return sibling && sibling.hasAttribute("data-content-block-fixed") ? null : sibling;
+  }
+
+  /**
+   * The fixed block of a place (the container "auto" of an area) put back first, after a drop before it.
+   */
+  static keepFixedFirst(zone) {
+    const fixed = zone.querySelector(":scope > [data-content-block-fixed]");
+    const first = ContentBlockEditor.blocksOf(zone)[0];
+    if (fixed && first && first !== fixed) {
+      first.before(fixed);
+    }
   }
 
   static nextBlock(block) {

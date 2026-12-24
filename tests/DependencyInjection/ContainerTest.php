@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Austral\ContentBlockBundle\Tests\DependencyInjection;
 
 use Austral\AdminBundle\AustralAdminBundle;
+use Austral\AdminBundle\Twig\BuildExtension;
 use Austral\CacheBundle\AustralCacheBundle;
 use Austral\CacheBundle\Cache\RenderCache;
 use Austral\CacheBundle\Event\CacheRebuildEvent;
@@ -40,6 +41,7 @@ use Austral\ContentBlockBundle\Bridge\Admin\Listener\AreasCheckListener;
 use Austral\ContentBlockBundle\Bridge\Admin\Listener\EditorSaveListener;
 use Austral\ContentBlockBundle\Bridge\Admin\Listener\InUseExceptionListener;
 use Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionChoices;
+use Austral\ContentBlockBundle\Bridge\Admin\Twig\ContentBlockAdminExtension;
 use Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder;
 use Austral\ContentBlockBundle\Bridge\Domain\DomainFilterListener;
 use Austral\ContentBlockBundle\Bridge\Domain\DomainProvider;
@@ -47,6 +49,9 @@ use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItem;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemFieldFormBuilder;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemPicto;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemType;
+use Austral\ContentBlockBundle\Bridge\Seo\ContentBlockFaqPageType;
+use Austral\ContentBlockBundle\Bridge\Seo\ContentBlockItemListResolver;
+use Austral\ContentBlockBundle\Bridge\Seo\ContentBlockJsonLdReader;
 use Austral\ContentBlockBundle\Cache\ContentBlockCache;
 use Austral\ContentBlockBundle\Cache\ContentBlockCacheListener;
 use Austral\ContentBlockBundle\Cache\ContentBlockCacheTags;
@@ -128,6 +133,8 @@ use Austral\EntityFileBundle\DependencyInjection\AustralEntityFileExtension;
 use Austral\EntityFileBundle\DependencyInjection\Compiler\EntityFileCompiler;
 use Austral\EntityFileBundle\Event\FileOwnerEvent;
 use Austral\EntityFileBundle\File\Link\Generator;
+use Austral\SeoBundle\AustralSeoBundle;
+use Austral\SeoBundle\JsonLd\Mapping\ItemListResolverInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -308,6 +315,7 @@ final class ContainerTest extends TestCase
     self::assertSame('%austral_content_block.categories%', $admin->getArgument('$categories'));
     self::assertSame('%austral_content_block.categories%', $with->getDefinition(EditorStateFactory::class)->getArgument('$categories'));
     self::assertSame(GraphicItemPicto::class, (string) $admin->getArgument('$graphicItemPicto'), 'Optional: the picto of the components with graphic-items-bundle only.');
+    self::assertSame(GraphicItemPicto::class, (string) $with->getDefinition(LibraryAdmin::class)->getArgument('$graphicItemPicto'), 'Optional: the picto of the libraries too.');
     self::assertFalse($with->hasDefinition(GraphicItemPicto::class));
     self::assertSame(array_keys(Configuration::DEFAULT_CATEGORIES), array_keys($with->getParameter('austral_content_block.categories')));
 
@@ -400,6 +408,74 @@ final class ContainerTest extends TestCase
       [['event' => EntityMappingEvent::EVENT_AUSTRAL_ENTITY_INITIALISE_MAPPING, 'method' => 'mapping', 'priority' => 100]],
       self::loadExtension(withDomain: true)->getDefinition(DomainFilterListener::class)->getTag('kernel.event_listener')
     );
+  }
+
+  /**
+   * testTheSeoBridgeIsLoadedOnlyWithSeoBundle
+   * The JSON-LD of the blocks (bridge of seo-bundle) only when AustralSeoBundle is enabled: the reader of the blocks
+   * (reset between two requests, the cache of the trees and the logger optional), the type FAQPage of the catalog and
+   * the resolver of the lists of the pages, tagged for seo-bundle; the parameter austral_content_block.json_ld tells
+   * the admin to offer the role JSON-LD of the fields.
+   *
+   * @return void
+   */
+  public function testTheSeoBridgeIsLoadedOnlyWithSeoBundle(): void
+  {
+    $services = [ContentBlockJsonLdReader::class, ContentBlockFaqPageType::class, ContentBlockItemListResolver::class];
+    $without = self::loadExtension();
+    foreach ($services as $id)
+    {
+      self::assertFalse($without->hasDefinition($id), $id);
+    }
+    self::assertFalse($without->getParameter('austral_content_block.json_ld'));
+
+    $with = self::loadExtension(withSeo: true);
+    self::assertTrue($with->getParameter('austral_content_block.json_ld'));
+    self::assertSame($services, array_values(array_diff(array_keys($with->getDefinitions()), array_keys($without->getDefinitions()))), 'Only the services of the bridge.');
+    $reader = $with->getDefinition(ContentBlockJsonLdReader::class);
+    self::assertSame([['method' => 'reset']], $reader->getTag('kernel.reset'));
+    self::assertContains(ResetInterface::class, class_implements(ContentBlockJsonLdReader::class));
+    // The data providers (ItemListDataProviderInterface) and the factory of their context: required references
+    foreach (['$componentLoader' => ComponentLoader::class, '$ownerResolver' => OwnerResolver::class, '$areaRegistry' => AreaRegistry::class, '$objectResolver' => ObjectResolver::class, '$dataProviders' => DataProviderRegistry::class, '$contextFactory' => RenderContextFactory::class] as $argument => $id)
+    {
+      $reference = $reader->getArgument($argument);
+      self::assertInstanceOf(Reference::class, $reference, $argument);
+      self::assertSame($id, (string) $reference, $argument);
+      self::assertSame(ContainerInterface::EXCEPTION_ON_INVALID_REFERENCE, $reference->getInvalidBehavior(), "{$argument}: required.");
+      self::assertTrue($with->hasDefinition($id) || $with->hasAlias($id), "{$argument}: {$id} exists.");
+    }
+    $parameters = array_map(static fn (\ReflectionParameter $parameter): string => $parameter->getName(), new \ReflectionMethod(ContentBlockJsonLdReader::class, '__construct')->getParameters());
+    self::assertSame(['componentLoader', 'ownerResolver', 'areaRegistry', 'objectResolver', 'dataProviders', 'contextFactory', 'cache', 'logger'], $parameters, 'The required arguments before the optional ones.');
+    foreach (new \ReflectionMethod(ContentBlockJsonLdReader::class, '__construct')->getParameters() as $parameter)
+    {
+      self::assertSame(\in_array($parameter->getName(), ['cache', 'logger'], true), $parameter->isOptional(), $parameter->getName());
+    }
+    foreach (['$cache' => ContentBlockCache::class, '$logger' => 'logger'] as $argument => $id)
+    {
+      $reference = $reader->getArgument($argument);
+      self::assertInstanceOf(Reference::class, $reference);
+      self::assertSame($id, (string) $reference);
+      self::assertSame(ContainerInterface::IGNORE_ON_INVALID_REFERENCE, $reference->getInvalidBehavior(), "{$argument}: optional.");
+    }
+    self::assertTrue($with->getDefinition(ContentBlockFaqPageType::class)->hasTag('austral_seo.json_ld_type'));
+    self::assertTrue($with->getDefinition(ContentBlockItemListResolver::class)->hasTag(ItemListResolverInterface::TAG));
+    self::assertSame(ContentBlockJsonLdReader::class, (string) $with->getDefinition(ContentBlockFaqPageType::class)->getArgument('$reader'));
+    self::assertSame(ContentBlockJsonLdReader::class, (string) $with->getDefinition(ContentBlockItemListResolver::class)->getArgument('$reader'));
+    foreach ($services as $id)
+    {
+      self::assertFalse($with->getDefinition($id)->isPublic(), $id);
+    }
+
+    // The role JSON-LD in the admin of the components
+    self::assertSame('%austral_content_block.json_ld%', self::loadExtension(withAdmin: true)->getDefinition(EditorComponentAdmin::class)->getArgument('$jsonLd'));
+    self::assertSame('%austral_content_block.json_ld%', self::loadExtension(withAdmin: true, withSeo: true)->getDefinition(EditorComponentAdmin::class)->getArgument('$jsonLd'));
+
+    // The services can be created
+    $compiled = $this->compiledContainer(withSeo: true);
+    foreach ($services as $id)
+    {
+      self::assertInstanceOf($id, $compiled->get($id));
+    }
   }
 
   /**
@@ -716,6 +792,20 @@ final class ContainerTest extends TestCase
 
     $admin = self::loadExtension(withAdmin: true);
     self::assertSame(OwnerClassResolver::class, (string) $admin->getDefinition(ContentBlockPreviewAdmin::class)->getArgument('$ownerClassResolver'));
+    self::assertSame('%austral_content_block.preview.entries%', $admin->getDefinition(ContentBlockPreviewAdmin::class)->getArgument('$previewEntries'));
+    self::assertSame('%austral_content_block.preview.scripts%', $admin->getDefinition(ContentBlockPreviewAdmin::class)->getArgument('$previewScripts'));
+    self::assertSame('%austral_content_block.preview.scripts%', $admin->getDefinition(ContentBlockAdminExtension::class)->getArgument('$previewScripts'), 'The sandbox of the frame of the preview.');
+    self::assertSame(BuildExtension::class, (string) $admin->getDefinition(ContentBlockPreviewAdmin::class)->getArgument('$build'), 'The build of the administration by default.');
+    self::assertFalse($admin->hasDefinition(AustralContentBlockExtension::PREVIEW_BUILD));
+    $site = self::loadExtension([['preview' => ['build' => '/app/public/build/site/entrypoints.json', 'entries' => ['site']]]], withAdmin: true);
+    self::assertSame(AustralContentBlockExtension::PREVIEW_BUILD, (string) $site->getDefinition(ContentBlockPreviewAdmin::class)->getArgument('$build'), 'The build of the site.');
+    self::assertSame(BuildExtension::class, $site->getDefinition(AustralContentBlockExtension::PREVIEW_BUILD)->getClass());
+    self::assertSame('/app/public/build/site/entrypoints.json', $site->getDefinition(AustralContentBlockExtension::PREVIEW_BUILD)->getArgument('$entrypointsPath'));
+    self::assertFalse($site->getDefinition(AustralContentBlockExtension::PREVIEW_BUILD)->hasTag('twig.extension'), 'Not a Twig extension.');
+    self::assertTrue($site->getDefinition(AustralContentBlockExtension::PREVIEW_BUILD)->hasTag('kernel.reset'));
+    self::assertFalse(self::loadExtension([['preview' => ['build' => '/app/x.json']]])->hasDefinition(AustralContentBlockExtension::PREVIEW_BUILD), 'Without admin-bundle: no preview.');
+    self::assertSame([], $admin->getParameter('austral_content_block.preview.entries'));
+    self::assertFalse($admin->getParameter('austral_content_block.preview.scripts'));
     self::assertSame(OwnerClassResolver::class, (string) $admin->getDefinition(UsageFinder::class)->getArgument('$ownerClassResolver'));
   }
 
@@ -871,13 +961,18 @@ final class ContainerTest extends TestCase
    * @param bool                       $withGraphicItems
    * @param bool                       $withCache
    * @param bool                       $withAdmin
+   * @param bool                       $withSeo
    *
    * @return ContainerBuilder
    */
-  private static function loadExtension(array $configs = [], bool $withDomain = false, bool $withGraphicItems = false, bool $withCache = false, bool $withAdmin = false): ContainerBuilder
+  private static function loadExtension(array $configs = [], bool $withDomain = false, bool $withGraphicItems = false, bool $withCache = false, bool $withAdmin = false, bool $withSeo = false): ContainerBuilder
   {
     $container = new ContainerBuilder();
     $bundles = [];
+    if ($withSeo)
+    {
+      $bundles['AustralSeoBundle'] = AustralSeoBundle::class;
+    }
     if ($withAdmin)
     {
       $bundles['AustralAdminBundle'] = AustralAdminBundle::class;
@@ -944,12 +1039,13 @@ final class ContainerTest extends TestCase
    * @param bool                        $withDomain
    * @param bool                        $withGraphicItems
    * @param EntityManagerInterface|null $entityManager
+   * @param bool                        $withSeo
    *
    * @return ContainerBuilder
    */
-  private function compiledContainer(bool $withDomain = false, bool $withGraphicItems = false, ?EntityManagerInterface $entityManager = null): ContainerBuilder
+  private function compiledContainer(bool $withDomain = false, bool $withGraphicItems = false, ?EntityManagerInterface $entityManager = null, bool $withSeo = false): ContainerBuilder
   {
-    $container = self::loadExtension([], $withDomain, $withGraphicItems);
+    $container = self::loadExtension([], $withDomain, $withGraphicItems, withSeo: $withSeo);
     foreach ($container->getDefinitions() as $id => $definition)
     {
       if (str_starts_with($id, 'Austral\\'))

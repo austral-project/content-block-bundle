@@ -17,7 +17,8 @@ namespace Austral\ContentBlockBundle\Area;
  * Austral Area Limits.
  *
  * What an area accepts at its first level (austral_content_block.areas): the containers, by keyname, and their
- * maximum number. Without limit, every container, as many as wanted.
+ * maximum number. Without limit, every container, as many as wanted. A container can be added by the editor when the
+ * area has none ("auto"): it cannot be removed or moved.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -28,10 +29,12 @@ final readonly class AreaLimits
    *
    * @param list<string> $containers keynames of the containers accepted, every container when it is empty
    * @param int|null     $max        maximum number of containers, null without maximum
+   * @param string|null  $auto       keyname of the container added by the editor when the area has none
    */
   public function __construct(
     public array $containers = [],
     public ?int $max = null,
+    public ?string $auto = null,
   ) {
   }
 

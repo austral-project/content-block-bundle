@@ -13,7 +13,11 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Tests\Bridge\Admin\Functional;
 
+use Austral\AdminBundle\Event\PageAdminEvent;
+use Austral\AdminBundle\Module\ModuleFactory;
 use Austral\AdminBundle\Module\ModuleRegistry;
+use Austral\AdminBundle\Security\ModuleAccess;
+use Austral\AdminBundle\Twig\BuildExtension;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\ContentBlockPreviewAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\Admin\EditorComponentAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
@@ -21,6 +25,12 @@ use Austral\ContentBlockBundle\Cache\ContentBlockCache;
 use Austral\ContentBlockBundle\DependencyInjection\Configuration;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
 use Austral\ContentBlockBundle\Field\Type\GroupType;
+use Austral\ContentBlockBundle\Link\LinkPlaceholderResolver;
+use Austral\ContentBlockBundle\Loader\ComponentLoader;
+use Austral\ContentBlockBundle\Owner\OwnerClassResolver;
+use Austral\ContentBlockBundle\Render\ContentBlockRenderer;
+use Austral\ContentBlockBundle\Render\RenderContextFactory;
+use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\User;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\WebPage;
 use Austral\ContentBlockBundle\Tests\Fixtures\ContentBlockKit;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
@@ -31,6 +41,10 @@ use Austral\ContentBlockBundle\Tests\Fixtures\Entity\LibraryTranslate;
 use Austral\ContentBlockBundle\Tree\Block;
 use Austral\SecurityBundle\Entity\Interfaces\UserInterface;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 
 /**
  * The modules of the content blocks: preview of a block, clear of the cache, deletion of what is used, form of an
@@ -321,6 +335,74 @@ final class ModulesTest extends AdminTestCase
   }
 
   /**
+   * testTheRestrictionsOfALibraryAreForTheRoot
+   * The restrictions of a library are shown to the root only, as the fieldset of development; a user who edits the
+   * libraries saves the form without changing them. No picto input without graphic-items-bundle.
+   *
+   * @return void
+   */
+  public function testTheRestrictionsOfALibraryAreForTheRoot(): void
+  {
+    $library = new Library();
+    $library->setKeyname('contact')->setRestrictions([['value' => 'WebPage:all', 'condition' => 'include', 'area' => 'master', 'container' => 'all']]);
+    $translate = new LibraryTranslate();
+    $translate->setMaster($library);
+    $translate->setLanguage('en');
+    $translate->setIsReferent(true);
+    $translate->setName('Contact');
+    $library->addTranslates($translate);
+    $this->doctrine()->persist($library);
+    $this->doctrine()->persist($translate);
+    $this->user('librarian', UserInterface::USER_TYPE_ADMIN, ['ROLE_CONTENT_BLOCK_LIBRARY', 'ROLE_CONTENT_BLOCK_LIBRARY_EDIT']);
+    $this->save();
+    $url = "/austral-admin/content-block/library/{$library->getId()}/edit";
+
+    $this->login('root');
+    $form = self::html($this->request('GET', $url))->querySelector('form#austral-admin-form');
+    self::assertNotNull($form);
+    self::assertNotNull($form->querySelector('#form-fieldset-restrictions'), 'The root sees the restrictions.');
+    self::assertNull($form->querySelector('[name$="[graphicItem]"]'), 'No picto without graphic-items-bundle.');
+
+    $this->login('librarian');
+    $response = $this->request('GET', $url);
+    self::assertSame(200, $response->getStatusCode());
+    $form = self::html($response)->querySelector('form#austral-admin-form');
+    self::assertNotNull($form);
+    self::assertNull($form->querySelector('#form-fieldset-restrictions'));
+    self::assertNull($form->querySelector('[name*="[restrictions]"]'));
+    $values = self::formValues($form);
+    $values[] = ['_save', ''];
+    self::assertSame(302, $this->request('POST', $url, self::parameters($values))->getStatusCode());
+    $this->doctrine()->clear();
+    $saved = $this->doctrine()->find(Library::class, $library->getId());
+    self::assertSame('master', $saved?->getRestrictions()[0]['area'] ?? null, 'The restrictions are kept.');
+  }
+
+  /**
+   * testThePageOfThePreviewHasTheAssetsOfTheSite
+   * The styles of the entries of the build of the site (austral_content_block.preview), their scripts only with the
+   * option "scripts", and the policy that allows them.
+   *
+   * @return void
+   */
+  public function testThePageOfThePreviewHasTheAssetsOfTheSite(): void
+  {
+    $html = $this->preview(['site'], false);
+    self::assertStringContainsString('<link rel="stylesheet" href="/build/site/site.css">', (string) $html->getContent());
+    self::assertStringNotContainsString('<script', (string) $html->getContent());
+    self::assertSame(ContentBlockPreviewAdmin::CONTENT_SECURITY_POLICY, $html->headers->get('Content-Security-Policy'));
+
+    $html = $this->preview(['site'], true);
+    self::assertStringContainsString('<script src="/build/site/runtime.js" defer></script>', (string) $html->getContent());
+    self::assertStringContainsString('<script src="/build/site/site.js" defer></script>', (string) $html->getContent());
+    self::assertSame(ContentBlockPreviewAdmin::CONTENT_SECURITY_POLICY_SCRIPTS, $html->headers->get('Content-Security-Policy'));
+    self::assertStringContainsString("script-src 'self'", ContentBlockPreviewAdmin::CONTENT_SECURITY_POLICY_SCRIPTS);
+    self::assertStringNotContainsString('script-src', ContentBlockPreviewAdmin::CONTENT_SECURITY_POLICY);
+
+    self::assertStringNotContainsString('<link', (string) $this->preview([], true)->getContent(), 'No entry: the page alone.');
+  }
+
+  /**
    * testANewLibraryGetsItsTranslationAndItsKeyname
    * A new library (one language): its first translation is in the language of the form, and its keyname is made from
    * the name when it is left empty.
@@ -367,7 +449,7 @@ final class ModulesTest extends AdminTestCase
     $this->editorComponent('text-2');
     $this->save();
     $this->login('root');
-    $create = function (string $name, string $keyname, string $category): \Symfony\Component\HttpFoundation\Response {
+    $create = function (string $name, string $keyname, string $category): Response {
       $url = '/austral-admin/content-block/editor/new';
       $form = self::html($this->request('GET', $url))->querySelector('form#austral-admin-form');
       self::assertNotNull($form);
@@ -626,6 +708,47 @@ final class ModulesTest extends AdminTestCase
   }
 
   /**
+   * testTheAllowedContentOfAContainer
+   * The categories accepted chosen in a multiple select (as the slots); "Accepts blocks": no stores accepts.blocks
+   * false (a container without blocks), yes removes it.
+   *
+   * @return void
+   */
+  public function testTheAllowedContentOfAContainer(): void
+  {
+    $this->login('root');
+    $form = self::html($this->request('GET', '/austral-admin/content-block/editor/new'))->querySelector('form#austral-admin-form');
+    self::assertNotNull($form);
+    $categories = $form->querySelector('select[name="form[acceptsCategories][]"]');
+    self::assertNotNull($categories, 'A select of the categories, not a text input.');
+    self::assertTrue($categories->hasAttribute('multiple'));
+    self::assertNotNull($categories->querySelector('option[value="text"]'));
+    self::assertNotNull($form->querySelector('input[type="radio"][name="form[acceptsBlocks]"][value="0"][data-toggle]'), 'The switch shows or hides the other inputs.');
+    self::assertSame(EditorComponentAdmin::ACCEPTS_BLOCKS_TOGGLE, $categories->closest('[data-toggle-element]')?->getAttribute('data-toggle-element'));
+
+    $response = $this->createComponent('Hero', [], ['form[isContainer]' => '1', 'form[acceptsBlocks]' => '0', 'form[acceptsCategories][]' => 'text']);
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    $hero = $this->doctrine()->getRepository(EditorComponent::class)->findOneBy(['name' => 'Hero']);
+    self::assertInstanceOf(EditorComponent::class, $hero);
+    self::assertFalse($hero->getAccepts()['blocks'] ?? null);
+    self::assertSame(['text'], $hero->getAccepts()['categories'] ?? null);
+
+    $edit = "/austral-admin/content-block/editor/{$hero->getId()}/edit";
+    $form = self::html($this->request('GET', $edit))->querySelector('form#austral-admin-form');
+    self::assertNotNull($form);
+    self::assertNotNull($form->querySelector('input[name="form[acceptsBlocks]"][value="0"][checked]'));
+    $values = array_map(static fn (array $value): array => 'form[acceptsBlocks]' === $value[0] ? [$value[0], '1'] : $value, self::formValues($form));
+    $values[] = ['_save', ''];
+    $response = $this->request('POST', $edit, self::parameters($values));
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    $this->doctrine()->clear();
+    $hero = $this->doctrine()->find(EditorComponent::class, $hero->getId());
+    self::assertInstanceOf(EditorComponent::class, $hero);
+    self::assertArrayNotHasKey('blocks', $hero->getAccepts(), 'Receives blocks: not stored.');
+    self::assertSame(['text'], $hero->getAccepts()['categories'] ?? null);
+  }
+
+  /**
    * testTheTextsAreSavedInTheOtherLanguages
    * The name of the component, the labels of its variants, the name of a field and the labels of its choices in the
    * other languages of the interface (en, fr: fr): stored in the column translations, shown again by the edit form. A
@@ -770,9 +893,9 @@ final class ModulesTest extends AdminTestCase
    * @param array<string, array<string, string>> $fields the inputs by path of the field below form[fields] ("nA][children][nB")
    * @param array<string, string>                $inputs other inputs of the form, by name
    *
-   * @return \Symfony\Component\HttpFoundation\Response
+   * @return Response
    */
-  private function createComponent(string $name, array $fields, array $inputs = []): \Symfony\Component\HttpFoundation\Response
+  private function createComponent(string $name, array $fields, array $inputs = []): Response
   {
     $url = '/austral-admin/content-block/editor/new';
     $form = self::html($this->request('GET', $url))->querySelector('form#austral-admin-form');
@@ -808,11 +931,11 @@ final class ModulesTest extends AdminTestCase
    * errors
    * The errors of a form not saved, for the message of a failure.
    *
-   * @param \Symfony\Component\HttpFoundation\Response $response
+   * @param Response $response
    *
    * @return string
    */
-  private function errors(\Symfony\Component\HttpFoundation\Response $response): string
+  private function errors(Response $response): string
   {
     if (302 === $response->getStatusCode())
     {
@@ -825,5 +948,42 @@ final class ModulesTest extends AdminTestCase
     }
 
     return implode(' | ', $errors);
+  }
+
+  /**
+   * preview
+   * The response of the preview of the root block, for the user "root", with the build of the site of the fixtures
+   * (tests/Fixtures/Admin/build/site/entrypoints.json).
+   *
+   * @param list<string> $entries
+   * @param bool         $scripts
+   *
+   * @return Response
+   */
+  private function preview(array $entries, bool $scripts): Response
+  {
+    $container = static::getContainer();
+    $user = $this->doctrine()->getRepository(User::class)->findOneBy(['username' => 'root']);
+    self::assertInstanceOf(User::class, $user);
+    $tokenStorage = $container->get('security.token_storage');
+    self::assertInstanceOf(TokenStorageInterface::class, $tokenStorage);
+    $tokenStorage->setToken(new UsernamePasswordToken($user, 'main', $user->getRoles()));
+    $services = [];
+    foreach (['entityManager' => 'doctrine.orm.entity_manager', 'componentLoader' => ComponentLoader::class, 'renderer' => ContentBlockRenderer::class, 'contextFactory' => RenderContextFactory::class, 'linkResolver' => LinkPlaceholderResolver::class, 'modules' => ModuleRegistry::class, 'moduleAccess' => ModuleAccess::class, 'twig' => 'twig', 'ownerClassResolver' => OwnerClassResolver::class] as $name => $id)
+    {
+      $services[$name] = $container->get($id);
+    }
+    $admin = new ContentBlockPreviewAdmin(...$services, build: new BuildExtension(\dirname(__DIR__, 3).'/Fixtures/Admin/build/site/entrypoints.json'), previewEntries: $entries, previewScripts: $scripts);
+    $registry = $services['modules'];
+    self::assertInstanceOf(ModuleRegistry::class, $registry);
+    $definition = $registry->get('content-block-preview');
+    $factory = $container->get(ModuleFactory::class);
+    self::assertInstanceOf(ModuleFactory::class, $factory);
+    $event = new PageAdminEvent($factory->create($definition), Request::create('/austral-admin/content-block-preview', 'GET', ['block' => $this->ids['root']]), 'index');
+    $admin->preview($event);
+    $response = $event->getResponse();
+    self::assertInstanceOf(Response::class, $response);
+
+    return $response;
   }
 }

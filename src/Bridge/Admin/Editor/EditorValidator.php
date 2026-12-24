@@ -37,6 +37,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  *   area…); the blocks that did not move are not checked again, so that a rule changed later does not block the save
  *   of the page;
  * - settings: the anchor (an id: letters, digits, "_", ":", ".", "-", starting with a letter) and the CSS classes;
+ * - fixed: the container added by the area ("auto" of austral_content_block.areas) is not removed, and stays at the
+ *   first level;
  * - values: a required field visible in the variant of the block has a value.
  *
  * Each error is added to the form of its block (or of its value), translated; one error on the editor tells that
@@ -79,6 +81,13 @@ class EditorValidator
   {
     $submission = EditorSubmission::fromForm($editor);
     $valid = true;
+    foreach ($state->blocks as $key => $block)
+    {
+      if ($block->fixed && !isset($submission->entries[$key]))
+      {
+        $editor->addError(new FormError($this->fixedError($block)));
+      }
+    }
     foreach ($submission->entries as $key => $entry)
     {
       $errors = [...$this->structure($key, $submission, $state), ...$this->settings($entry['form'])];
@@ -107,6 +116,10 @@ class EditorValidator
   {
     $entry = $submission->entries[$key];
     $block = $entry['block'];
+    if ($block->fixed && ('' !== $entry['parent'] || null !== $entry['slot']))
+    {
+      return [$this->fixedError($block)];
+    }
     $ancestors = $submission->ancestors($key);
     if (null === $ancestors)
     {
@@ -208,6 +221,18 @@ class EditorValidator
     }
 
     return $valid;
+  }
+
+  /**
+   * fixedError
+   *
+   * @param EditorBlock $block
+   *
+   * @return string
+   */
+  private function fixedError(EditorBlock $block): string
+  {
+    return $this->translator->trans('content_block.editor.errors.fixed', ['%name%' => $block->name()], 'austral');
   }
 
   /**

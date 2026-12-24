@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Tests\Bridge\Admin\Functional;
 
+use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorStateFactory;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockBlockType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockEditorType;
@@ -23,6 +24,8 @@ use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\ComponentValue;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponent;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponentType;
+use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Library;
+use Austral\ContentBlockBundle\Tests\Fixtures\Entity\LibraryTranslate;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormView;
@@ -240,7 +243,7 @@ final class EditorTest extends AdminTestCase
     $this->login('root');
 
     $editors = self::html($this->request('GET', $this->editUrl()))->querySelectorAll('[data-content-block-editor]');
-    self::assertSame(2, $editors->length);
+    self::assertSame(3, $editors->length);
     self::assertFalse($editors->item(0)?->hasAttribute('data-content-block-max'));
     self::assertSame('1', $editors->item(1)?->getAttribute('data-content-block-max'));
     $places = json_decode((string) $editors->item(1)->getAttribute('data-content-block-places'), true);
@@ -258,6 +261,98 @@ final class EditorTest extends AdminTestCase
     $response = $this->submit($this->addToHero(['hero']));
     self::assertSame(422, $response->getStatusCode(), 'The area is full.');
     self::assertStringContainsString('This area already has its maximum number of containers.', (string) $response->getContent());
+  }
+
+  /**
+   * testALibraryHasALinkToItsForm
+   * A library placed in the page: its message and a link to its form in a new window, for a user who can edit the
+   * libraries only.
+   *
+   * @return void
+   */
+  public function testALibraryHasALinkToItsForm(): void
+  {
+    $library = new Library();
+    $library->setKeyname('reference')->setAccessibleInContent(true);
+    $translate = new LibraryTranslate();
+    $translate->setMaster($library);
+    $translate->setLanguage('en');
+    $translate->setIsReferent(true);
+    $translate->setName('Reference');
+    $library->addTranslates($translate);
+    $this->doctrine()->persist($library);
+    $this->doctrine()->persist($translate);
+    $page = $this->doctrine()->find(WebPage::class, $this->ids['page']);
+    $root = $this->doctrine()->find(Component::class, $this->ids['root']);
+    self::assertInstanceOf(WebPage::class, $page);
+    self::assertInstanceOf(Component::class, $root);
+    $placed = new Component();
+    $placed->setLibrary($library)->setPosition(1);
+    $page->addComponent('master', $placed);
+    $root->addChild($placed);
+    $this->doctrine()->persist($placed);
+    $this->save();
+    $url = "/austral-admin/content-block/library/{$library->getId()}/edit";
+
+    $this->login('root');
+    $help = self::html($this->request('GET', $this->editUrl()))->querySelector('[data-content-block-block="'.$placed->getId().'"] .content-block-library-help');
+    self::assertNotNull($help);
+    self::assertStringContainsString('is edited in its own module.', (string) $help->textContent);
+    $link = $help->querySelector('a[data-content-block-library-edit]');
+    self::assertNotNull($link);
+    self::assertSame($url, $link->getAttribute('href'));
+    self::assertSame('_blank', $link->getAttribute('target'));
+    self::assertSame('noopener', $link->getAttribute('rel'));
+    self::assertSame('Edit the library "reference" (new window)', $link->getAttribute('title'));
+
+    $this->login('editor');
+    $help = self::html($this->request('GET', $this->editUrl()))->querySelector('[data-content-block-block="'.$placed->getId().'"] .content-block-library-help');
+    self::assertNotNull($help);
+    self::assertNull($help->querySelector('a'), 'No link for a user who cannot edit the libraries.');
+  }
+
+  /**
+   * testTheContainerAddedByTheArea
+   * The area "banner" (AdminKernel): its container "hero" is added by the editor, saved with the page, and cannot be
+   * removed, moved or duplicated.
+   *
+   * @return void
+   */
+  public function testTheContainerAddedByTheArea(): void
+  {
+    $this->editorComponent('hero', true);
+    $this->save();
+    $this->login('root');
+
+    $editor = self::html($this->request('GET', $this->editUrl()))->querySelectorAll('[data-content-block-editor]')->item(2);
+    self::assertNotNull($editor);
+    $blocks = $editor->querySelectorAll('[data-content-block-block]:not(template *)');
+    self::assertSame(1, $blocks->length);
+    $block = $blocks->item(0);
+    self::assertSame(EditorStateFactory::autoKey('banner'), $block?->getAttribute('data-content-block-block'), 'A new block, the same at each request.');
+    self::assertTrue($block->hasAttribute('data-content-block-fixed'));
+    self::assertNull($block->querySelector('[data-content-block-delete], [data-content-block-handle], [data-content-block-duplicate], [data-content-block-move]'));
+    self::assertNotNull($block->querySelector('[data-content-block-enable]'), 'It can be disabled.');
+
+    $response = $this->submit();
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    $saved = $this->doctrine()->getRepository(Component::class)->findBy(['area' => 'banner']);
+    self::assertCount(1, $saved);
+    $id = (string) $saved[0]->getId();
+
+    $editor = self::html($this->request('GET', $this->editUrl()))->querySelectorAll('[data-content-block-editor]')->item(2);
+    $block = $editor?->querySelector('[data-content-block-block]');
+    self::assertSame($id, $block?->getAttribute('data-content-block-block'), 'The block saved, fixed.');
+    self::assertTrue($block->hasAttribute('data-content-block-fixed'));
+    self::assertNull($block->querySelector('[data-content-block-delete]'));
+
+    $response = $this->submit(static function (array &$values) use ($id): void {
+      $values = array_values(array_filter($values, static fn (array $input): bool => !str_contains($input[0], "[contentBlocks_banner][blocks][{$id}]")));
+    });
+    self::assertSame(422, $response->getStatusCode(), 'It cannot be removed.');
+    self::assertStringContainsString('&quot;Hero&quot; is added to this area automatically: it cannot be removed or moved.', (string) $response->getContent());
+    $this->doctrine()->clear();
+    self::assertCount(1, $this->doctrine()->getRepository(Component::class)->findBy(['area' => 'banner']));
   }
 
   /**
@@ -636,6 +731,40 @@ final class EditorTest extends AdminTestCase
     self::assertNotNull($panel);
     $categories = array_map(static fn (\Dom\Element $group): string => (string) $group->getAttribute('data-content-block-category'), iterator_to_array($panel->querySelectorAll('[data-content-block-category]')));
     self::assertSame(['text', 'media', 'other', 'custom'], array_values(array_filter($categories, static fn (string $category): bool => 'library' !== $category)));
+  }
+
+  /**
+   * testAContainerWithoutBlocks
+   * A container whose allowed content refuses the blocks (e.g. a banner at the root): no button "add a block"; its zone
+   * stays while it still has blocks (to remove them), then it has none.
+   *
+   * @return void
+   */
+  public function testAContainerWithoutBlocks(): void
+  {
+    $this->login('root');
+    $html = self::html($this->request('GET', $this->editUrl()));
+    self::assertNotNull($html->querySelector('[data-content-block-add][data-parent="'.$this->ids['root'].'"]'), 'A container receives blocks by default.');
+
+    // Read after the request (its entity manager)
+    $section = $this->doctrine()->find(EditorComponent::class, $this->ids['section']);
+    self::assertInstanceOf(EditorComponent::class, $section);
+    $section->setAccepts(['blocks' => false]);
+    $this->save();
+    $html = self::html($this->request('GET', $this->editUrl()));
+    $container = $html->querySelector('[data-content-block-block="'.$this->ids['root'].'"]');
+    self::assertNotNull($container);
+    self::assertNull($container->querySelector('[data-content-block-add]'), 'No button "add a block".');
+    self::assertNotNull($container->querySelector('[data-content-block-zone] [data-content-block-block="'.$this->ids['block'].'"]'), 'Its block, still shown to be removed.');
+
+    $block = $this->doctrine()->find(Component::class, $this->ids['block']);
+    self::assertNotNull($block);
+    $this->doctrine()->remove($block);
+    $this->save();
+    $container = self::html($this->request('GET', $this->editUrl()))->querySelector('[data-content-block-block="'.$this->ids['root'].'"]');
+    self::assertNotNull($container);
+    self::assertNull($container->querySelector('[data-content-block-zone]'), 'No zone without block.');
+    self::assertNull($container->querySelector('[data-content-block-collapse-all]'));
   }
 
   /**
@@ -1173,7 +1302,11 @@ final class EditorTest extends AdminTestCase
     self::assertNotNull($editor->querySelector('template[data-content-block-insert-prototype]'));
     $preview = $editor->querySelector('[data-content-block-preview-modal]');
     self::assertNotNull($preview);
-    self::assertSame('', $preview->querySelector('iframe[data-content-block-preview-frame]')?->getAttribute('sandbox'), 'No script, no form in the preview.');
+    self::assertSame('allow-same-origin', $preview->querySelector('iframe[data-content-block-preview-frame]')?->getAttribute('sandbox'), 'No script, no form in the preview; the origin of the site, for its fonts.');
+    $sizes = $preview->querySelectorAll('[data-content-block-preview-size]');
+    self::assertSame(['mobile', 'tablet', 'desktop'], array_map(static fn (\Dom\Element $button): string => (string) $button->getAttribute('data-content-block-preview-size'), iterator_to_array($sizes)));
+    self::assertSame('true', $sizes->item(2)?->getAttribute('aria-pressed'), 'Desktop by default.');
+    self::assertSame('Mobile (375 px)', $sizes->item(0)?->getAttribute('aria-label'));
     self::assertNull($editor->querySelector('template[data-content-block-preview-close], dialog'), 'No dialog of its own.');
     self::assertNotNull($settings->querySelector('input[name="'.self::PREFIX.'['.$this->ids['block'].'][anchor]"]'));
   }

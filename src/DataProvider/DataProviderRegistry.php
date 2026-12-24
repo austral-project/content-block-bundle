@@ -22,7 +22,9 @@ use Symfony\Contracts\Service\ServiceProviderInterface;
  * Austral Data Provider Registry.
  *
  * The data providers by name (services tagged austral_content_block.data_provider, created only when used). A block
- * whose EditorComponent declares an unknown data provider gets empty data and a warning in the logs.
+ * whose EditorComponent declares an unknown data provider gets empty data and a warning in the logs. items(): the
+ * objects listed by a dynamic block without rendering it, only when its data provider implements the optional
+ * contract ItemListDataProviderInterface (structured data of the page).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -89,5 +91,29 @@ class DataProviderRegistry
     }
 
     return $this->providers->get($name)->provide($block, $context);
+  }
+
+  /**
+   * items
+   * The objects listed by a block, given by its data provider without rendering the block: null without data
+   * provider, with an unknown one (the render logs it) or with one that does not implement
+   * ItemListDataProviderInterface.
+   *
+   * @param Block         $block
+   * @param RenderContext $context
+   * @param int           $limit   the most objects used (for the JSON-LD: the limit left on the page)
+   *
+   * @return iterable<object>|null
+   */
+  public function items(Block $block, RenderContext $context, int $limit): ?iterable
+  {
+    $name = $block->dataProvider;
+    if (null === $name || !$this->providers->has($name))
+    {
+      return null;
+    }
+    $provider = $this->providers->get($name);
+
+    return $provider instanceof ItemListDataProviderInterface ? $provider->items($block, $context, $limit) : null;
   }
 }

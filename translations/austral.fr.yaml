@@ -162,10 +162,17 @@ content_block:
     row_actions:                                Actions de la ligne
     blocks_of:                                  'Blocs de %name%'
     library_help:                               'La bibliothèque « %name% » se modifie dans son propre module.'
+    preview:
+      sizes:                                    "Largeur de l'aperçu"
+      mobile:                                   "Mobile (375 px)"
+      tablet:                                   "Tablette (768 px)"
+      desktop:                                  "Bureau (1280 px)"
     preview_empty:                              "Ce bloc n'a rien à afficher sur ce canal."
     confirm_delete:                             "Supprimer le bloc « %name% » et les blocs qu'il contient ? Il est supprimé à l'enregistrement de la page."
     actions:
       drag:                                     'Déplacer le bloc %name% (glisser-déposer)'
+      edit_library:                             Modifier la bibliothèque
+      edit_library_title:                       'Modifier la bibliothèque « %name% » (nouvelle fenêtre)'
       move_up:                                  Monter
       move_down:                                Descendre
       duplicate:                                Dupliquer
@@ -240,6 +247,7 @@ content_block:
       error:                                    Les éléments ne peuvent pas être chargés.
     errors:
       invalid:                                  'Certains blocs ne peuvent pas être enregistrés : voir les blocs en rouge.'
+      fixed:                                    '« %name% » est ajouté automatiquement à cette zone : il ne peut être ni supprimé ni déplacé.'
       placement:                                '« %name% » ne peut pas être placé ici : %reason%'
       anchor:                                   "L'ancre n'est pas valide : lettres, chiffres, « _ », « : », « . », « - », commençant par une lettre."
       css_class:                                "La classe CSS n'est pas valide : lettres, chiffres, « _ », « - » et espaces."
@@ -268,6 +276,7 @@ content_block:
       no_data_provider:                         Aucun fournisseur de données
       label:                                    Libellé
       default_variant:                          Variante par défaut
+      accepts_blocks:                           Accepte des blocs
       accepts_categories:                       Catégories acceptées
       accepts_components:                       Composants acceptés
       accepts_layout:                           Accepte les blocs de mise en page
@@ -286,6 +295,7 @@ content_block:
       name_translated:                          Nom traduit
       field_name_translated:                    Libellé traduit
       label_translated:                         Libellé traduit
+      json_ld_role:                             Rôle dans les données structurées (JSON-LD)
     options:
       tags:                                     Balises de titre proposées
       choices:                                  Choix proposés
@@ -334,6 +344,7 @@ content_block:
       variants:                                 'Versions du bloc qui affichent plus ou moins de champs (ex. simple, avancé) ; une est la valeur par défaut.'
       styles:                                   'Choisissez les axes utilisés par le composant, leurs valeurs et une valeur par défaut.'
       accepts:                                  "Ce qu'un conteneur accepte (vide : tous les blocs). Un emplacement d'un bloc de mise en page a ses propres réglages, sur son champ groupe."
+      accepts_blocks:                           'Non : le conteneur ne reçoit aucun bloc (ex. un bandeau placé au premier niveau) ; les réglages ci-dessous sont masqués.'
       restrictions:                             'Où le bloc peut aller : classe de l''objet porteur, objet, zone (austral_content_block.areas) et conteneur ; « Tous » correspond à toutes les valeurs.'
       restriction_owner:                        "Classe de l'objet porteur (Page, Service…) : ses objets et ses zones sont proposés ensuite."
       field_keyname:                            'Lettres, chiffres, « _ », « - » : le nom de la valeur dans les templates.'
@@ -345,6 +356,7 @@ content_block:
       field_name:                               "Libellé du champ affiché aux contributeurs dans l'éditeur de blocs."
       is_required:                              'Le bloc ne peut pas être enregistré tant que ce champ est vide.'
       hide_label:                               'Le libellé du champ est masqué dans l''éditeur des blocs ; il reste lu par les lecteurs d''écran.'
+      json_ld_role:                             'Utilisé par les données structurées des pages des blocs (SEO) : « Question de FAQ » et « Réponse de FAQ » sur deux champs du même niveau (le premier niveau du bloc, ou les champs d''une liste : une question par ligne) forment une question de la FAQ (type « FAQPage (blocs de contenu, questions et réponses) ») ; « Objets listés par la page » sur un champ d''objets donne les objets de la liste de la page (ItemList).'
       multiple:                                 "Le contributeur peut sélectionner plusieurs choix au lieu d'un seul."
       expanded:                                 "Boutons radio ou cases à cocher au lieu d'une liste déroulante."
       min:                                      'Nombre : plus petite valeur autorisée. Liste : nombre minimum de lignes. Vide : pas de minimum.'
@@ -369,6 +381,12 @@ content_block:
       field_type:                               'Le type d''un champ est un des types de champs enregistrés.'
       field_parent:                             "Le champ « %keyname% » est placé dans un champ qui n'est ni un groupe ni une liste de ce composant."
       field_depth:                              'Le champ « %keyname% » est trop profond : 3 niveaux de champs au plus.'
+      json_ld_faq:                              'Les champs du même niveau que « %keyname% » ont une « Question de FAQ » et une « Réponse de FAQ », ou aucune.'
+    json_ld_roles:
+      none:                                     Aucun rôle
+      faq_question:                             Question de FAQ
+      faq_answer:                               Réponse de FAQ
+      item_list:                                Objets listés par la page
     field_families:
       text:                                     Textes
       link:                                     Liens et contact
@@ -474,3 +492,6 @@ configuration:
         title:                                  "Zones des objets porteurs"
         master:                                 "Déclarée pour tous les objets porteurs"
         undeclared:                             "Cette zone a des blocs mais n'est pas déclarée pour cet objet porteur : ses blocs ne sont plus modifiés. L'ajouter à austral_content_block.areas ou déplacer ses blocs."
+json_ld:
+  types:
+    content_block_faq_page:                     FAQPage (blocs de contenu, questions et réponses)

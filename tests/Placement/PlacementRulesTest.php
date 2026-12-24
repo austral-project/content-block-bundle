@@ -221,6 +221,11 @@ final class PlacementRulesTest extends TestCase
     self::assertTrue($this->decide(self::component('quote'), $byComponent)->allowed);
     self::assertSame(PlacementDecision::REASON_NOT_ACCEPTED, $this->decide(self::component('video', category: 'media'), $byComponent)->reason);
     self::assertSame(PlacementDecision::REASON_NOT_ACCEPTED, $this->decide(self::library(), $byComponent)->reason);
+
+    // A container without blocks (a banner at the root): nothing, whatever its other accepts
+    $closed = ParentContext::forOwner($this->page)->withParent(self::component('hero', container: true, accepts: ['blocks' => false, 'components' => ['quote']]));
+    self::assertSame(PlacementDecision::REASON_NOT_ACCEPTED, $this->decide(self::component('quote'), $closed)->reason);
+    self::assertSame(PlacementDecision::REASON_NOT_ACCEPTED, $this->decide(self::library(), $closed)->reason);
   }
 
   /**

@@ -96,6 +96,19 @@ class PlacementRules
   }
 
   /**
+   * autoContainer
+   * The keyname of the container that the editor adds to an area when it has none, null when there is none.
+   *
+   * @param ParentContext $context
+   *
+   * @return string|null
+   */
+  public function autoContainer(ParentContext $context): ?string
+  {
+    return $this->areas->limits($context->ownerClasses, $context->area)->auto;
+  }
+
+  /**
    * candidateReason
    * An EditorComponent is enabled and has a template for the channel of the owner.
    *
@@ -158,7 +171,8 @@ class PlacementRules
       return $this->areas->limits($context->ownerClasses, $context->area)->accepts($candidate->getKeyname()) ? null : PlacementDecision::REASON_NOT_ACCEPTED;
     }
     $accepts = $this->accepts($context);
-    if (!$this->isAccepted($candidate, $accepts))
+    // A container that receives no blocks (allowed content: "blocks": false)
+    if (false === ($accepts['blocks'] ?? true) || !$this->isAccepted($candidate, $accepts))
     {
       return PlacementDecision::REASON_NOT_ACCEPTED;
     }

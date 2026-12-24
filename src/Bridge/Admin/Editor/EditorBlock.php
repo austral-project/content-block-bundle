@@ -25,6 +25,9 @@ use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
  * of the form (key "n…", no Component yet), of an EditorComponent or a Library. The values of the form are edited in
  * place: the ComponentValue objects of a loaded block, new ComponentValue objects for the fields without value.
  *
+ * A fixed block is the container that the area adds itself ("auto" of austral_content_block.areas): it stays first in
+ * the area and cannot be removed, moved or duplicated.
+ *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
 final class EditorBlock
@@ -53,6 +56,7 @@ final class EditorBlock
    * @param EditorComponentInterface|null $editorComponent
    * @param LibraryInterface|null         $library
    * @param string|null                   $label           name of its EditorComponent in the language of the interface
+   * @param bool                          $fixed           the container added by the area (see the class)
    */
   public function __construct(
     public readonly string $key,
@@ -60,6 +64,7 @@ final class EditorBlock
     public readonly ?EditorComponentInterface $editorComponent,
     public readonly ?LibraryInterface $library = null,
     public readonly ?string $label = null,
+    public readonly bool $fixed = false,
   ) {
   }
 
@@ -68,12 +73,13 @@ final class EditorBlock
    *
    * @param ComponentInterface $component
    * @param string|null        $label     name of its EditorComponent in the language of the interface
+   * @param bool               $fixed     the container added by the area
    *
    * @return self
    */
-  public static function fromComponent(ComponentInterface $component, ?string $label = null): self
+  public static function fromComponent(ComponentInterface $component, ?string $label = null, bool $fixed = false): self
   {
-    return new self($component->getId(), $component, $component->getEditorComponent(), $component->getLibrary(), $label);
+    return new self($component->getId(), $component, $component->getEditorComponent(), $component->getLibrary(), $label, $fixed);
   }
 
   /**
@@ -82,12 +88,13 @@ final class EditorBlock
    *
    * @param string          $key
    * @param EditorCandidate $candidate
+   * @param bool            $fixed     the container added by the area
    *
    * @return self
    */
-  public static function fromCandidate(string $key, EditorCandidate $candidate): self
+  public static function fromCandidate(string $key, EditorCandidate $candidate, bool $fixed = false): self
   {
-    return new self($key, null, $candidate->getEditorComponent(), $candidate->getLibrary(), null !== $candidate->getEditorComponent() ? $candidate->name : null);
+    return new self($key, null, $candidate->getEditorComponent(), $candidate->getLibrary(), null !== $candidate->getEditorComponent() ? $candidate->name : null, $fixed);
   }
 
   /**
@@ -132,6 +139,18 @@ final class EditorBlock
   public function isContainer(): bool
   {
     return null === $this->library && (bool) $this->editorComponent?->getIsContainer();
+  }
+
+  /**
+   * acceptsBlocks
+   * Whether its zone receives blocks: a container whose allowed content does not refuse them (accepts "blocks": false,
+   * e.g. a banner placed at the root without content).
+   *
+   * @return bool
+   */
+  public function acceptsBlocks(): bool
+  {
+    return $this->isContainer() && false !== ($this->editorComponent?->getAccepts()['blocks'] ?? true);
   }
 
   /**

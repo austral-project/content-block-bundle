@@ -43,6 +43,8 @@ services:
       $cacheEnabled:         '%austral_content_block.cache.enabled%'
       $categories:           '%austral_content_block.categories%'
       $titleTags:            '%austral_content_block.title_tags%'
+      # The role JSON-LD of the fields, offered when seo-bundle is enabled (AustralContentBlockExtension)
+      $jsonLd:               '%austral_content_block.json_ld%'
       # The selector of pictos, with graphic-items-bundle only (config/bridge/admin_graphic_items.yaml)
       $graphicItemPicto:     '@?Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemPicto'
     tags:
@@ -58,6 +60,8 @@ services:
       $usageFinder:          '@Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder'
       $keynames:             '@Austral\ContentBlockBundle\Bridge\Admin\Model\KeynameGenerator'
       $restrictionMapper:    '@Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionMapper'
+      # The selector of pictos, with graphic-items-bundle only (config/bridge/admin_graphic_items.yaml)
+      $graphicItemPicto:     '@?Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemPicto'
     tags:
       - { name: austral.admin }
 
@@ -105,6 +109,10 @@ services:
       $moduleAccess:       '@Austral\AdminBundle\Security\ModuleAccess'
       $twig:               '@twig'
       $ownerClassResolver: '@Austral\ContentBlockBundle\Owner\OwnerClassResolver'
+      # The build of the administration, or the one of the site (austral_content_block.preview.build)
+      $build:              '@Austral\AdminBundle\Twig\BuildExtension'
+      $previewEntries:     '%austral_content_block.preview.entries%'
+      $previewScripts:     '%austral_content_block.preview.scripts%'
     tags:
       - { name: austral.admin }
 
@@ -298,10 +306,12 @@ services:
   ##### Twig: URL of the preview of a block in the editor
   Austral\ContentBlockBundle\Bridge\Admin\Twig\ContentBlockAdminExtension:
     arguments:
-      $modules:      '@Austral\AdminBundle\Module\ModuleRegistry'
-      $moduleAccess: '@Austral\AdminBundle\Security\ModuleAccess'
-      $urls:         '@Austral\AdminBundle\Routing\AdminUrlGenerator'
-      $linkSelector: '@Austral\ContentBlockBundle\Link\Selector\LinkSelector'
-      $texts:        '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts'
+      $modules:        '@Austral\AdminBundle\Module\ModuleRegistry'
+      $moduleAccess:   '@Austral\AdminBundle\Security\ModuleAccess'
+      $urls:           '@Austral\AdminBundle\Routing\AdminUrlGenerator'
+      $linkSelector:   '@Austral\ContentBlockBundle\Link\Selector\LinkSelector'
+      $texts:          '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts'
+      $moduleFactory:  '@Austral\AdminBundle\Module\ModuleFactory'
+      $previewScripts: '%austral_content_block.preview.scripts%'
     tags: [ twig.extension ]
 

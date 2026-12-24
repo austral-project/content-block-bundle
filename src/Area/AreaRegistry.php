@@ -29,8 +29,8 @@ class AreaRegistry
   /**
    * AreaRegistry constructor
    *
-   * @param array<string, list<string>>                                                  $areas  areas by short classname of the owner (configuration)
-   * @param array<string, array<string, array{containers: list<string>, max: int|null}>> $limits limits of the areas that have some, by short classname of the owner and area
+   * @param array<string, list<string>>                                                                      $areas  areas by short classname of the owner (configuration)
+   * @param array<string, array<string, array{containers: list<string>, max: int|null, auto?: string|null}>> $limits limits of the areas that have some, by short classname of the owner and area
    */
   public function __construct(
     private readonly array $areas = [],
@@ -121,7 +121,7 @@ class AreaRegistry
       $limits = $this->limits[$owner][$area] ?? null;
       if (null !== $limits)
       {
-        return new AreaLimits($limits['containers'], $limits['max']);
+        return new AreaLimits($limits['containers'], $limits['max'], $limits['auto'] ?? null);
       }
     }
 

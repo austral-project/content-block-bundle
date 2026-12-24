@@ -40,6 +40,7 @@ class PageAdmin extends Admin
   {
     $event->getMapper()->addFieldset('general')
       ->add(ContentBlockField::create('master'))
-      ->add(ContentBlockField::create('hero'));
+      ->add(ContentBlockField::create('hero'))
+      ->add(ContentBlockField::create('banner'));
   }
 }

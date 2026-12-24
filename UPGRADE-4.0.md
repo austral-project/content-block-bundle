@@ -170,7 +170,7 @@ After step 5, the schema of 4.0:
 | `austral_content_block_component` | `area`, `parent_id`, `slot`, `variant`, `styles`, `anchor`, `css_class`, `is_enabled`; index `austral_content_block_component_owner` (`object_classname`, `object_id`, `area`) | `object_container_name`, `container_id`, `theme_id`, `option_id`, `layout_id`, `size_id` |
 | `austral_content_block_component_value` | `row_index`, `data` | `options` |
 | `austral_content_block_editor_component` | `templates`, `variants`, `style_axes`, `accepts`, `data_provider`, `render_cache`, `translations` | `template_path`, `themes`, `options`, `layouts`, `sizes`, `layout_view_choice`, `auto_hydrate`, `is_guideline_view` |
-| `austral_content_block_editor_component_type` | `name`, `options`, `variants`, `is_required`, `translations` | `entitled`, `parameters`, `css_class`, `block_direction`, `can_has_link` |
+| `austral_content_block_editor_component_type` | `name`, `options`, `variants`, `is_required`, `translations`, `json_ld_role` | `entitled`, `parameters`, `css_class`, `block_direction`, `can_has_link` |
 | `austral_content_block_library` | `render_cache`; unique `austral_content_block_library_keyname` (`keyname`, `domain_id`) | `is_navigation_menu`, `navigation_theme`, `container_id` |
 | `austral_content_block_navigation`, `austral_content_block_navigation_translate` | new tables | |
 | `austral_content_block_component_values` | | the whole table |
@@ -706,6 +706,24 @@ stored in its data) are no longer added by `MediaFieldFormBuilder` and `LinkFiel
 them to the modal of the editor of the file from `#[UploadParameters]` of `ComponentValue` (`virtualNameField`,
 `altField`), and design-bundle shows them in the modal of the upload field. A builder of the application that extends
 them and added these inputs or the modal `popup-editor-<field>` can remove them (an input kept is not duplicated).
+
+### Structured data (seo-bundle)
+
+With seo-bundle, a field of a component has a role in the structured data (JSON-LD) of its page: see the README,
+"Structured data (seo-bundle)".
+
+- `EditorComponentTypeInterface` gets `getJsonLdRole(): ?string` and `setJsonLdRole(?string $jsonLdRole): static`. A
+  class of the application that extends `EditorComponentType` has nothing to do; a class that implements the interface
+  without extending it must add the two methods and the column.
+- The column `json_ld_role` (`VARCHAR(32) NULL`) is added to `austral_content_block_editor_component_type` (mapped
+  superclass: the skeleton of the application does not change). The bundle has no migration: generate it in the
+  application.
+
+```bash
+php bin/console doctrine:migrations:diff
+# check the migration: one ALTER TABLE ... ADD json_ld_role VARCHAR(32) DEFAULT NULL
+php bin/console doctrine:migrations:migrate
+```
 
 ### Structure of the bundle
 

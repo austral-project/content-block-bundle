@@ -123,8 +123,7 @@ class NavigationAdmin extends Admin
     }
     $mapper = $event->getMapper();
     $isRoot = $this->authorizationChecker->isGranted('ROLE_ROOT');
-    $mapper->addFieldset('devConfig', 'fieldset.dev.config')
-      ->setCollapse(true)
+    $mapper->addDevFieldset()
       ->setVisible($isRoot)
       ->add(TextField::create('keyname', ['visible' => $isRoot, 'required' => false, 'auto_constraints' => false, 'helper' => 'content_block.library.helpers.keyname']))
       ->add(TextField::create('templatePath', ['label' => 'content_block.library.fields.template_path', 'helper' => 'content_block.library.helpers.template_path', 'visible' => $isRoot]));

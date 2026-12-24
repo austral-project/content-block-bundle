@@ -1,0 +1,33 @@
+# Services of the bridge with seo-bundle, loaded only when AustralSeoBundle is enabled (AustralContentBlockExtension).
+services:
+
+  ##### The blocks of a page read by its JSON-LD (roles JSON-LD of the fields, data providers implementing
+  ##### ItemListDataProviderInterface, asked for the limit left), without rendering them, through the cache of the trees
+  ##### when cache-bundle is enabled; the data providers and the context factory are required
+  Austral\ContentBlockBundle\Bridge\Seo\ContentBlockJsonLdReader:
+    arguments:
+      $componentLoader:  '@Austral\ContentBlockBundle\Loader\ComponentLoader'
+      $ownerResolver:    '@Austral\ContentBlockBundle\Owner\OwnerResolver'
+      $areaRegistry:     '@Austral\ContentBlockBundle\Area\AreaRegistry'
+      $objectResolver:   '@Austral\ContentBlockBundle\Object\ObjectResolver'
+      $dataProviders:    '@Austral\ContentBlockBundle\DataProvider\DataProviderRegistry'
+      $contextFactory:   '@Austral\ContentBlockBundle\Render\RenderContextFactory'
+      $cache:            '@?Austral\ContentBlockBundle\Cache\ContentBlockCache'
+      $logger:           '@?logger'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  ##### Type of the catalog of the JSON-LD: FAQPage built from the blocks of the page (key content_block_faq_page)
+  Austral\ContentBlockBundle\Bridge\Seo\ContentBlockFaqPageType:
+    arguments:
+      $reader:           '@Austral\ContentBlockBundle\Bridge\Seo\ContentBlockJsonLdReader'
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  ##### The objects listed by a page (ItemList of seo-bundle): the objects chosen in its blocks and the objects given by
+  ##### the data providers implementing ItemListDataProviderInterface
+  Austral\ContentBlockBundle\Bridge\Seo\ContentBlockItemListResolver:
+    arguments:
+      $reader:           '@Austral\ContentBlockBundle\Bridge\Seo\ContentBlockJsonLdReader'
+    tags:
+      - { name: austral_seo.json_ld_item_list_resolver }

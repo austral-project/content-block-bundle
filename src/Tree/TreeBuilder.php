@@ -42,6 +42,8 @@ use Psr\Log\LoggerInterface;
  * - Values: every field of the EditorComponent gets its key (for strict_variables), resolved by its field type; null
  *   without value, for a field hidden by the variant of the block, for an unknown type or invalid options (logged).
  *   The fields without value (separate) have no key.
+ * - Roles JSON-LD: the fields of the EditorComponent with a role (EditorComponentType::getJsonLdRole()), by path of
+ *   their keynames ("questions.question"), read by the bridge of seo-bundle without rendering the blocks.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -51,6 +53,11 @@ class TreeBuilder
    * Pattern of a class of the free CSS class of a block.
    */
   public const string CSS_CLASS_PATTERN = '/^-?[A-Za-z_][A-Za-z0-9_-]*\z/';
+
+  /**
+   * Most levels of fields read for the path of a role JSON-LD.
+   */
+  public const int JSON_LD_MAX_DEPTH = 10;
 
   /**
    * TreeBuilder constructor
@@ -312,7 +319,48 @@ class TreeBuilder
       dynamic: $dynamic || null !== $editorComponent->getDataProvider(),
       editorComponentId: $editorComponent->getId(),
       owner: "{$component->getObjectClassname()}:{$component->getObjectId()}",
+      jsonLdRoles: $this->jsonLdRoles($editorComponent),
     );
+  }
+
+  /**
+   * jsonLdRoles
+   * The roles JSON-LD of the fields of a component by path of their keynames ("questions.question" for a field of the
+   * list "questions"), sorted by path; a field without keyname (or below a field without keyname) is left out.
+   *
+   * @param EditorComponentInterface $editorComponent
+   *
+   * @return array<string, string>
+   */
+  private function jsonLdRoles(EditorComponentInterface $editorComponent): array
+  {
+    $roles = [];
+    foreach ($editorComponent->getFields() as $field)
+    {
+      $role = $field->getJsonLdRole();
+      if (null === $role || '' === $role)
+      {
+        continue;
+      }
+      $path = [];
+      // The depth of the tree of the fields is bounded (admin): the loop stops on a cycle stored by mistake
+      for ($level = $field; null !== $level && \count($path) <= self::JSON_LD_MAX_DEPTH; $level = $level->getParent())
+      {
+        $keyname = (string) $level->getKeyname();
+        if ('' === $keyname)
+        {
+          continue 2;
+        }
+        array_unshift($path, $keyname);
+      }
+      if (null === $level)
+      {
+        $roles[implode('.', $path)] = $role;
+      }
+    }
+    ksort($roles);
+
+    return $roles;
   }
 
   /**

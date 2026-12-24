@@ -25,6 +25,9 @@ namespace Austral\ContentBlockBundle\Tree;
  * - library:   a Library placed in a container or called from a layout (austral_library), its blocks in $blocks.
  * - navigation: a Navigation called from a layout (austral_navigation), its blocks in $blocks.
  *
+ * The roles JSON-LD of the fields of its EditorComponent ($jsonLdRoles) are read by the bridge of seo-bundle (FAQ,
+ * list of objects of the page); they are not written in the json channels.
+ *
  * Variables of the template of a block: block, values (block.values), data (data provider), classes (string),
  * styles (block.styles), anchor, channel, context (RenderContext), content (HTML of $blocks, safe) and slots (HTML
  * of each slot, safe).
@@ -82,6 +85,8 @@ final readonly class Block implements \JsonSerializable
    * @param string|null                          $editorComponentId
    * @param string|null                          $owner             key of the owner of the block ("<short classname>:<id>"), for the cache tags
    * @param string|null                          $libraryId         id of the Library or the Navigation of a library or navigation block
+   * @param array<string, string>                $jsonLdRoles       roles JSON-LD of the fields (JsonLdRole) by path of their keynames
+   *                                                                ("questions.question" for a field of a list)
    */
   public function __construct(
     public string $id,
@@ -105,6 +110,7 @@ final readonly class Block implements \JsonSerializable
     public ?string $editorComponentId = null,
     public ?string $owner = null,
     public ?string $libraryId = null,
+    public array $jsonLdRoles = [],
   ) {
   }
 
@@ -306,6 +312,7 @@ final readonly class Block implements \JsonSerializable
       editorComponentId: $this->editorComponentId,
       owner: $this->owner,
       libraryId: $this->libraryId,
+      jsonLdRoles: $this->jsonLdRoles,
     );
   }
 
