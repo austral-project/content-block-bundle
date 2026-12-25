@@ -74,6 +74,37 @@ final class AdminServicesTest extends AdminTestCase
   }
 
   /**
+   * testTheModulesHaveTheirNames
+   * The names of the modules (menu, breadcrumb, roles) in every language.
+   *
+   * @return void
+   */
+  public function testTheModulesHaveTheirNames(): void
+  {
+    $modules = static::getContainer()->get(ModuleRegistry::class);
+    self::assertInstanceOf(ModuleRegistry::class, $modules);
+    $keys = [];
+    foreach ($modules->all() as $definition)
+    {
+      if (str_starts_with($definition->getPath(), 'content-block') || 'navigation' === $definition->getPath())
+      {
+        $keys[] = $definition->getTranslationKey();
+      }
+    }
+    self::assertContains('contentBlockLinkSelector', $keys);
+    self::assertContains('contentBlockRestrictionChoices', $keys);
+    foreach (['en', 'fr'] as $language)
+    {
+      $names = Yaml::parseFile(\dirname(__DIR__, 4)."/translations/austral.{$language}.yaml")['pages']['names'];
+      foreach ($keys as $key)
+      {
+        self::assertNotSame('', $names[$key]['singular'] ?? '', "pages.names.{$key}.singular in austral.{$language}");
+        self::assertNotSame('', $names[$key]['plural'] ?? '', "pages.names.{$key}.plural in austral.{$language}");
+      }
+    }
+  }
+
+  /**
    * testTheActionOfTheDashboard
    * "Add a navigation" of 3.1, an action of the dashboard of the admin.
    *

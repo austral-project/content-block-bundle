@@ -98,6 +98,11 @@ class Configuration implements ConfigurationInterface
   ];
 
   /**
+   * Usual names of the breakpoints smaller than the default "lg": added before it when the project does not write "lg".
+   */
+  public const array LOWER_BREAKPOINTS = ['xs', 'sm', 'md'];
+
+  /**
    * Default categories of the EditorComponents (groups of the panel "add a block" of the editor).
    */
   public const array DEFAULT_CATEGORIES = [
@@ -350,6 +355,8 @@ class Configuration implements ConfigurationInterface
 
   /**
    * breakpointsNode
+   * Their order is the one of the cascade of the styles (from the smallest width to the largest): the order of the
+   * project when it writes "lg"; otherwise the default "lg" comes after LOWER_BREAKPOINTS and before the others.
    *
    * @return ArrayNodeDefinition
    */
@@ -357,7 +364,7 @@ class Configuration implements ConfigurationInterface
   {
     $node = new ArrayNodeDefinition('breakpoints');
     $node
-      ->info('Responsive breakpoints, mobile first, by name used by the CSS classes (align-lg-left): the widths stay in the SCSS')
+      ->info('Responsive breakpoints, mobile first, by name used by the CSS classes (align-lg-left), from the smallest to the largest: the widths stay in the SCSS')
       ->normalizeKeys(false)
       ->useAttributeAsKey('name')
       ->defaultValue(self::DEFAULT_BREAKPOINTS)
@@ -366,7 +373,9 @@ class Configuration implements ConfigurationInterface
         ->thenInvalid('The names of "austral_content_block.breakpoints" contain only lowercase letters, digits, "_" and "-", and are not "'.self::BASE_BREAKPOINT.'": %s')
       ->end()
       ->validate()
-        ->always(static fn (array $breakpoints): array => array_replace(self::DEFAULT_BREAKPOINTS, $breakpoints))
+        ->always(static fn (array $breakpoints): array => [] === array_diff_key(self::DEFAULT_BREAKPOINTS, $breakpoints)
+          ? $breakpoints
+          : array_intersect_key($breakpoints, array_flip(self::LOWER_BREAKPOINTS)) + self::DEFAULT_BREAKPOINTS + $breakpoints)
       ->end()
       ->arrayPrototype()
         ->children()

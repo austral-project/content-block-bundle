@@ -134,6 +134,8 @@ services:
       $fileGenerator:  '@?austral.entity_file.link.generator'
       $logger:         '@?logger'
       $categories:     '%austral_content_block.categories%'
+      # The libraries of the domain of the owner, with domain-bundle only (config/bridge/domain.yaml)
+      $ownerDomains:   '@?Austral\ContentBlockBundle\Domain\OwnerDomainsInterface'
     tags:
       - { name: kernel.reset, method: reset }
 

@@ -208,6 +208,10 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
       {
         $loader->load('bridge/admin_graphic_items.yaml');
       }
+      if ($this->isBundleEnabled($container, 'AustralDomainBundle'))
+      {
+        $loader->load('bridge/admin_domain.yaml');
+      }
     }
   }
 

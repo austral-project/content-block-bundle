@@ -330,6 +330,34 @@ final class RendererTest extends TestCase
   }
 
   /**
+   * testTheDatesOfTheJsonChannel
+   * Every date is in ISO 8601 (DATE_ATOM), as the dates of a period, in the rows of a list and the data of a provider.
+   *
+   * @return void
+   */
+  public function testTheDatesOfTheJsonChannel(): void
+  {
+    $kit = $this->engine->kit;
+    $event = $kit->editorComponent('event');
+    $event->setTemplate('app', 'none');
+    $kit->field($event, 'day', 'date');
+    $dates = $kit->field($event, 'dates', 'list');
+    $dates->addChild($kit->field($event, 'hour', 'datetime'));
+    $this->section->setTemplate('app', 'none');
+    $block = $this->block($event, $this->block($this->section));
+    $this->value($block, 'day', null)->setDate(new \DateTime('2026-05-01 00:00:00', new \DateTimeZone('UTC')));
+    $list = $this->value($block, 'dates', null);
+    $hour = $this->value($block, 'hour', null);
+    $hour->setDate(new \DateTime('2026-05-02 10:30:00', new \DateTimeZone('UTC')));
+    $list->addChild($hour);
+
+    $values = json_decode($this->render(['channel' => 'app']), true, 512, \JSON_THROW_ON_ERROR)['blocks'][0]['blocks'][0]['values'];
+
+    self::assertSame('2026-05-01T00:00:00+00:00', $values['day']);
+    self::assertSame('2026-05-02T10:30:00+00:00', $values['dates'][0]['hour']);
+  }
+
+  /**
    * testTheMissingAndTheInvalidTemplates
    * The fallback template of the bundle: a comment with kernel.debug, nothing otherwise; the error is logged.
    *

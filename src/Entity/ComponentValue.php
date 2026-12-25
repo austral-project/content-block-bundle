@@ -194,6 +194,16 @@ abstract class ComponentValue extends Entity implements ComponentValueInterface,
   }
 
   /**
+   * The copy has no rows: the collection of the original stays its own.
+   *
+   * @return void
+   */
+  public function __clone()
+  {
+    $this->children = new ArrayCollection();
+  }
+
+  /**
    * {@inheritDoc}
    */
   public function getComponent(): ComponentInterface

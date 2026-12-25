@@ -8,3 +8,6 @@ content_block:
       field_keyname:                            'The keyname "%keyname%" of a field contains only letters, digits, "_" and "-".'
       field_keyname_unique:                     'Two fields of the same level have the keyname "%keyname%".'
       field_type:                               'The type of a field is one of the registered field types.'
+  library:
+    errors:
+      keyname_unique:                           'The keyname "%keyname%" is already used on this domain.'

@@ -8,3 +8,6 @@ content_block:
       field_keyname:                            "La clé « %keyname% » d'un champ ne contient que des lettres, chiffres, « _ » et « - »."
       field_keyname_unique:                     'Deux champs du même niveau ont la clé « %keyname% ».'
       field_type:                               'Le type d''un champ est un des types de champs enregistrés.'
+  library:
+    errors:
+      keyname_unique:                           "La clé « %keyname% » est déjà utilisée sur ce domaine."

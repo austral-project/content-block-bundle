@@ -176,6 +176,16 @@ abstract class EditorComponent extends Entity implements EditorComponentInterfac
   }
 
   /**
+   * The copy has no fields: the collection of the original stays its own.
+   *
+   * @return void
+   */
+  public function __clone()
+  {
+    $this->fields = new ArrayCollection();
+  }
+
+  /**
    * {@inheritDoc}
    */
   public function __toString(): string

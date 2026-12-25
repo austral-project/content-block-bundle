@@ -44,6 +44,7 @@ use Austral\ContentBlockBundle\Bridge\Admin\Listener\InUseExceptionListener;
 use Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionChoices;
 use Austral\ContentBlockBundle\Bridge\Admin\Twig\ContentBlockAdminExtension;
 use Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder;
+use Austral\ContentBlockBundle\Bridge\Domain\ContentBlockVariantProvider;
 use Austral\ContentBlockBundle\Bridge\Domain\DomainFilterListener;
 use Austral\ContentBlockBundle\Bridge\Domain\DomainProvider;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItem;
@@ -64,6 +65,7 @@ use Austral\ContentBlockBundle\DependencyInjection\Compiler\ValueClassesPass;
 use Austral\ContentBlockBundle\DependencyInjection\Configuration;
 use Austral\ContentBlockBundle\Domain\DomainProviderInterface;
 use Austral\ContentBlockBundle\Domain\NoDomainProvider;
+use Austral\ContentBlockBundle\Domain\OwnerDomainsInterface;
 use Austral\ContentBlockBundle\Embed\EmbedUrlValidator;
 use Austral\ContentBlockBundle\Entity\ContentBlockEntities;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
@@ -103,6 +105,7 @@ use Austral\ContentBlockBundle\Link\Selector\LinkSelector;
 use Austral\ContentBlockBundle\Link\Selector\LinkSelectorProviderInterface;
 use Austral\ContentBlockBundle\Link\Selector\TargetLinkSelectorProvider;
 use Austral\ContentBlockBundle\Listener\DoctrineListener;
+use Austral\ContentBlockBundle\Listener\EntityManagerListener;
 use Austral\ContentBlockBundle\Listener\EntityMappingListener;
 use Austral\ContentBlockBundle\Listener\FileOwnerListener;
 use Austral\ContentBlockBundle\Loader\ComponentLoader;
@@ -128,6 +131,7 @@ use Austral\ContentBlockBundle\Twig\ContentBlockRuntime;
 use Austral\ContentBlockBundle\Video\OEmbedResolver;
 use Austral\ContentBlockBundle\Video\VideoUrlParser;
 use Austral\DomainBundle\Services\DomainsManagement;
+use Austral\EntityBundle\Event\EntityManagerEvent;
 use Austral\EntityBundle\Event\EntityMappingEvent;
 use Austral\EntityBundle\Mapping\Mapping;
 use Austral\EntityFileBundle\DependencyInjection\AustralEntityFileExtension;
@@ -410,6 +414,9 @@ final class ContainerTest extends TestCase
       [['event' => EntityMappingEvent::EVENT_AUSTRAL_ENTITY_INITIALISE_MAPPING, 'method' => 'mapping', 'priority' => 100]],
       self::loadExtension(withDomain: true)->getDefinition(DomainFilterListener::class)->getTag('kernel.event_listener')
     );
+    self::assertFalse(self::loadExtension(withAdmin: true)->hasDefinition(ContentBlockVariantProvider::class));
+    self::assertFalse(self::loadExtension(withDomain: true)->hasDefinition(ContentBlockVariantProvider::class));
+    self::assertTrue(self::loadExtension(withDomain: true, withAdmin: true)->getDefinition(ContentBlockVariantProvider::class)->hasTag('austral.admin.module_variants'));
   }
 
   /**
@@ -488,8 +495,12 @@ final class ContainerTest extends TestCase
   public function testTheDoctrineListener(): void
   {
     self::assertSame(
-      [['event' => 'preRemove'], ['event' => 'postRemove']],
+      [['event' => 'preRemove'], ['event' => 'postRemove'], ['event' => 'postFlush']],
       self::loadExtension()->getDefinition(DoctrineListener::class)->getTag('doctrine.event_listener')
+    );
+    self::assertSame(
+      [['event' => EntityManagerEvent::EVENT_DUPLICATE, 'method' => 'duplicate']],
+      self::loadExtension()->getDefinition(EntityManagerListener::class)->getTag('kernel.event_listener')
     );
   }
 
@@ -538,7 +549,7 @@ final class ContainerTest extends TestCase
         }
         else
         {
-          self::assertSame(DomainProviderInterface::class, $id, 'The only private alias: the provider of the domain.');
+          self::assertContains($id, [DomainProviderInterface::class, OwnerDomainsInterface::class], 'The only private aliases: the provider of the domain.');
         }
       }
     }
@@ -749,7 +760,7 @@ final class ContainerTest extends TestCase
     }
     self::assertEquals(['web' => ['format' => 'html', 'label' => 'content_block.channels.web'], 'email' => ['format' => 'html', 'label' => 'Email']], $container->getParameter('austral_content_block.channels'));
     self::assertSame('blocks/', $container->getParameter('austral_content_block.template_root'));
-    self::assertSame(['lg' => ['label' => 'content_block.breakpoints.lg'], 'md' => ['label' => 'Tablet']], $container->getParameter('austral_content_block.breakpoints'));
+    self::assertSame(['md' => ['label' => 'Tablet'], 'lg' => ['label' => 'content_block.breakpoints.lg']], $container->getParameter('austral_content_block.breakpoints'));
     self::assertSame(Configuration::DEFAULT_STYLE_AXES, $container->getParameter('austral_content_block.style_axes'));
     self::assertSame(3, $container->getParameter('austral_content_block.layout_max_depth'));
     self::assertTrue($container->getParameter('austral_content_block.cache.enabled'));
@@ -907,6 +918,7 @@ final class ContainerTest extends TestCase
   {
     $services = [
       DoctrineListener::class,
+      EntityManagerListener::class,
       FieldTypeRegistry::class,
       ...self::FIELD_TYPES,
       ImageUrlGenerator::class,

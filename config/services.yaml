@@ -2,11 +2,23 @@ services:
 
   ##### Doctrine: the blocks of a deleted owner (and of the translations of a deleted master) are deleted, a used
   ##### EditorComponent or Library cannot be deleted
+  ##### (their images and files are deleted after the flush)
   Austral\ContentBlockBundle\Listener\DoctrineListener:
+    arguments:
+      $mapping:      '@austral.entity.mapping'
+      $fileUploader: '@?austral.entity_file.uploader'
+      $logger:       '@?logger'
     tags:
       - { name: doctrine.event_listener, event: preRemove }
       - { name: doctrine.event_listener, event: postRemove }
+      - { name: doctrine.event_listener, event: postFlush }
       - { name: kernel.reset, method: reset }
+
+  ##### Duplication of an entity by its entity manager (entity-bundle, action of the admin): the copy of an owner has
+  ##### its blocks, the copy of an EditorComponent its fields
+  Austral\ContentBlockBundle\Listener\EntityManagerListener:
+    tags:
+      - { name: kernel.event_listener, event: 'austral.entity_manager.duplicate', method: duplicate }
 
   ##### Field types: found by their name (static getName()), created only when used. The field types of the
   ##### application are tagged by autoconfiguration (FieldTypeInterface). Private: used by the admin of the bundle.

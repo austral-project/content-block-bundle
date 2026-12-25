@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace Austral\ContentBlockBundle\Tests\DependencyInjection;
 
 use Austral\ContentBlockBundle\DependencyInjection\Configuration;
+use Austral\ContentBlockBundle\Style\StyleResolver;
+use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Component;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -137,6 +139,7 @@ final class ConfigurationTest extends TestCase
 
   /**
    * testTheBreakpointsOfTheProjectAreAdded
+   * From the smallest to the largest: the default "lg" after the usual smaller names, before the others.
    *
    * @return void
    */
@@ -144,7 +147,27 @@ final class ConfigurationTest extends TestCase
   {
     $config = self::process([['breakpoints' => ['md' => ['label' => 'Tablet']]], ['breakpoints' => ['xl' => []]]]);
 
-    self::assertSame(['lg' => ['label' => 'content_block.breakpoints.lg'], 'md' => ['label' => 'Tablet'], 'xl' => ['label' => null]], $config['breakpoints']);
+    self::assertSame(['md' => ['label' => 'Tablet'], 'lg' => ['label' => 'content_block.breakpoints.lg'], 'xl' => ['label' => null]], $config['breakpoints']);
+  }
+
+  /**
+   * testTheOrderOfTheProjectIsKept
+   * A project that writes "lg" gives the order; the class of a larger breakpoint is never missing.
+   *
+   * @return void
+   */
+  public function testTheOrderOfTheProjectIsKept(): void
+  {
+    $config = self::process([['breakpoints' => ['tablet' => ['label' => 'Tablet'], 'lg' => ['label' => 'Desktop'], 'wide' => []]]]);
+    self::assertSame(['tablet' => ['label' => 'Tablet'], 'lg' => ['label' => 'Desktop'], 'wide' => ['label' => null]], $config['breakpoints']);
+
+    foreach ([['md' => []], ['md' => [], 'lg' => []]] as $breakpoints)
+    {
+      $config = self::process([['breakpoints' => $breakpoints]]);
+      $component = new Component();
+      $component->setStyles(['align' => ['base' => 'center', 'md' => 'left', 'lg' => 'center']]);
+      self::assertSame(['align-center', 'align-md-left', 'align-lg-center'], new StyleResolver($config['breakpoints'], $config['style_axes'])->resolve($component, null)['classes']);
+    }
   }
 
   /**

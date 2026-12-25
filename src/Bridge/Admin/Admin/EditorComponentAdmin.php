@@ -18,6 +18,7 @@ use Austral\AdminBundle\Event\AdminEvents;
 use Austral\AdminBundle\Event\FilterAdminEvent;
 use Austral\AdminBundle\Event\FormAdminEvent;
 use Austral\AdminBundle\Event\ListAdminEvent;
+use Austral\AdminBundle\Event\ObjectAdminEvent;
 use Austral\AdminBundle\Event\QueryAdminEvent;
 use Austral\AdminBundle\Module\ModuleAction;
 use Austral\AdminBundle\Module\ModuleRegistry;
@@ -261,7 +262,7 @@ class EditorComponentAdmin extends Admin
    */
   public function getEvents(): array
   {
-    return [AdminEvents::FORM_SAVE_BEFORE => 'generateKeyname'];
+    return [AdminEvents::FORM_SAVE_BEFORE => 'generateKeyname', AdminEvents::DUPLICATE => 'duplicate'];
   }
 
   /**
@@ -499,7 +500,40 @@ class EditorComponentAdmin extends Admin
     {
       return;
     }
-    $base = Keyname::slug((string) $component->getName());
+    $component->setKeyname($this->uniqueKeyname((string) $component->getName(), (string) $component->getId()));
+  }
+
+  /**
+   * duplicate
+   * The copy of a component (its fields are copied by Listener\EntityManagerListener) gets a free keyname, made from the
+   * one of its source, and is disabled (AdminEvents::DUPLICATE).
+   *
+   * @param ObjectAdminEvent $event
+   *
+   * @return void
+   */
+  protected function duplicate(ObjectAdminEvent $event): void
+  {
+    $copy = $event->getObject();
+    if ($copy instanceof EditorComponentInterface)
+    {
+      $copy->setKeyname($this->uniqueKeyname($copy->getKeyname() ?: (string) $copy->getName(), (string) $copy->getId()));
+      $copy->setIsEnabled(false);
+    }
+  }
+
+  /**
+   * uniqueKeyname
+   * A keyname made from a name, unique among the EditorComponents except the component itself.
+   *
+   * @param string $name
+   * @param string $id   id of the component itself
+   *
+   * @return string
+   */
+  private function uniqueKeyname(string $name, string $id): string
+  {
+    $base = Keyname::slug($name);
     $rows = $this->entityManager->createQueryBuilder()
       ->select('component.keyname AS keyname')
       ->from($this->entityManager->getClassMetadata(EditorComponentInterface::class)->getName(), 'component')
@@ -508,10 +542,11 @@ class EditorComponentAdmin extends Admin
       ->setParameter('base', $base)
       // "_" of the keyname is a wildcard of LIKE: more rows, the exact keynames are compared by Keyname::unique()
       ->setParameter('prefix', $base.'-%')
-      ->setParameter('id', (string) $component->getId())
+      ->setParameter('id', $id)
       ->getQuery()
       ->getArrayResult();
-    $component->setKeyname(Keyname::unique($base, array_map(static fn (array $row): string => (string) $row['keyname'], $rows)));
+
+    return Keyname::unique($base, array_map(static fn (array $row): string => (string) $row['keyname'], $rows));
   }
 
   /**

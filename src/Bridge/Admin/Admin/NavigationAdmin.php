@@ -41,6 +41,7 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
  */
 class NavigationAdmin extends Admin
 {
+  use KeynameTrait;
   use TranslatedFieldsTrait;
 
   /**
@@ -60,7 +61,7 @@ class NavigationAdmin extends Admin
    */
   public function getEvents(): array
   {
-    return [AdminEvents::FORM_SAVE_BEFORE => 'generateKeyname'];
+    return [AdminEvents::FORM_SAVE_BEFORE => 'generateKeyname', AdminEvents::DUPLICATE => 'duplicate'];
   }
 
   /**
@@ -125,7 +126,7 @@ class NavigationAdmin extends Admin
     $isRoot = $this->authorizationChecker->isGranted('ROLE_ROOT');
     $mapper->addDevFieldset()
       ->setVisible($isRoot)
-      ->add(TextField::create('keyname', ['visible' => $isRoot, 'required' => false, 'auto_constraints' => false, 'helper' => 'content_block.library.helpers.keyname']))
+      ->add($this->keyname($event, $isRoot))
       ->add(TextField::create('templatePath', ['label' => 'content_block.library.fields.template_path', 'helper' => 'content_block.library.helpers.template_path', 'visible' => $isRoot]));
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
       ->setTheme(Fieldset::THEME_PRIMARY)

@@ -426,6 +426,9 @@ pages:
     navigation:
       singular:                                 Navigation
       plural:                                   Navigations
+    contentBlockEditor:
+      singular:                                 Component editor
+      plural:                                   Component editors
     contentBlock:
       singular:                                 Content block
       plural:                                   Content blocks
@@ -441,6 +444,12 @@ pages:
     contentBlockPreview:
       singular:                                 Preview of a block
       plural:                                   Preview of a block
+    contentBlockLinkSelector:
+      singular:                                 Link selector
+      plural:                                   Link selector
+    contentBlockRestrictionChoices:
+      singular:                                 Restriction choices
+      plural:                                   Restriction choices
 
 fieldset:
   dev:
@@ -453,6 +462,8 @@ fields:
     entitled:                                   Category
   isEnabled:
     entitled:                                   Enabled
+  isContainer:
+    entitled:                                   Container
   picture:
     entitled:                                   Picture
   graphicItem:

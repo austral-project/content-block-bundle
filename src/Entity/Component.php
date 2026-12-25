@@ -160,6 +160,17 @@ abstract class Component extends Entity implements ComponentInterface
   }
 
   /**
+   * The copy has neither children nor values: the collections of the original stay its own.
+   *
+   * @return void
+   */
+  public function __clone()
+  {
+    $this->children = new ArrayCollection();
+    $this->componentValues = new ArrayCollection();
+  }
+
+  /**
    * {@inheritDoc}
    */
   public function getObjectClassname(): ?string

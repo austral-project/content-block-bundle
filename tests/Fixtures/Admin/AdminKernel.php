@@ -17,12 +17,14 @@ use Austral\AdminBundle\AustralAdminBundle;
 use Austral\CacheBundle\AustralCacheBundle;
 use Austral\ContentBlockBundle\AustralContentBlockBundle;
 use Austral\ContentBlockBundle\Link\Selector\LinkSelectorProviderInterface;
+use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Domain\Domain;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\Group;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\Role;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\User;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\WebPage;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity;
 use Austral\DesignBundle\AustralDesignBundle;
+use Austral\DomainBundle\AustralDomainBundle;
 use Austral\EntityBundle\AustralEntityBundle;
 use Austral\EntityBundle\EntityManager\EntityManager;
 use Austral\EntityFileBundle\AustralEntityFileBundle;
@@ -53,11 +55,23 @@ use Symfony\UX\TwigComponent\TwigComponentBundle;
 /**
  * Application of the functional tests of the admin of the content blocks: admin-bundle on SQLite, the module "pages"
  * (Page, editor of the area "master") and the modules of content-block-bundle, with the cache of cache-bundle
- * (filesystem pool in the cache directory).
+ * (filesystem pool in the cache directory). With $withDomain, domain-bundle too (entity Domain/Domain).
  */
 final class AdminKernel extends Kernel
 {
   use MicroKernelTrait;
+
+  /**
+   * AdminKernel constructor
+   *
+   * @param string $environment
+   * @param bool   $debug
+   * @param bool   $withDomain  registers domain-bundle
+   */
+  public function __construct(string $environment, bool $debug, private readonly bool $withDomain = false)
+  {
+    parent::__construct($environment, $debug);
+  }
 
   /**
    * {@inheritDoc}
@@ -82,6 +96,10 @@ final class AdminKernel extends Kernel
     yield new AustralAdminBundle();
     yield new AustralCacheBundle();
     yield new AustralContentBlockBundle();
+    if ($this->withDomain)
+    {
+      yield new AustralDomainBundle();
+    }
   }
 
   /**
@@ -97,7 +115,7 @@ final class AdminKernel extends Kernel
    */
   public function getCacheDir(): string
   {
-    return sys_get_temp_dir().'/austral-content-block-admin-tests/cache';
+    return sys_get_temp_dir().'/austral-content-block-admin-tests/cache'.($this->withDomain ? '-domain' : '');
   }
 
   /**
@@ -199,6 +217,15 @@ final class AdminKernel extends Kernel
         ],
       ]);
 
+      if ($this->withDomain)
+      {
+        $container->setParameter('austral.entity.domain.class', Domain::class);
+        $container->loadFromExtension('doctrine', ['orm' => ['mappings' => [
+          'DomainTest' => ['type' => 'attribute', 'dir' => __DIR__.'/Domain', 'prefix' => 'Austral\ContentBlockBundle\Tests\Fixtures\Admin\Domain', 'is_bundle' => false],
+        ]]]);
+        $container->loadFromExtension('austral_domain', ['cache' => false]);
+      }
+
       // The critical errors only (a 500) on the output of the tests
       $container->register('logger', Logger::class)->setArguments([LogLevel::CRITICAL, 'php://stderr']);
       $container->register('test.entity_manager.page', EntityManager::class)
@@ -219,5 +246,6 @@ final class AdminKernel extends Kernel
   protected function configureRoutes(RoutingConfigurator $routes): void
   {
     $routes->import('.', 'austral_admin');
+    $routes->import('@AustralEntityFileBundle/config/routes.yaml');
   }
 }

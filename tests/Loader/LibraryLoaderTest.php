@@ -22,6 +22,7 @@ use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Library;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\LibraryTranslate;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\Navigation;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\NavigationTranslate;
+use Austral\DomainBundle\Entity\Interfaces\DomainInterface;
 use Austral\DomainBundle\Services\DomainsManagement;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -121,6 +122,57 @@ final class LibraryLoaderTest extends TestCase
     $management->method('getCurrentDomain')->willReturn(null);
 
     self::assertSame([DomainsManagement::DOMAIN_ID_FOR_ALL_DOMAINS], new DomainProvider($management)->getDomainIds(), 'No current domain: for all domains.');
+  }
+
+  /**
+   * testTheDomainOfALanguageUsesTheLibrariesOfItsSite
+   * The domain of the language, its site, "master" when the site is the main one, every domain.
+   *
+   * @return void
+   */
+  public function testTheDomainOfALanguageUsesTheLibrariesOfItsSite(): void
+  {
+    $main = $this->domain('main');
+    $other = $this->domain('other');
+    $all = DomainsManagement::DOMAIN_ID_FOR_ALL_DOMAINS;
+
+    foreach ([
+      [$main, ['main', 'master', $all]],
+      [$this->domain('english', $main), ['english', 'main', 'master', $all]],
+      [$other, ['other', $all]],
+      [$this->domain('italian', $other), ['italian', 'other', $all]],
+    ] as [$current, $expected])
+    {
+      $management = $this->createStub(DomainsManagement::class);
+      $management->method('getCurrentDomain')->willReturn($current);
+      $management->method('getDomainMaster')->willReturn($main);
+      $management->method('getDomainById')->willReturnMap([[$current->getId(), $current]]);
+      $provider = new DomainProvider($management);
+      self::assertSame($expected, $provider->getDomainIds());
+
+      $owner = new Library();
+      self::assertNull($provider->getOwnerDomainIds($owner), 'An owner without domain: every library.');
+      $owner->setDomainId($current->getId());
+      self::assertSame($expected, $provider->getOwnerDomainIds($owner));
+    }
+  }
+
+  /**
+   * domain
+   *
+   * @param string                       $id
+   * @param DomainInterface<object>|null $master the site of the domain of a language
+   *
+   * @return DomainInterface<object>
+   */
+  private function domain(string $id, ?DomainInterface $master = null): DomainInterface
+  {
+    $domain = $this->createStub(DomainInterface::class);
+    $domain->method('getId')->willReturn($id);
+    $domain->method('getIsTranslate')->willReturn(null !== $master);
+    $domain->method('getMaster')->willReturn($master);
+
+    return $domain;
   }
 
   /**

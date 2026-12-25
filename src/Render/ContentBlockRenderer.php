@@ -483,7 +483,7 @@ class ContentBlockRenderer implements ResetInterface
         'keyname' => $block->keyname,
         'variant' => $block->variant,
         'values' => $this->normalizeValues($block->values),
-        'data' => $this->dataProviders->provide($block, $context),
+        'data' => $this->normalizeValues($this->dataProviders->provide($block, $context)),
         'styles' => $block->styles,
         'classes' => $block->classes,
         'anchor' => $block->anchor,
@@ -498,7 +498,8 @@ class ContentBlockRenderer implements ResetInterface
 
   /**
    * normalizeValues
-   * The values for a json channel: the wysiwyg texts cleaned, their internal links resolved.
+   * The values of a block and the data of its data provider for a json channel: the wysiwyg texts cleaned, their internal links resolved, the dates in ISO 8601
+   * (DATE_ATOM, as the dates of a period).
    *
    * @param array<array-key, mixed> $values
    *
@@ -511,6 +512,10 @@ class ContentBlockRenderer implements ResetInterface
       if ($value instanceof RichText)
       {
         $values[$key] = $this->linkResolver->replace($this->wysiwygSanitizer->sanitize($value));
+      }
+      elseif ($value instanceof \DateTimeInterface)
+      {
+        $values[$key] = $value->format(\DATE_ATOM);
       }
       elseif (\is_array($value))
       {

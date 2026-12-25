@@ -10,6 +10,11 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 
 ### Added
 
+- Duplication: the copy of an entity with blocks has a copy of its blocks (every area, values, images and files copied), and the copy of an `EditorComponent` has the tree of its fields (`Listener\EntityManagerListener`, event `austral.entity_manager.duplicate` of entity-bundle).
+- domain-bundle: the modules of the libraries and the navigations have a list by domain in the administration, without attribute on the classes of the application (`Bridge\Domain\ContentBlockVariantProvider`, `config/bridge/admin_domain.yaml`).
+- `Domain\OwnerDomainsInterface`: the domains of the libraries that an owner can place, given to `EditorStateFactory` (optional argument `$ownerDomains`) by the bridge of domain-bundle.
+- `ComponentValueRepository::findWithFilesByOwner()` and `findUsedFilenames()`.
+- Names of the modules `content-block-link-selector`, `content-block-restriction-choices` (en/fr) and `content-block/editor` (en).
 - Dashboard, as in 3.1: the action "Add a navigation" (`Bridge\Admin\Listener\DashboardListener`, `DashboardEvent::addAction()`), for the users who can create a navigation; text `dashboard.actions.navigation.entitled` (en/fr).
 - Preview of a block with the assets of the site: `austral_content_block.preview.build` (`entrypoints.json` of the build of the site, the one of the administration by default, read by the `BuildExtension` of admin-bundle), `preview.entries` (its entries) and `preview.scripts` (their scripts run in a frame isolated from the administration: sandbox `allow-scripts`, CSP `script-src 'self'`); widths of the preview (mobile 375 px, tablet 768 px, desktop 1280 px). Without scripts, the frame keeps the origin of the site (sandbox `allow-same-origin`, was empty): its fonts load. Twig function `austral_content_block_preview_sandbox()`.
 - Editor of the blocks: a library placed in the content has the button "Edit the library" under its message, which opens its form in a new window, for the users who can edit the libraries (in the variant of the module that holds it, e.g. its domain). Twig function `austral_content_block_library_url()`; `ContentBlockAdminExtension` gets the argument `$moduleFactory`.
@@ -104,6 +109,11 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 
 ### Changed
 
+- **BREAKING** Channels of format `json`: every date of the values (`date`, `time`, `datetime`) and of the data of the providers is a string in ISO 8601 (`DATE_ATOM`), as the dates of a `period`; it was the object `{date, timezone_type, timezone}` of PHP. The `RichText` of the data are cleaned as those of the values.
+- **BREAKING** The order of `austral_content_block.breakpoints` is the one of the project when it writes `lg`; otherwise `xs`, `sm` and `md` come before the default `lg` (it was always the first one).
+- **BREAKING** With domain-bundle, the paths of the modules of the libraries and the navigations have the domain: `/austral-admin/navigation/{domain}`.
+- **BREAKING** `duplicate()` of the Austral entity manager copies the blocks of an owner: remove the code of the project that copied them. The action "Translate" of admin-bundle, which duplicates the reference translation, copies its blocks too.
+- `Listener\DoctrineListener` gets the optional arguments `$mapping`, `$fileUploader` and `$logger`, and listens to `postFlush`.
 - Admin: the fieldset `devConfig` of the forms of the libraries and the navigations is added by `FormMapper::addDevFieldset()` of form-bundle: always at the top of the form. Requires form-bundle with `FormMapper::addDevFieldset()`
 - **BREAKING** `Entity\Interfaces\EditorComponentTypeInterface` gets `getJsonLdRole(): ?string` and `setJsonLdRole(?string): static`: a class that implements the interface without extending `EditorComponentType` must add them.
 - **BREAKING** New column `json_ld_role` (`VARCHAR(32) NULL`) in `austral_content_block_editor_component_type`: generate the migration in the application.
@@ -158,6 +168,13 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 
 ### Fixed
 
+- Admin: the filter of the containers had no label (translation `fields.isContainer.entitled`, en, fr).
+- On the domain of a language, the libraries and navigations of its site were not found; nor, on the main site, the ones attached to `master` before the creation of the first domain.
+- The class of a breakpoint larger than another one was missing when a smaller breakpoint was added (`md` read after `lg`).
+- Deleting an entity left the images and the files of its blocks (private documents included) on the disk: they are deleted after the flush, except a file that another value uses.
+- Admin: "Duplicate" on a library or a navigation failed (error 500, same keyname); on a component, it kept the keyname and lost the fields. The copies have a free keyname and are disabled.
+- Admin: a keyname already used by a library or a navigation of the same domain gave an error 500; it is a message in the form (`content_block.library.errors.keyname_unique`).
+- Block editor: the libraries of the other domains were offered.
 - The errors of the forms of the components (keyname, template, type of a field) are sentences, in French and in English: their translations are also in the domain `validators`, read by the constraints.
 - Deleting an `EditorComponent` no longer deletes every block of this component on the site.
 - Deleting an entity with blocks no longer leaves orphan blocks.

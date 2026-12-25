@@ -54,6 +54,8 @@ Create the eight entities of the application from the skeletons of `src/Skeleton
 | `Navigation` | `austral_content_block_navigation` |
 | `NavigationTranslate` | `austral_content_block_navigation_translate` |
 
+Keep `auto_mapping: true` in `doctrine.orm` (the default of the recipe of Doctrine): without it, Doctrine does not read the index of the blocks (owner, area) and the unique index (keyname, domain) of the libraries and the navigations, and they are missing in the migration.
+
 Then update the database schema:
 
 ```bash
@@ -79,7 +81,7 @@ austral_content_block:
     email: { format: html, label: Email }
   template_root: content-block/   # folder of the templates of the components, relative to templates/
   template_namespaces: [App]      # Twig namespaces allowed in the templates of the components (AustralContentBlock always)
-  breakpoints:                    # mobile first, names used by the CSS classes; the widths stay in the SCSS
+  breakpoints:                    # from the smallest to the largest, names used by the CSS classes; the widths stay in the SCSS
     lg: { label: content_block.breakpoints.lg }
   categories:                     # categories of the EditorComponents, by name
     container: { label: content_block.categories.container }
@@ -95,7 +97,7 @@ austral_content_block:
     visibility: { enabled: false }
   layout_max_depth: 2             # maximum depth of the layout blocks placed in each other
   cache:
-    enabled: false                # cache of the blocks (also needs austral_cache.enabled)
+    enabled: false                # cache of the blocks (also needs austral_cache.enabled); the Flex recipe writes true
   embed:
     allowed_hosts:                # hosts of the field types "embed" and "video"
       - www.youtube.com
@@ -108,7 +110,7 @@ austral_content_block:
 - `channels`: a channel has a format, `html` (the Twig templates of the components) or `json` (no template, the tree is serialised), and a label for the admin (a translation key or a text, the name by default). The default `web` channel is always kept; a project adds its own channels or changes `web`. Names: lowercase letters, digits, `_` and `-`, starting with a letter.
 - `template_root`: a relative folder without `..`; a trailing `/` is added.
 - `template_namespaces`: the Twig namespaces (with or without `@`; letters, digits and `_`) that a template stored in the database may use. `AustralContentBlock` is always allowed. Default: `[AustralContentBlock]`.
-- `breakpoints`: merged with the default `lg` ("Desktop"). A name cannot be `base`: `base` is the key of the value for every width.
+- `breakpoints`: merged with the default `lg` ("Desktop"). Their order is the one of the cascade, from the smallest to the largest: a project that writes `lg` gives the order (`{ tablet: ~, lg: ~, wide: ~ }`); otherwise `xs`, `sm` and `md` are put before `lg`, the other names after it. A name cannot be `base`: `base` is the key of the value for every width.
 - `categories`: the categories of the components (lowercase letters, digits, `_` and `-`), with a label for the admin (a translation key of the domain `austral` or a text, the name by default). Merged with the defaults `container`, `text`, `media`, `layout`, `other` (labels `content_block.categories.<name>`): a project adds a category or changes a label. They are the choices of the category of a component, the groups of the panel "add a block" of the editor and the choices of the categories accepted by a slot.
 - `title_tags`: the HTML tags offered in the admin for the option `tags` of a field `title`, as checkboxes, in this order (default `h1` to `h6`, `p`, `span`). Each one is a tag of `Title::TAGS` (`h1` to `h6`, `p`, `span`, `div`, `strong`); the list of the project replaces the default one. The tags checked are saved in this order and the first one is the tag by default; none checked: `h2` to `h6`, `p` and `span`.
 - `areas`: the areas other than `master` (always declared) that the Admins give to `ContentBlockField::create()`, by short class name of the owner (letters, digits, `_` and `-`); the lists of several files are added together. They are the choices of the area of a restriction. With `kernel.debug`, the editor of an area that is not declared for its owner (or for its master class, for a translation) throws a `\LogicException`; otherwise a warning is logged and the editor is shown. The page "Configuration status" lists the declared areas and warns about the areas that have blocks but are not declared.
@@ -192,7 +194,7 @@ The blocks are attached to the exact entity, never copied between a master and i
 ```
 
 - `austral_content_block(object, area = 'master', options = {})`: the blocks of an area of an object, in its containers. Nothing when the object is `null` or has no block in the area.
-- `austral_library(keyname, options = {})` and `austral_navigation(keyname, options = {})`: a library or a navigation called from a layout, loaded on demand. The one of the current domain is chosen (with domain-bundle), then the one shared by all the domains, then the one without domain; then its translation in the language of the render (the referent one without it). Nothing (and a notice in the logs) when it does not exist. A library called from a layout does not need `accessibleInContent` (that flag is for the libraries placed in the content).
+- `austral_library(keyname, options = {})` and `austral_navigation(keyname, options = {})`: a library or a navigation called from a layout, loaded on demand. The one of the current domain is chosen (with domain-bundle), then the one of its site for the domain of a language, then the one shared by all the domains, then the one without domain; then its translation in the language of the render (the referent one without it). Nothing (and a notice in the logs) when it does not exist. A library called from a layout does not need `accessibleInContent` (that flag is for the libraries placed in the content).
 - Options: `channel` (the channel of the owner by default, `web` for a library or a navigation; a channel that is not configured throws an `UnknownChannelException`), `locale` (the one of the request by default, the default locale of the kernel without request), `extra` (values given to the templates and to the data providers: the recipient of an email…), `cache` (`false`: the cache of the blocks is not used, for a preview).
 
 The links of a navigation have `isCurrent` set when their URL is the one of the current request (same host, path without query nor fragment): print `aria-current="page"` in their templates.
@@ -267,7 +269,7 @@ Variables of the template of a block:
 <div class="grid {{ classes }}"><div>{{ slots.left ?? '' }}</div><div>{{ slots.right ?? '' }}</div></div>
 ```
 
-On a channel of format `json`, the functions return the tree as JSON (safe in an HTML page): for each block `id`, `type`, `keyname`, `variant`, `values` (the wysiwyg texts cleaned), `data`, `styles`, `classes`, `anchor`, `cssClass`, `blocks`, `slots`.
+On a channel of format `json`, the functions return the tree as JSON (safe in an HTML page): for each block `id`, `type`, `keyname`, `variant`, `values` (the wysiwyg texts cleaned), `data` (the data of the provider), `styles`, `classes`, `anchor`, `cssClass`, `blocks`, `slots`. Every date of `values` and `data` is in ISO 8601 (`DATE_ATOM`: `2026-05-01T00:00:00+00:00`), as `start` and `end` of a `period`.
 
 ### Field types and values
 
@@ -598,16 +600,34 @@ App\Field\RatingType:
 
 ### Deletion
 
-- An entity with blocks is deleted: its blocks and their values are deleted in the same flush; a deleted master deletes the blocks of its translations.
+- An entity with blocks is deleted: its blocks and their values are deleted in the same flush; a deleted master deletes the blocks of its translations. Their images and files (private documents included) are deleted from the disk after the flush, except a file that another value uses.
 - An `EditorComponent` used by blocks is not deleted: `EditorComponentInUseException`.
 - A `Library` placed as a block is not deleted: `LibraryInUseException`.
 - A field (`EditorComponentType`) is deleted: its values are deleted.
 
 The two exceptions extend `ContentBlockInUseException` (`getName()`, `getCount()`) and are translatable (domain `austral`, keys `content_block.errors.editor_component_in_use` and `content_block.errors.library_in_use`). `ComponentRepository::countByEditorComponent()` and `countByLibrary()` give the number of blocks before a deletion.
 
+### Duplication
+
+An entity duplicated by its Austral entity manager (`duplicate()`, the action "Duplicate" of the administration) has a copy of its blocks: every area, disabled blocks included, with their values and a copy of their images and files (`Listener\EntityManagerListener`, event `austral.entity_manager.duplicate`). The translations are duplicated with their own blocks; so is the translation created from the reference one by the action "Translate" of the administration. The libraries placed in the content are not copied: the copy places the same ones.
+
+An `EditorComponent` is duplicated with the tree of its fields. In the administration, the copy of a component, a library or a navigation gets a free keyname (`header-2`) and is disabled (every translation of a library or a navigation).
+
 ### Libraries and navigations by domain
 
-With [austral/domain-bundle](https://github.com/austral-project/domain-bundle), the libraries and navigations are filtered by domain (`src/Bridge/Domain/`, nothing to configure): one by domain with the same keyname, and the ones without domain are shared by all the domains. A `DomainFilter` attribute written on the class of the application is kept. The pair (keyname, domain) is unique for the libraries and for the navigations.
+With [austral/domain-bundle](https://github.com/austral-project/domain-bundle), the libraries and navigations are filtered by domain (`src/Bridge/Domain/`, nothing to configure): one by domain with the same keyname. A `DomainFilter` attribute written on the class of the application is kept. The pair (keyname, domain) is unique for the libraries and for the navigations.
+
+A page uses, in this order:
+
+1. the one of the current domain (a virtual domain uses its master);
+2. for the domain of a language, the one of its site;
+3. for the main site, the one attached to `master` (saved before the first domain);
+4. the one of every domain (`for-all-domains`);
+5. the one without domain.
+
+`Domain\DomainProviderInterface` gives this order: replace its service for another rule.
+
+In the administration, the modules "Navigation" and "Library" have a list by domain, as the entities with `#[DomainFilter(autoDomainId: true)]` (`ContentBlockVariantProvider`): `/austral-admin/navigation/{domain}`. The editor of the blocks offers the libraries of the domain of the owner by the same rule (`Domain\OwnerDomainsInterface`); a library of another domain already placed is kept, and rendered.
 
 ### Structured data (seo-bundle)
 
@@ -654,9 +674,10 @@ With [austral/admin-bundle](https://github.com/austral-project/admin-bundle), th
 | Library | `content-block/library` | `ROLE_CONTENT_BLOCK_LIBRARY`… | the reusable fragments, by domain and language, and the editor of their blocks |
 | Content Block cache (page module, not in the navigation) | `content-block/cache` | `ROLE_CONTENT_BLOCK_CACHE`… | the button "Clear the cache of the blocks" |
 | Content Block preview (page module, not in the navigation) | `content-block-preview` | `ROLE_CONTENT_BLOCK_PREVIEW`… | the preview of a block in the editor |
+| Content Block restriction choices (page module, not in the navigation) | `content-block-restriction-choices` | `ROLE_CONTENT_BLOCK_RESTRICTION_CHOICES` | the choices of the restrictions of a component or a library for a class (JSON) |
 | Content Block link selector (page module, not in the navigation) | `content-block-link-selector` | `ROLE_CONTENT_BLOCK_LINK_SELECTOR` | the selector of the internal links of the fields `button` and `wysiwyg` (JSON) |
 
-The roles follow the paths, as every module of admin-bundle (`ROLE_<PATH>`, then `_CREATE`, `_EDIT`, `_DELETE`… for the actions): `php bin/console austral:admin:roles` creates them. Give the roles of the preview, of the link selector and of the cache to the groups that edit blocks and manage the components. Change or disable a module in the configuration of admin-bundle:
+The roles follow the paths, as every module of admin-bundle (`ROLE_<PATH>`, then `_CREATE`, `_EDIT`, `_DELETE`… for the actions): `php bin/console austral:admin:roles` creates them. Give the roles of the preview and of the link selector to the groups that edit blocks, the ones of the restriction choices and of the cache to the groups that manage the components. Change or disable a module in the configuration of admin-bundle:
 
 ```yaml
 austral_admin:
@@ -671,7 +692,7 @@ The entity managers of the modules are public: `austral.entity_manager.content_b
 
 The keyname of a library or a navigation (fieldset "Developer configuration", root users only) is optional: without
 keyname, it is made from the name of its translation when it is saved, unique among the libraries or the navigations
-(`-2`, `-3`…). A new library or navigation gets its translation in the language of the form.
+(`-2`, `-3`…). A keyname already used on the same domain is refused by a message in the form. A new library or navigation gets its translation in the language of the form.
 
 ### The editor of the blocks of an entity
 
@@ -708,7 +729,7 @@ In the editor:
 - the fields of a group are side by side or one below the other (option `direction` of the group); a field `separate` is a title;
 - the slots of a layout block are drop zones, after the fields of their group: blocks move by drag and drop between containers and slots;
 - keyboard: every action is a button; move up / down crosses to the previous or next container or slot at the ends of a list, when the place accepts the block; each change is announced in a live region;
-- the preview shows the **saved** block (a change of the form is visible after the save), rendered by the engine with its disabled blocks and without cache, in a sandboxed frame with its own Content-Security-Policy, at the width of a mobile (375 px), a tablet (768 px) or a desktop (1280 px). It needs the role of the preview and the right to edit the owner. The assets of the site are entries of a build of Webpack Encore (`entrypoints.json`): the build of the site, or the one of the administration (`austral_admin.build`) without `build`:
+- the preview shows the **saved** block (a change of the form is visible after the save), rendered by the engine with its disabled blocks and without cache, in a sandboxed frame with its own Content-Security-Policy, at the width of a mobile (375 px), a tablet (768 px) or a desktop (1280 px). It needs the role of the preview and the right to edit the owner. Without configuration, it has no style: give the entries of the site to load (`entries`, none by default), from the `entrypoints.json` of a Webpack Encore build (`build`; the one of the administration, `austral_admin.build`, by default):
 
   ```yaml
   austral_content_block:

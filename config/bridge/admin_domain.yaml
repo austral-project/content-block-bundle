@@ -1,0 +1,10 @@
+# Services of the bridges with admin-bundle AND domain-bundle, loaded when both are enabled (AustralContentBlockExtension).
+services:
+
+  # The modules of the libraries and the navigations by domain: their filter is not in the attributes of their classes
+  # (DomainFilterListener), domain-bundle does not find it when the container is compiled
+  Austral\ContentBlockBundle\Bridge\Domain\ContentBlockVariantProvider:
+    arguments:
+      $domainVariants: '@Austral\DomainBundle\Bridge\Admin\DomainVariantProvider'
+    tags:
+      - { name: austral.admin.module_variants, priority: 100 }

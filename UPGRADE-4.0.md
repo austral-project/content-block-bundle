@@ -398,7 +398,7 @@ The pair (`keyname`, `domain_id`) is unique for the libraries and for the naviga
 |---------|-----|-----|
 | An `EditorComponent` used by blocks | deleted with every block of this component on the site | refused: `EditorComponentInUseException` |
 | A `Library` placed as a block | deleted with these blocks | refused: `LibraryInUseException` |
-| An entity with blocks | its blocks stay in the database (orphans) | its blocks and their values are deleted in the same flush |
+| An entity with blocks | its blocks stay in the database (orphans) | its blocks and their values are deleted in the same flush, their images and files after it |
 | A field (`EditorComponentType`) | its values are deleted | unchanged |
 
 Catch `Austral\ContentBlockBundle\Exception\ContentBlockInUseException` where your code deletes a component or a library. It is translatable (`$exception->trans($translator)`, domain `austral`); `getName()` and `getCount()` give the object and the number of blocks.
@@ -668,6 +668,10 @@ name when the entity is saved, unique among the entities of its class (`-2`, `-3
 
 | Earlier 4.x-dev | 4.0 |
 |-----------------|-----|
+| JSON channels: a date is `{"date": "2026-05-01 00:00:00.000000", "timezone_type": 3, "timezone": "UTC"}` | `"2026-05-01T00:00:00+00:00"` (`DATE_ATOM`): change the clients of the API |
+| `breakpoints`: `lg` always the first | the order of the project when it writes `lg`; `xs`, `sm`, `md` before the default `lg` otherwise. Any other name smaller than `lg`: write `lg` after it |
+| `/austral-admin/navigation/new` with domain-bundle | `/austral-admin/navigation/{domain}/new` (libraries too); the attribute `DomainFilter` on `Library` and `Navigation` is no longer needed |
+| `duplicate()` copies an entity without its blocks | with its blocks: remove the code that copied them |
 | `EditorComponent::setSlots()`, column `slots` | a group field with the option `slot` by slot (see [Slots of the layout blocks](#slots-of-the-layout-blocks)); the Doctrine migration drops the column |
 | `Bridge\Admin\Model\SlotModel` | removed |
 | `ValueFormFactory::addForms(FormBuilderInterface $builder, $fields, $block, $state, $parent, $row)` | `addFields(FormMapper $mapper, $fields, $block, $state, $parent, $row)`, then `listen(FormBuilderInterface $builder, $fields)` on the form built from the mapper |

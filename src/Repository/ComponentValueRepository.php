@@ -88,4 +88,61 @@ class ComponentValueRepository extends EntityRepository
 
     return $rows;
   }
+
+  /**
+   * findWithFilesByOwner
+   * The values of the blocks of an owner that have a file in one of the fields, in one query.
+   *
+   * @param string       $objectClassname short classname of the owner
+   * @param string       $objectId
+   * @param list<string> $fieldnames      fields of the files (image, file)
+   *
+   * @return list<ComponentValueInterface>
+   */
+  public function findWithFilesByOwner(string $objectClassname, string $objectId, array $fieldnames): array
+  {
+    if ([] === $fieldnames)
+    {
+      return [];
+    }
+    $result = $this->getEntityManager()->createQueryBuilder()
+      ->select('value')
+      ->from($this->getEntityName(), 'value')
+      ->innerJoin('value.component', 'component')
+      ->where('component.objectClassname = :objectClassname AND component.objectId = :objectId')
+      ->andWhere(implode(' OR ', array_map(static fn (string $fieldname): string => "value.{$fieldname} IS NOT NULL", $fieldnames)))
+      ->setParameter('objectClassname', $objectClassname)
+      ->setParameter('objectId', $objectId)
+      ->getQuery()
+      ->getResult();
+
+    return array_values(array_filter($result, static fn (mixed $value): bool => $value instanceof ComponentValueInterface));
+  }
+
+  /**
+   * findUsedFilenames
+   * The names of files that a value has in a field, among $filenames: one query by CHUNK_SIZE names.
+   *
+   * @param string       $fieldname field of the file (image, file)
+   * @param list<string> $filenames
+   *
+   * @return list<string>
+   */
+  public function findUsedFilenames(string $fieldname, array $filenames): array
+  {
+    $used = [];
+    foreach (array_chunk(array_values(array_unique($filenames)), self::CHUNK_SIZE) as $names)
+    {
+      $rows = $this->getEntityManager()->createQueryBuilder()
+        ->select("DISTINCT value.{$fieldname} AS filename")
+        ->from($this->getEntityName(), 'value')
+        ->where("value.{$fieldname} IN (:filenames)")
+        ->setParameter('filenames', $names)
+        ->getQuery()
+        ->getArrayResult();
+      array_push($used, ...array_map(static fn (array $row): string => (string) $row['filename'], $rows));
+    }
+
+    return $used;
+  }
 }

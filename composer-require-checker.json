@@ -1,6 +1,8 @@
 {
   "symbol-whitelist": [
     "Austral\\DomainBundle\\Attribute\\DomainFilter",
+    "Austral\\DomainBundle\\Bridge\\Admin\\DomainVariantProvider",
+    "Austral\\DomainBundle\\Entity\\Interfaces\\DomainInterface",
     "Austral\\DomainBundle\\Services\\DomainsManagement",
     "Austral\\GraphicItemsBundle\\Bridge\\Form\\GraphicItemField",
     "Austral\\SeoBundle\\JsonLd\\Catalog\\AbstractJsonLdType",

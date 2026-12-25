@@ -51,6 +51,7 @@ final class TranslationsTest extends TestCase
       'content_block.editor_component.errors.field_type',
       'content_block.editor_component.errors.field_keyname',
       'content_block.editor_component.errors.field_keyname_unique',
+      'content_block.library.errors.keyname_unique',
     ] as $key)
     {
       yield $key => [$key];
@@ -74,6 +75,20 @@ final class TranslationsTest extends TestCase
   }
 
   /**
+   * The filter "isContainer" of the components takes its label from the name of the property.
+   *
+   * @return void
+   */
+  public function testTheFilterOfTheContainersHasALabel(): void
+  {
+    foreach (['en', 'fr'] as $language)
+    {
+      $values = Yaml::parseFile(self::TRANSLATIONS."/austral.{$language}.yaml");
+      self::assertNotSame('', $values['fields']['isContainer']['entitled'] ?? '', $language);
+    }
+  }
+
+  /**
    * The parameters given by the code are in the text.
    *
    * @return iterable<string, array{string, list<string>}>
@@ -82,6 +97,7 @@ final class TranslationsTest extends TestCase
   {
     yield 'content_block.editor_component.errors.field_keyname' => ['content_block.editor_component.errors.field_keyname', ['%keyname%']];
     yield 'content_block.editor_component.errors.field_keyname_unique' => ['content_block.editor_component.errors.field_keyname_unique', ['%keyname%']];
+    yield 'content_block.library.errors.keyname_unique' => ['content_block.library.errors.keyname_unique', ['%keyname%']];
   }
 
   /**

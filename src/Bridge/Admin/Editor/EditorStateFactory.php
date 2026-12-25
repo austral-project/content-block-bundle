@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Austral\ContentBlockBundle\Bridge\Admin\Editor;
 
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemType;
+use Austral\ContentBlockBundle\Domain\OwnerDomainsInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentValueInterface;
@@ -23,6 +24,7 @@ use Austral\ContentBlockBundle\Placement\ParentContext;
 use Austral\ContentBlockBundle\Placement\PlacementRules;
 use Austral\ContentBlockBundle\Repository\ComponentRepository;
 use Austral\ContentBlockBundle\Repository\ComponentValueRepository;
+use Austral\Contracts\Domain\FilterByDomainInterface;
 use Austral\Contracts\File\FileInterface;
 use Austral\Contracts\Translate\TranslateMasterInterface;
 use Austral\EntityFileBundle\File\Link\Generator;
@@ -76,6 +78,7 @@ class EditorStateFactory implements ResetInterface
    * @param Generator<object>|null              $fileGenerator  URLs of the images of the EditorComponents
    * @param LoggerInterface|null                $logger
    * @param array<string, array<string, mixed>> $categories     austral_content_block.categories
+   * @param OwnerDomainsInterface|null          $ownerDomains   domains of the libraries of an owner (domain-bundle)
    */
   public function __construct(
     private readonly EntityManagerInterface $entityManager,
@@ -86,6 +89,7 @@ class EditorStateFactory implements ResetInterface
     private readonly ?Generator $fileGenerator = null,
     private readonly ?LoggerInterface $logger = null,
     private readonly array $categories = [],
+    private readonly ?OwnerDomainsInterface $ownerDomains = null,
   ) {
   }
 
@@ -126,10 +130,10 @@ class EditorStateFactory implements ResetInterface
   public function create(ComponentsInterface $owner, string $area): EditorState
   {
     $context = ParentContext::forOwner($owner, $area);
-    $candidates = $this->candidates();
-    $placements = $this->placements($context, $candidates);
     $auto = $this->placementRules->autoContainer($context);
     $blocks = $this->blocks($owner, $area, $auto);
+    $candidates = $this->ownerCandidates($owner, $blocks);
+    $placements = $this->placements($context, $candidates);
     if (null !== $auto)
     {
       $blocks = $this->withAutoBlock($blocks, $auto, $area, $candidates, $placements[EditorState::placeKey($context)] ?? [], $this->placementRules->maxContainers($context));
@@ -240,6 +244,33 @@ class EditorStateFactory implements ResetInterface
     }
 
     return $blocks;
+  }
+
+  /**
+   * ownerCandidates
+   * The candidates of an owner: without the Libraries of the other domains (OwnerDomainsInterface), except the ones
+   * already placed in the area.
+   *
+   * @param ComponentsInterface        $owner
+   * @param array<string, EditorBlock> $blocks
+   *
+   * @return array<string, EditorCandidate>
+   */
+  private function ownerCandidates(ComponentsInterface $owner, array $blocks): array
+  {
+    $domainIds = $this->ownerDomains?->getOwnerDomainIds($owner);
+    if (null === $domainIds)
+    {
+      return $this->candidates();
+    }
+    $placed = array_map(static fn (EditorBlock $block): ?string => $block->candidateKey(), $blocks);
+
+    return array_filter($this->candidates(), static function (EditorCandidate $candidate) use ($domainIds, $placed): bool {
+      $library = $candidate->getLibrary();
+      $domainId = $library instanceof FilterByDomainInterface ? $library->getDomainId() : null;
+
+      return null === $domainId || '' === $domainId || \in_array($domainId, $domainIds, true) || \in_array($candidate->key, $placed, true);
+    });
   }
 
   /**

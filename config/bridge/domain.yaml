@@ -12,3 +12,6 @@ services:
       $domainsManagement: '@Austral\DomainBundle\Services\DomainsManagement'
   Austral\ContentBlockBundle\Domain\DomainProviderInterface:
     alias: Austral\ContentBlockBundle\Bridge\Domain\DomainProvider
+  # The libraries offered by the editor of the blocks: the ones of the domain of the owner
+  Austral\ContentBlockBundle\Domain\OwnerDomainsInterface:
+    alias: Austral\ContentBlockBundle\Bridge\Domain\DomainProvider

@@ -135,6 +135,16 @@ abstract class EditorComponentType extends Entity implements EditorComponentType
   }
 
   /**
+   * The copy has no children: the collection of the original stays its own.
+   *
+   * @return void
+   */
+  public function __clone()
+  {
+    $this->children = new ArrayCollection();
+  }
+
+  /**
    * {@inheritDoc}
    */
   public function __toString(): string

@@ -444,6 +444,12 @@ pages:
     contentBlockPreview:
       singular:                                 Aperçu d'un bloc
       plural:                                   Aperçu d'un bloc
+    contentBlockLinkSelector:
+      singular:                                 Sélecteur de liens
+      plural:                                   Sélecteur de liens
+    contentBlockRestrictionChoices:
+      singular:                                 Choix des restrictions
+      plural:                                   Choix des restrictions
 
 fieldset:
   dev:
@@ -456,6 +462,8 @@ fields:
     entitled:                                   Catégorie
   isEnabled:
     entitled:                                   Activé
+  isContainer:
+    entitled:                                   Conteneur
   picture:
     entitled:                                   Image
   graphicItem:
