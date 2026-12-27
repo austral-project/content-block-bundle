@@ -24,6 +24,7 @@ use Austral\ContentBlockBundle\Field\FieldContext;
 use Austral\ContentBlockBundle\Field\FieldTypeRegistry;
 use Austral\ContentBlockBundle\Field\Type\AddressType;
 use Austral\ContentBlockBundle\Field\Type\ChoiceType;
+use Austral\ContentBlockBundle\Field\Type\CodeType;
 use Austral\ContentBlockBundle\Field\Type\ColorType;
 use Austral\ContentBlockBundle\Field\Type\EmbedType;
 use Austral\ContentBlockBundle\Field\Type\NumberType;
@@ -44,6 +45,7 @@ use Austral\ContentBlockBundle\Tests\Fixtures\FakeGenerator;
 use Austral\ContentBlockBundle\Tests\Fixtures\TargetList;
 use Austral\ContentBlockBundle\Value\Address;
 use Austral\ContentBlockBundle\Value\Choice;
+use Austral\ContentBlockBundle\Value\Code;
 use Austral\ContentBlockBundle\Value\Color;
 use Austral\ContentBlockBundle\Value\Embed;
 use Austral\ContentBlockBundle\Value\File;
@@ -71,6 +73,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 #[CoversClass(TitleType::class)]
 #[CoversClass(NumberType::class)]
 #[CoversClass(ChoiceType::class)]
+#[CoversClass(CodeType::class)]
 #[CoversClass(ColorType::class)]
 #[CoversClass(PeriodType::class)]
 #[CoversClass(VideoType::class)]
@@ -117,7 +120,7 @@ final class FieldTypesTest extends TestCase
   public function testTheRegistry(): void
   {
     self::assertSame([
-      'address', 'button', 'choice', 'color', 'date', 'datetime', 'email', 'embed', 'file', 'graphicItem', 'group', 'image',
+      'address', 'button', 'choice', 'code', 'color', 'date', 'datetime', 'email', 'embed', 'file', 'graphicItem', 'group', 'image',
       'list', 'number', 'object', 'objects', 'period', 'phone', 'separate', 'switch', 'text', 'textarea', 'time', 'title', 'url',
       'video', 'wysiwyg',
     ], $this->types->getNames());
@@ -385,6 +388,49 @@ final class FieldTypesTest extends TestCase
       $translator->expects(self::once())->method('trans')->with('content_block.field_errors.period', [], 'austral', null)->willReturn('Traduit');
       self::assertSame('Traduit', $exception->trans($translator));
     }
+  }
+
+  /**
+   * testTheCode
+   *
+   * @return void
+   */
+  public function testTheCode(): void
+  {
+    $value = self::value("  <b>{{ name }}</b>\n    end\n");
+    $code = $this->resolve('code', $value);
+    self::assertInstanceOf(Code::class, $code);
+    self::assertSame("  <b>{{ name }}</b>\n    end\n", $code->code, 'Kept as it was typed, its indentation too.');
+    self::assertSame($code->code, (string) $code);
+    self::assertSame('text', $code->language, 'No language: the first one.');
+
+    $value->setDataValue(CodeType::DATA_LANGUAGE, 'twig');
+    self::assertSame('twig', $this->code($value)->language);
+    self::assertSame(['code' => "  <b>{{ name }}</b>\n    end\n", 'language' => 'twig'], $this->code($value)->jsonSerialize());
+    self::assertSame('php', $this->code($value, ['languages' => ['yaml', 'php']])->language, 'Out of the languages of the field: the first one, in the order of Code::LANGUAGES.');
+    self::assertSame('twig', $this->code($value, ['languages' => ['cobol']])->language, 'No known language in the option: all of them.');
+    $value->setDataValue(CodeType::DATA_LANGUAGE, '"><script>');
+    self::assertSame('text', $this->code($value)->language, 'Only a language of the list.');
+
+    self::assertNull($this->resolve('code', self::value(" \n ")), 'No code.');
+    self::assertSame(['php', 'yaml'], CodeType::languages(['yaml', 'php', 'php', 'cobol', 3]));
+    self::assertSame([], CodeType::languages('php'));
+  }
+
+  /**
+   * code
+   *
+   * @param ComponentValue       $value
+   * @param array<string, mixed> $options
+   *
+   * @return Code
+   */
+  private function code(ComponentValue $value, array $options = []): Code
+  {
+    $code = $this->resolve('code', $value, $options);
+    self::assertInstanceOf(Code::class, $code);
+
+    return $code;
   }
 
   /**

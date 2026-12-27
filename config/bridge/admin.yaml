@@ -259,6 +259,9 @@ services:
       $moduleAccess: '@Austral\AdminBundle\Security\ModuleAccess'
     tags:
       - { name: austral_content_block.field_form_builder, priority: -100 }
+  Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\CodeFieldFormBuilder:
+    tags:
+      - { name: austral_content_block.field_form_builder, priority: -100 }
   Austral\ContentBlockBundle\Bridge\Admin\FieldForm\Builder\DateFieldFormBuilder:
     tags:
       - { name: austral_content_block.field_form_builder, priority: -100 }

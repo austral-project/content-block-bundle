@@ -74,6 +74,7 @@ use Austral\ContentBlockBundle\Field\FieldTypeRegistry;
 use Austral\ContentBlockBundle\Field\Type\AddressType;
 use Austral\ContentBlockBundle\Field\Type\ButtonType;
 use Austral\ContentBlockBundle\Field\Type\ChoiceType;
+use Austral\ContentBlockBundle\Field\Type\CodeType;
 use Austral\ContentBlockBundle\Field\Type\ColorType;
 use Austral\ContentBlockBundle\Field\Type\DateTimeType;
 use Austral\ContentBlockBundle\Field\Type\DateType;
@@ -210,7 +211,7 @@ final class ContainerTest extends TestCase
    * The built-in field types (tag austral_content_block.field_type).
    */
   private const array FIELD_TYPES = [
-    AddressType::class, ButtonType::class, ChoiceType::class, ColorType::class, DateTimeType::class, DateType::class,
+    AddressType::class, ButtonType::class, ChoiceType::class, CodeType::class, ColorType::class, DateTimeType::class, DateType::class,
     EmailType::class, EmbedType::class, FileType::class, GroupType::class, ImageType::class, ListType::class,
     NumberType::class, ObjectsType::class, ObjectType::class, PeriodType::class, PhoneType::class, SeparateType::class,
     SwitchType::class, TextareaType::class, TextType::class, TimeType::class, TitleType::class, UrlType::class,

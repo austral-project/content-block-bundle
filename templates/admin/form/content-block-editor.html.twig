@@ -383,10 +383,12 @@
 {% macro summary(view, component) -%}
   {%- set found = false -%}
   {%- if component and view.values is defined -%}
-    {%- for field in component.rootFields|filter(field => field.type in ['title', 'text', 'textarea', 'wysiwyg']) -%}
+    {%- for field in component.rootFields|filter(field => field.type in ['title', 'text', 'textarea', 'wysiwyg', 'code']) -%}
       {%- if not found and view.values[field.id] is defined and view.values[field.id].vars.data.content is defined and view.values[field.id].vars.data.content -%}
         {%- set found = true -%}
-        {{- view.values[field.id].vars.data.content|striptags|slice(0, 80) -}}
+        {#- The tags of a code are its text -#}
+        {%- set content = view.values[field.id].vars.data.content -%}
+        {{- (field.type == 'code' ? content|trim : content|striptags)|slice(0, 80) -}}
       {%- endif -%}
     {%- endfor -%}
   {%- endif -%}

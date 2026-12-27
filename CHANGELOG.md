@@ -10,6 +10,7 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 
 ### Added
 
+- Field type `code` (`Field\Type\CodeType`): an extract of code kept as it is typed and its language, given to the templates as a `Value\Code` (`code`, `language`); option `languages`, the languages offered (`Value\Code::LANGUAGES`, all by default). Admin form with the `CodeField` of form-bundle, whose colors follow the language chosen (`CodeFieldFormBuilder`).
 - Duplication: the copy of an entity with blocks has a copy of its blocks (every area, values, images and files copied), and the copy of an `EditorComponent` has the tree of its fields (`Listener\EntityManagerListener`, event `austral.entity_manager.duplicate` of entity-bundle).
 - domain-bundle: the modules of the libraries and the navigations have a list by domain in the administration, without attribute on the classes of the application (`Bridge\Domain\ContentBlockVariantProvider`, `config/bridge/admin_domain.yaml`).
 - `Domain\OwnerDomainsInterface`: the domains of the libraries that an owner can place, given to `EditorStateFactory` (optional argument `$ownerDomains`) by the bridge of domain-bundle.

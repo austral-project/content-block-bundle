@@ -95,6 +95,7 @@ content_block:
     text:                                       Texte
     textarea:                                   Texte sur plusieurs lignes
     wysiwyg:                                    Texte enrichi
+    code:                                       Code
     email:                                      Adresse email
     phone:                                      Numéro de téléphone
     url:                                        URL
@@ -118,6 +119,25 @@ content_block:
     list:                                       Liste
     group:                                      Groupe
     separate:                                   Séparation
+  code_languages:
+    text:                                       Texte
+    bash:                                       Bash
+    css:                                        CSS
+    diff:                                       Diff
+    dockerfile:                                 Dockerfile
+    dotenv:                                     Dotenv (.env)
+    html:                                       HTML
+    ini:                                        INI
+    js:                                         JavaScript
+    json:                                       JSON
+    markdown:                                   Markdown
+    nginx:                                      Nginx
+    php:                                        PHP
+    scss:                                       SCSS
+    sql:                                        SQL
+    twig:                                       Twig
+    xml:                                        XML
+    yaml:                                       YAML
   field_errors:
     video:                                      'L''URL « %url% » n''est pas une vidéo YouTube ou Vimeo, ni un flux HLS ou un fichier vidéo du site ou en https sur un hôte autorisé.'
     embed:                                      'Cette URL ne peut pas être intégrée : une URL http(s) sur l''un de ces hôtes est attendue : %hosts%.'
@@ -204,6 +224,7 @@ content_block:
       objects_max:                              'Le nombre d''objets est limité par le maximum du champ.'
     fields:
       title_tag:                                Balise du titre
+      code_language:                            Langage du code
       period_start:                             Début
       period_end:                               Fin
       link_type:                                Type de lien
@@ -298,6 +319,7 @@ content_block:
       json_ld_role:                             Rôle dans les données structurées (JSON-LD)
     options:
       tags:                                     Balises de titre proposées
+      languages:                                Langages proposés
       choices:                                  Choix proposés
       multiple:                                 Autoriser plusieurs choix
       expanded:                                 Afficher les choix en boutons
@@ -350,6 +372,7 @@ content_block:
       field_keyname:                            'Lettres, chiffres, « _ », « - » : le nom de la valeur dans les templates.'
       field_variants:                           'Clés des variantes séparées par des virgules ; vide : toujours affiché.'
       tags:                                     'Balises HTML que le contributeur peut choisir pour le titre ; la première cochée, dans l''ordre de la liste, est celle par défaut. Aucune cochée : h2 à h6, p et span.'
+      languages:                                'Langages que le contributeur peut choisir pour le code ; le premier, dans l''ordre de la liste, est celui par défaut. Aucun choisi : tous.'
       choices:                                  'Un choix par ligne, écrit « valeur: Libellé » (ex. « rouge: Rouge ») ; une valeur seule est aussi son libellé.'
       ratio:                                    "Proportions (largeur:hauteur) de la vidéo, de la page intégrée ou de la carte : une valeur de l'axe de style « ratio » du design system (ex. square, widescreen). Vide : les proportions par défaut."
       palette:                                  'Couleurs proposées en premier dans le sélecteur, en codes hexadécimaux séparés par des virgules (ex. #1d1d1b, #e30613). Toute autre couleur peut aussi être choisie. Vide : les couleurs du sélecteur.'

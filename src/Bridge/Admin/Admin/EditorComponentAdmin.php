@@ -42,9 +42,11 @@ use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
 use Austral\ContentBlockBundle\Field\FieldTypeRegistry;
 use Austral\ContentBlockBundle\Field\JsonLdRole;
+use Austral\ContentBlockBundle\Field\Type\CodeType;
 use Austral\ContentBlockBundle\Field\Type\ColorType;
 use Austral\ContentBlockBundle\Field\Type\GroupType;
 use Austral\ContentBlockBundle\Field\Type\ListType;
+use Austral\ContentBlockBundle\Value\Code;
 use Austral\Contracts\Action\Action;
 use Austral\FilterBundle\Filter\ChoiceFilter;
 use Austral\FilterBundle\Filter\SearchFilter;
@@ -153,6 +155,7 @@ class EditorComponentAdmin extends Admin
     'text' => 'austral-picto/edit',
     'textarea' => 'austral-picto/paragraph',
     'wysiwyg' => 'austral-picto/file-text',
+    'code' => 'austral-picto/code',
     'button' => 'austral-picto/link',
     'url' => 'austral-picto/link-2',
     'email' => 'austral-picto/mail',
@@ -187,7 +190,7 @@ class EditorComponentAdmin extends Admin
    * Families of the field types in the panel "add a field" (the other registered types: family "other").
    */
   public const array FIELD_TYPE_FAMILIES = [
-    'text' => ['title', 'text', 'textarea', 'wysiwyg'],
+    'text' => ['title', 'text', 'textarea', 'wysiwyg', 'code'],
     'link' => ['button', 'url', 'email', 'phone', 'address'],
     'media' => ['image', 'file', 'video', 'embed', 'graphicItem'],
     'choice' => ['choice', 'switch', 'number', 'color'],
@@ -201,6 +204,7 @@ class EditorComponentAdmin extends Admin
    */
   public const array OPTION_TYPES = [
     'tags' => ['title'],
+    'languages' => ['code'],
     'choices' => ['choice'],
     'multiple' => ['choice'],
     'expanded' => ['choice'],
@@ -1060,6 +1064,10 @@ class EditorComponentAdmin extends Admin
         'multiple' => true,
         'form_options' => ['choice_translation_domain' => false],
       ]),
+      // Languages of the code editor, kept in the order of Code::LANGUAGES
+      'languages' => fn (): Field => SelectField::create('optionLanguages', $this->codeLanguages(), $this->option('languages', $prefix.'languages', $helper.'languages', static fn (mixed $languages): ?array => CodeType::languages($languages) ?: null, CodeType::languages(...)) + [
+        'form_options' => ['multiple' => true],
+      ]),
       'choices' => fn (): Field => TextareaField::create('optionChoices', TextareaField::HEIGHT_MIDDLE, $this->option('choices', $prefix.'choices', $helper.'choices', $this->parseChoices(...), $this->formatChoices(...))),
       'multiple' => fn (): Field => SwitchField::create('optionMultiple', $this->option('multiple', $prefix.'multiple', $helper.'multiple', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)),
       'expanded' => fn (): Field => SwitchField::create('optionExpanded', $this->option('expanded', $prefix.'expanded', $helper.'expanded', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)),
@@ -1310,6 +1318,17 @@ class EditorComponentAdmin extends Admin
     $tags = array_values(array_intersect($this->titleTags, $checked));
 
     return [] === $tags ? null : $tags;
+  }
+
+  /**
+   * codeLanguages
+   * The languages of the code editor: translation key of their name => language.
+   *
+   * @return array<string, string>
+   */
+  private function codeLanguages(): array
+  {
+    return array_combine(array_map(static fn (string $language): string => 'content_block.code_languages.'.$language, Code::LANGUAGES), Code::LANGUAGES);
   }
 
   /**

@@ -95,6 +95,7 @@ content_block:
     text:                                       Text
     textarea:                                   Text on several lines
     wysiwyg:                                    Rich text
+    code:                                       Code
     email:                                      Email address
     phone:                                      Phone number
     url:                                        URL
@@ -118,6 +119,25 @@ content_block:
     list:                                       List
     group:                                      Group
     separate:                                   Separation
+  code_languages:
+    text:                                       Text
+    bash:                                       Bash
+    css:                                        CSS
+    diff:                                       Diff
+    dockerfile:                                 Dockerfile
+    dotenv:                                     Dotenv (.env)
+    html:                                       HTML
+    ini:                                        INI
+    js:                                         JavaScript
+    json:                                       JSON
+    markdown:                                   Markdown
+    nginx:                                      Nginx
+    php:                                        PHP
+    scss:                                       SCSS
+    sql:                                        SQL
+    twig:                                       Twig
+    xml:                                        XML
+    yaml:                                       YAML
   field_errors:
     video:                                      'The URL "%url%" is not a video of YouTube or Vimeo, nor a HLS stream or a video file of the site or in https on an allowed host.'
     embed:                                      'This URL cannot be embedded: an http(s) URL on one of these hosts is expected: %hosts%.'
@@ -204,6 +224,7 @@ content_block:
       objects_max:                              'The number of objects is limited by the maximum of the field.'
     fields:
       title_tag:                                Tag of the title
+      code_language:                            Language of the code
       period_start:                             Start
       period_end:                               End
       link_type:                                Type of link
@@ -298,6 +319,7 @@ content_block:
       json_ld_role:                             Role in the structured data (JSON-LD)
     options:
       tags:                                     Heading tags offered
+      languages:                                Languages offered
       choices:                                  Choices offered
       multiple:                                 Allow several choices
       expanded:                                 Show the choices as buttons
@@ -350,6 +372,7 @@ content_block:
       field_keyname:                            'Letters, digits, "_", "-": the name of the value in the templates.'
       field_variants:                           'Keynames of the variants separated by commas; empty: always shown.'
       tags:                                     'HTML tags the editor can choose for the title; the first one checked, in the order of the list, is the default. None checked: h2 to h6, p and span.'
+      languages:                                'Languages the editor can choose for the code; the first one, in the order of the list, is the default. None chosen: all of them.'
       choices:                                  'One choice per line, written "value: Label" (e.g. "red: Red"); a value alone is also its label.'
       ratio:                                    'Proportions (width:height) of the video, the embedded page or the map: a value of the style axis "ratio" of the design system (e.g. square, widescreen). Empty: the default proportions.'
       palette:                                  'Colors offered first in the color picker, as hexadecimal codes separated by commas (e.g. #1d1d1b, #e30613). Any other color can still be chosen. Empty: the colors of the picker.'

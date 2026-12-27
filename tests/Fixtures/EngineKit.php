@@ -29,6 +29,7 @@ use Austral\ContentBlockBundle\Field\FieldTypeRegistry;
 use Austral\ContentBlockBundle\Field\Type\AddressType;
 use Austral\ContentBlockBundle\Field\Type\ButtonType;
 use Austral\ContentBlockBundle\Field\Type\ChoiceType;
+use Austral\ContentBlockBundle\Field\Type\CodeType;
 use Austral\ContentBlockBundle\Field\Type\ColorType;
 use Austral\ContentBlockBundle\Field\Type\DateTimeType;
 use Austral\ContentBlockBundle\Field\Type\DateType;
@@ -320,7 +321,7 @@ final class EngineKit
   {
     $types = [
       new TitleType(), new TextType(), new TextareaType(), new WysiwygType(new LinkFactory($imageUrlGenerator, $signer, $targets)), new EmailType(), new PhoneType(), new UrlType(),
-      new NumberType(), new DateType(), new TimeType(), new DateTimeType(), new PeriodType(), new ColorType(), new ChoiceType(),
+      new NumberType(), new DateType(), new TimeType(), new DateTimeType(), new PeriodType(), new CodeType(), new ColorType(), new ChoiceType(),
       new SwitchType(), new ImageType($imageUrlGenerator), new FileType($imageUrlGenerator), new VideoType(new VideoUrlParser($embed)),
       new EmbedType($embed), new ObjectType($targets), new ObjectsType($targets), new ButtonType(new LinkFactory($imageUrlGenerator, $signer, $targets)),
       new AddressType(), new ListType(), new GroupType(), new SeparateType(), new GraphicItemType(),

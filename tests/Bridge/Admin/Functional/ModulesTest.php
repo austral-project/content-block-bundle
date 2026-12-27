@@ -583,6 +583,7 @@ final class ModulesTest extends AdminTestCase
     $title = self::fieldPrototype($html, 'title');
     self::assertSame('title', $title->querySelector('input[type="hidden"][name="form[fields][__field__][type]"]')?->getAttribute('value'), 'Its type, hidden.');
     self::assertSame(['position', 'parent', 'type', 'name', 'keyname', 'optionTags', 'isRequired', 'optionHideLabel'], self::inputs($title, 'form[fields][__field__]'));
+    self::assertSame(['position', 'parent', 'type', 'name', 'keyname', 'optionLanguages', 'isRequired', 'optionHideLabel'], self::inputs(self::fieldPrototype($html, 'code'), 'form[fields][__field__]'));
     self::assertSame(['position', 'parent', 'type', 'name', 'keyname', 'optionMin', 'optionMax', 'optionStep', 'isRequired', 'optionHideLabel'], self::inputs(self::fieldPrototype($html, 'number'), 'form[fields][__field__]'));
     $prototype = self::fieldPrototype($html, 'group');
     self::assertNotNull($prototype->querySelector('[data-content-block-field-children="__field__"]'), 'The place of the children of a new group: its key.');
@@ -654,14 +655,16 @@ final class ModulesTest extends AdminTestCase
       'nList' => ['position' => '1', 'parent' => '', 'name' => 'Items', 'keyname' => 'items', 'type' => 'list', 'optionMax' => '3'],
       'nItem' => ['position' => '0', 'parent' => 'nList', 'name' => 'Item', 'keyname' => 'item', 'type' => 'text'],
       'nAlone' => ['position' => '2', 'parent' => '', 'name' => 'Alone', 'keyname' => 'alone', 'type' => 'text', 'optionHideLabel' => '1'],
+      'nCode' => ['position' => '3', 'parent' => '', 'name' => 'Code', 'keyname' => 'code', 'type' => 'code', 'optionLanguages][0' => 'yaml', 'optionLanguages][1' => 'php'],
     ]);
     self::assertSame(302, $response->getStatusCode(), $this->errors($response));
 
     $component = $this->doctrine()->getRepository(EditorComponent::class)->findOneBy(['name' => 'Two columns']);
     self::assertInstanceOf(EditorComponent::class, $component);
-    self::assertCount(7, $component->getFields(), 'Every field of the tree is in the component.');
+    self::assertCount(8, $component->getFields(), 'Every field of the tree is in the component.');
     $root = $component->getRootFields();
-    self::assertSame(['groupContainer', 'items', 'alone'], array_map(static fn (EditorComponentTypeInterface $field): ?string => $field->getKeyname(), $root));
+    self::assertSame(['groupContainer', 'items', 'alone', 'code'], array_map(static fn (EditorComponentTypeInterface $field): ?string => $field->getKeyname(), $root));
+    self::assertSame(['languages' => ['php', 'yaml']], $root[3]->getOptions(), 'The languages of a code, in the order of the list.');
     self::assertSame(['item'], self::keynames($root[1]), 'The children of a new list.');
     self::assertSame(['max' => 3], $root[1]->getOptions());
     self::assertSame([FieldFormContext::OPTION_HIDE_LABEL => true], $root[2]->getOptions(), 'A hidden label; a label shown is not stored.');

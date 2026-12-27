@@ -53,6 +53,8 @@ services:
     tags: [ austral_content_block.field_type ]
   Austral\ContentBlockBundle\Field\Type\PeriodType:
     tags: [ austral_content_block.field_type ]
+  Austral\ContentBlockBundle\Field\Type\CodeType:
+    tags: [ austral_content_block.field_type ]
   Austral\ContentBlockBundle\Field\Type\ColorType:
     tags: [ austral_content_block.field_type ]
   Austral\ContentBlockBundle\Field\Type\ChoiceType:

@@ -17,6 +17,7 @@ use Austral\ContentBlockBundle\Tree\Block;
 use Austral\ContentBlockBundle\Tree\ContentBlockTree;
 use Austral\ContentBlockBundle\Value\Address;
 use Austral\ContentBlockBundle\Value\Choice;
+use Austral\ContentBlockBundle\Value\Code;
 use Austral\ContentBlockBundle\Value\Color;
 use Austral\ContentBlockBundle\Value\Embed;
 use Austral\ContentBlockBundle\Value\File;
@@ -56,8 +57,8 @@ class TreeSerializer
    * The classes of the bundle in a cached tree.
    */
   public const array ALLOWED_CLASSES = [
-    ContentBlockTree::class, Block::class, Address::class, Choice::class, Color::class, Embed::class, File::class,
-    Image::class, Link::class, ObjectRef::class, Period::class, RichText::class, Title::class, Video::class,
+    ContentBlockTree::class, Block::class, Address::class, Choice::class, Code::class, Color::class, Embed::class,
+    File::class, Image::class, Link::class, ObjectRef::class, Period::class, RichText::class, Title::class, Video::class,
     \DateTimeImmutable::class,
   ];
 

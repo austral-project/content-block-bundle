@@ -17,6 +17,7 @@ use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorStateFactory;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockBlockType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockEditorType;
+use Austral\ContentBlockBundle\Field\Type\CodeType;
 use Austral\ContentBlockBundle\Field\Type\PhoneType;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\User;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\WebPage;
@@ -1039,6 +1040,58 @@ final class EditorTest extends AdminTestCase
     self::assertSame(422, $response->getStatusCode(), 'Over the max of the field.');
     $this->doctrine()->clear();
     self::assertSame('2.5', $this->content('amount'));
+  }
+
+  /**
+   * testTheCode
+   * A field "code": the choice of its language among those of the field, and the CodeField of form-bundle, whose colors
+   * follow the choice. The code is saved as it is typed. A field with one language has no choice.
+   *
+   * @return void
+   */
+  public function testTheCode(): void
+  {
+    $text = $this->doctrine()->find(EditorComponent::class, $this->ids['text']);
+    self::assertInstanceOf(EditorComponent::class, $text);
+    foreach (['snippet' => ['php', 'twig'], 'command' => ['bash']] as $keyname => $languages)
+    {
+      $field = new EditorComponentType();
+      $field->setKeyname($keyname)->setName(ucfirst($keyname))->setType('code')->setOptions(['languages' => $languages])->setPosition(20);
+      $text->addField($field);
+      $this->doctrine()->persist($field);
+      $this->ids[$keyname] = $field->getId();
+    }
+    $this->save();
+
+    $this->login('root');
+    $html = self::html($this->request('GET', $this->editUrl()));
+    $values = self::PREFIX."[{$this->ids['block']}][values]";
+    $code = $html->querySelector("textarea[name=\"{$values}[{$this->ids['snippet']}][content]\"]");
+    self::assertSame('php', $code?->getAttribute('data-code-editor'));
+    self::assertSame('language', $code->getAttribute('data-code-editor-language-field'));
+    $language = $html->querySelector("select[name=\"{$values}[{$this->ids['snippet']}][language]\"]");
+    self::assertNotNull($language);
+    self::assertSame(['php', 'twig'], array_map(static fn (\Dom\Element $option): string => (string) $option->getAttribute('value'), iterator_to_array($language->querySelectorAll('option'))), 'The languages of the field, no empty choice.');
+    $command = $html->querySelector("textarea[name=\"{$values}[{$this->ids['command']}][content]\"]");
+    self::assertSame('bash', $command?->getAttribute('data-code-editor'));
+    self::assertFalse($command->hasAttribute('data-code-editor-language-field'));
+    self::assertNull($html->querySelector("[name=\"{$values}[{$this->ids['command']}][language]\"]"), 'One language: no choice.');
+
+    $response = $this->submit(function (array &$values): void {
+      $this->set($values, "[{$this->ids['block']}][values][{$this->ids['snippet']}][content]", "  {% if a %}\r\n    <b>\r\n  {% endif %}");
+      $this->set($values, "[{$this->ids['block']}][values][{$this->ids['snippet']}][language]", 'twig');
+    });
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+    $this->doctrine()->clear();
+    self::assertSame("  {% if a %}\n    <b>\n  {% endif %}", $this->content('snippet'));
+    $value = $this->doctrine()->getRepository(ComponentValue::class)->findOneBy(['component' => $this->ids['block'], 'editorComponentType' => $this->ids['snippet']]);
+    self::assertInstanceOf(ComponentValue::class, $value);
+    self::assertSame('twig', $value->getDataValue(CodeType::DATA_LANGUAGE));
+
+    $response = $this->submit(function (array &$values): void {
+      $this->set($values, "[{$this->ids['block']}][values][{$this->ids['snippet']}][language]", 'bash');
+    });
+    self::assertSame(422, $response->getStatusCode(), 'A language out of those of the field.');
   }
 
   /**

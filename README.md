@@ -281,6 +281,7 @@ The type of a field (`EditorComponentType::getType()`) gives the value of `value
 | `text` | string | |
 | `textarea` | string (print it with `\|nl2br` after escaping) | |
 | `wysiwyg` | `Value\RichText` (print it with `\|austral_content_block_wysiwyg`) | |
+| `code` | `Value\Code` (`code`, kept as it is typed, `language`): `<pre><code class="language-{{ values.code.language }}">{{ values.code.code }}</code></pre>` | `languages` (default: all of `Value\Code::LANGUAGES`; a stored language out of the list becomes the first one) |
 | `email` | `Value\Link` of type `email` (`mailto:`), `null` when the address is not valid | |
 | `phone` | `Value\Link` of type `phone` (`tel:`, `label` the number typed) | |
 | `url` | `Value\Link` of type `external` | |
@@ -779,6 +780,7 @@ Each field type has its admin form, built with the fields of form-bundle by a `F
 | `number` | `NumberField` of form-bundle and its counter, with the `min`, `max` and `step` of the field (a number out of the bounds is refused) |
 | `color` | `ColorField` of form-bundle (color picker), the `palette` of the field offered first, any color accepted; stored as a hexadecimal code |
 | `textarea`, `wysiwyg` | a textarea or the wysiwyg editor; `wysiwyg` with the button "Internal link" in its toolbar |
+| `code` | the language among the `languages` of the field (no choice when there is only one), then `CodeField` of form-bundle: the code editor, its colors follow the language |
 | `date`, `time`, `datetime`, `period` | date inputs |
 | `choice`, `switch` | the choices of the field, a switch |
 | `image`, `file` | the upload fields of entity-file-bundle (croppers, alternative text, name) |
