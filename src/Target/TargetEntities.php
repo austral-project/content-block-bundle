@@ -22,7 +22,8 @@ use Symfony\Contracts\Service\ResetInterface;
  *
  * The enabled entities of a target (enabledProperty of the attribute ContentBlockTarget), sorted by orderBy or given
  * by repositoryMethod, by id with their label (their string, their id otherwise). One query by class of target, the
- * first time it is asked during a request (kept until kernel.reset). Never at construction.
+ * first time it is asked during a request (kept until kernel.reset). Never at construction. The entities that the current
+ * user may choose (choosable()) are those that every scope allows (TargetScopeInterface).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -34,14 +35,21 @@ class TargetEntities implements ResetInterface
   private array $labels = [];
 
   /**
+   * @var array<class-string, array<string, true>> ids of the entities that the current user may choose, by class of target
+   */
+  private array $choosable = [];
+
+  /**
    * TargetEntities constructor
    *
-   * @param EntityManagerInterface $entityManager
-   * @param LoggerInterface|null   $logger
+   * @param EntityManagerInterface         $entityManager
+   * @param LoggerInterface|null           $logger
+   * @param iterable<TargetScopeInterface> $scopes        Services tagged "austral_content_block.target_scope"
    */
   public function __construct(
     private readonly EntityManagerInterface $entityManager,
     private readonly ?LoggerInterface $logger = null,
+    private readonly iterable $scopes = [],
   ) {
   }
 
@@ -60,6 +68,7 @@ class TargetEntities implements ResetInterface
       return $this->labels[$target->class];
     }
     $labels = [];
+    $choosable = [];
     try
     {
       $repository = $this->entityManager->getRepository($target->class);
@@ -77,6 +86,10 @@ class TargetEntities implements ResetInterface
         {
           $id = (string) $entity->getId();
           $labels[$id] = $entity instanceof \Stringable ? (string) $entity : $id;
+          if ($this->isAllowed($entity))
+          {
+            $choosable[$id] = true;
+          }
         }
       }
     }
@@ -85,7 +98,26 @@ class TargetEntities implements ResetInterface
       $this->logger?->warning('Content block: the entities of the target {class} cannot be listed: {message}', ['class' => $target->class, 'message' => $exception->getMessage()]);
     }
 
+    $this->choosable[$target->class] = $choosable;
+
     return $this->labels[$target->class] = $labels;
+  }
+
+  /**
+   * choosable
+   * The enabled entities of a target that the current user may choose: label by id.
+   *
+   * @param Target       $target
+   * @param list<string> $chosen Ids of the entities already chosen, kept whatever the scopes
+   *
+   * @return array<string, string>
+   */
+  public function choosable(Target $target, array $chosen = []): array
+  {
+    $labels = $this->labels($target);
+    $choosable = $this->choosable[$target->class] ?? [];
+
+    return array_filter($labels, static fn (string $label, int|string $id): bool => isset($choosable[$id]) || \in_array((string) $id, $chosen, true), \ARRAY_FILTER_USE_BOTH);
   }
 
   /**
@@ -103,10 +135,31 @@ class TargetEntities implements ResetInterface
   }
 
   /**
+   * isAllowed
+   *
+   * @param object $entity
+   *
+   * @return bool True when every scope allows the entity
+   */
+  private function isAllowed(object $entity): bool
+  {
+    foreach ($this->scopes as $scope)
+    {
+      if (!$scope->isAllowed($entity))
+      {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  /**
    * {@inheritDoc}
    */
   public function reset(): void
   {
     $this->labels = [];
+    $this->choosable = [];
   }
 }

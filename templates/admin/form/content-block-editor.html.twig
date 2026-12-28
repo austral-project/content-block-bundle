@@ -396,8 +396,9 @@
 
 {#- The aside "add a container / a block" of an editor (Austral:Aside, on the left: hidden until opened, closed by its
  # button, Escape, a click outside or a choice): a search (Austral:Form:Row, Label and Input), the candidates by category
- # (Austral:Tiles buttons: data-content-block-candidate-add; a sortable list of models: a tile dragged into a place adds
- # its block); the component shows only those allowed at the
+ # (Austral:Tiles buttons: data-content-block-candidate-add; the description of a component in the attribute title of
+ # its tile and in its search; a sortable list of models: a tile dragged into a place adds its block); the component
+ # shows only those allowed at the
  # place chosen (data-content-block-places). -#}
 {% macro add_panel(id, state) -%}
   {%- set panel_id = id ~ '_add' -%}
@@ -422,8 +423,8 @@
           attributes: {
             'data-content-block-candidate': candidate.key,
             'data-content-block-candidate-add': candidate.key,
-            'data-search': (candidate.name ~ ' ' ~ category ~ ' ' ~ category_label)|lower
-          }
+            'data-search': (candidate.name ~ ' ' ~ category ~ ' ' ~ category_label ~ (candidate.description ? ' ' ~ candidate.description : ''))|lower
+          }|merge(candidate.description ? {title: candidate.description} : {})
         }]) -%}
       {%- endfor -%}
       <div class="content-block-candidates-group" data-content-block-category="{{ category }}">

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Tests\Fixtures\Entity;
 
+use Austral\ContentBlockBundle\Attribute\ContentBlockTarget;
 use Austral\Contracts\Translate\TranslateChildInterface;
 use Austral\Contracts\Translate\TranslateMasterInterface;
 use Austral\EntityBundle\Entity\Entity;
@@ -23,7 +24,8 @@ use Doctrine\ORM\Mapping as ORM;
 use Ramsey\Uuid\Uuid;
 
 /**
- * Owner case 2 of the tests: the master is not an owner of blocks, its translations are.
+ * Owner case 2 of the tests: the master is not an owner of blocks, its translations are. A target of the objects
+ * (fields "object" / "objects"), not of the internal links.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  *
@@ -32,7 +34,8 @@ use Ramsey\Uuid\Uuid;
  * @implements TranslateMasterInterface<object>
  */
 #[ORM\Table(name: 'test_article')]
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: ArticleRepository::class)]
+#[ContentBlockTarget(label: 'Articles', link: false)]
 class Article extends Entity implements TranslateMasterInterface
 {
   /** @use EntityTranslateMasterTrait<object> */

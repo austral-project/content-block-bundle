@@ -48,8 +48,9 @@ final readonly class EditorCandidate
    * @param EditorComponentInterface|LibraryInterface $model
    * @param string                                    $name
    * @param string                                    $category
-   * @param string|null                               $picture  URL of the image of the EditorComponent
-   * @param string|null                               $picto    keyname of the picto ("library/name")
+   * @param string|null                               $picture     URL of the image of the EditorComponent
+   * @param string|null                               $picto       keyname of the picto ("library/name")
+   * @param string|null                               $description description of the EditorComponent (EditorTexts)
    */
   public function __construct(
     public string $key,
@@ -58,6 +59,7 @@ final readonly class EditorCandidate
     public string $category,
     public ?string $picture = null,
     public ?string $picto = null,
+    public ?string $description = null,
   ) {
   }
 

@@ -136,6 +136,7 @@ services:
     arguments:
       $entityManager: '@doctrine.orm.entity_manager'
       $logger:        '@?logger'
+      $scopes:        !tagged_iterator austral_content_block.target_scope
     tags:
       - { name: kernel.reset, method: reset }
 

@@ -33,6 +33,7 @@ use Austral\FilterBundle\AustralFilterBundle;
 use Austral\FormBundle\AustralFormBundle;
 use Austral\HttpBundle\AustralHttpBundle;
 use Austral\ListBundle\AustralListBundle;
+use Austral\McpBundle\AustralMcpBundle;
 use Austral\SecurityBundle\AustralSecurityBundle;
 use Austral\SecurityBundle\Entity\Interfaces\GroupInterface;
 use Austral\SecurityBundle\Entity\Interfaces\RoleInterface;
@@ -55,7 +56,8 @@ use Symfony\UX\TwigComponent\TwigComponentBundle;
 /**
  * Application of the functional tests of the admin of the content blocks: admin-bundle on SQLite, the module "pages"
  * (Page, editor of the area "master") and the modules of content-block-bundle, with the cache of cache-bundle
- * (filesystem pool in the cache directory). With $withDomain, domain-bundle too (entity Domain/Domain).
+ * (filesystem pool in the cache directory). With $withDomain, domain-bundle too (entity Domain/Domain); with $withMcp,
+ * mcp-bundle too (the MCP modules of the pages, of the articles and of the titles of the pages).
  */
 final class AdminKernel extends Kernel
 {
@@ -67,8 +69,9 @@ final class AdminKernel extends Kernel
    * @param string $environment
    * @param bool   $debug
    * @param bool   $withDomain  registers domain-bundle
+   * @param bool   $withMcp     registers mcp-bundle
    */
-  public function __construct(string $environment, bool $debug, private readonly bool $withDomain = false)
+  public function __construct(string $environment, bool $debug, private readonly bool $withDomain = false, private readonly bool $withMcp = false)
   {
     parent::__construct($environment, $debug);
   }
@@ -100,6 +103,10 @@ final class AdminKernel extends Kernel
     {
       yield new AustralDomainBundle();
     }
+    if ($this->withMcp)
+    {
+      yield new AustralMcpBundle();
+    }
   }
 
   /**
@@ -115,7 +122,7 @@ final class AdminKernel extends Kernel
    */
   public function getCacheDir(): string
   {
-    return sys_get_temp_dir().'/austral-content-block-admin-tests/cache'.($this->withDomain ? '-domain' : '');
+    return sys_get_temp_dir().'/austral-content-block-admin-tests/cache'.($this->withDomain ? '-domain' : '').($this->withMcp ? '-mcp' : '');
   }
 
   /**
@@ -224,6 +231,31 @@ final class AdminKernel extends Kernel
           'DomainTest' => ['type' => 'attribute', 'dir' => __DIR__.'/Domain', 'prefix' => 'Austral\ContentBlockBundle\Tests\Fixtures\Admin\Domain', 'is_bundle' => false],
         ]]]);
         $container->loadFromExtension('austral_domain', ['cache' => false]);
+      }
+
+      if ($this->withMcp)
+      {
+        // The pages, the articles (translated, their translations carry the blocks) and the pages without the editor of
+        // their blocks in their form
+        $container->loadFromExtension('austral_admin', ['modules' => [
+          'articles' => ['name' => 'Articles', 'class' => ArticleAdmin::class, 'entity_manager' => 'test.entity_manager.article'],
+          'page-titles' => ['name' => 'Page titles', 'class' => PageTitleAdmin::class, 'entity_manager' => 'test.entity_manager.page'],
+        ]]);
+        // "pages-master": the area "master" only; "pages-hidden": every area excluded; "pages-off": the tool of the blocks
+        // disabled
+        $container->loadFromExtension('austral_mcp', ['modules' => [
+          'pages' => ['admin_module' => 'pages'],
+          'articles' => ['admin_module' => 'articles'],
+          'titles' => ['admin_module' => 'page-titles'],
+          'pages-master' => ['admin_module' => 'pages', 'fields' => ['exclude' => ['contentBlocks_hero', 'contentBlocks_banner']]],
+          'pages-hidden' => ['admin_module' => 'pages', 'fields' => ['exclude' => ['contentBlocks_master', 'contentBlocks_hero', 'contentBlocks_banner']]],
+          'pages-off' => ['admin_module' => 'pages', 'extra_actions' => ['blocks_get' => false]],
+        ]]);
+        $container->register('test.entity_manager.article', EntityManager::class)
+          ->setArguments([new Reference('doctrine.orm.entity_manager'), new Reference('event_dispatcher'), Entity\Article::class])
+          ->setPublic(true);
+        $container->register(ArticleAdmin::class, ArticleAdmin::class)->addTag('austral.admin')->setPublic(true);
+        $container->register(PageTitleAdmin::class, PageTitleAdmin::class)->addTag('austral.admin')->setPublic(true);
       }
 
       // The critical errors only (a 500) on the output of the tests

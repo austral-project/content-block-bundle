@@ -325,6 +325,7 @@ class EditorStateFactory implements ResetInterface
           category: $editorComponent->getCategory(),
           picture: null !== $editorComponent->getImage() ? $this->picture($editorComponent) : null,
           picto: $this->picto($editorComponent->getGraphicItem()),
+          description: $this->texts->description($editorComponent),
         );
       }
     }
@@ -345,12 +346,10 @@ class EditorStateFactory implements ResetInterface
     $candidates = [];
     foreach ($this->libraries() as $library)
     {
-      $translation = $library instanceof TranslateMasterInterface ? $library->getTranslateReferent() : null;
-      $name = null !== $translation && method_exists($translation, 'getName') ? $translation->getName() : null;
       $candidates[] = new EditorCandidate(
         key: EditorCandidate::keyOf($library),
         model: $library,
-        name: \is_string($name) && '' !== $name ? $name : (string) $library->getKeyname(),
+        name: $this->texts->libraryName($library),
         category: EditorCandidate::CATEGORY_LIBRARY,
         picto: $this->picto($library->getGraphicItem()),
       );

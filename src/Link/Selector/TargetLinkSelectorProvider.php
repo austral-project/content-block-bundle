@@ -70,7 +70,7 @@ final class TargetLinkSelectorProvider implements LinkSelectorProviderInterface
       return;
     }
     $search = null !== $search ? mb_strtolower($search) : null;
-    foreach ($this->entities->labels($target) as $id => $label)
+    foreach ($this->entities->choosable($target) as $id => $label)
     {
       if (null === $search || str_contains(mb_strtolower($label), $search))
       {

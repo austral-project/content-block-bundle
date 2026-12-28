@@ -54,8 +54,12 @@ class ObjectFieldFormBuilder extends AbstractFieldFormBuilder
   public function build(FormMapper $mapper, FieldFormContext $context): void
   {
     $entityClass = $context->option('entityClass');
-    $choices = $this->targetChoices->objectChoices(\is_string($entityClass) ? $entityClass : null);
-    if ('object' === $context->type::getName())
+    $single = 'object' === $context->type::getName();
+    // The entities chosen stay in the choices, whatever the scopes of the user (TargetChoices::objectChoices())
+    $chosen = $context->value->getDataValue($single ? ObjectType::DATA_OBJECT : ObjectsType::DATA_OBJECTS);
+    $chosen = array_values(array_map('strval', array_filter(\is_array($chosen) ? $chosen : [$chosen], static fn (mixed $id): bool => is_scalar($id) && !\is_bool($id))));
+    $choices = $this->targetChoices->objectChoices(\is_string($entityClass) ? $entityClass : null, $chosen);
+    if ($single)
     {
       $mapper->add(SelectField::create(ObjectType::DATA_OBJECT, $choices, $this->options($context, $this->dataAccessors(ObjectType::DATA_OBJECT) + [
         'placeholder' => 'content_block.editor.choose',

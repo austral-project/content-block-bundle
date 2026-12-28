@@ -29,8 +29,9 @@ use Doctrine\Common\Collections\Collection;
  *   styleAxes:    {"align": {"values": {"left": "Left", "center": "Center"}, "default": "left"}}
  *   accepts:      {"categories": ["default"], "components": ["title", "text"], "layout": false} (empty: all)
  *   restrictions: [{"value": "Page:all", "condition": "include", "area": "all"}]
- *   translations: {"fr": {"name": "Titre", "variants": {"simple": "Simple"}}} (the texts of the admin in the languages of
- *                 the interface other than the first one: the name and the variants as typed are in the first one)
+ *   translations: {"fr": {"name": "Titre", "description": "Un titre", "variants": {"simple": "Simple"}}} (the texts of
+ *                 the admin in the languages of the interface other than the first one: the name, the description and
+ *                 the variants as typed are in the first one)
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -45,6 +46,11 @@ interface EditorComponentInterface
    * Template of the container provided by the bundle.
    */
   public const string DEFAULT_CONTAINER_TEMPLATE = '@AustralContentBlock/container/default.html.twig';
+
+  /**
+   * Maximum length of the description (column description, form of the admin).
+   */
+  public const int DESCRIPTION_MAX_LENGTH = 500;
 
   /**
    * getId
@@ -84,6 +90,25 @@ interface EditorComponentInterface
    * @return $this
    */
   public function setName(?string $name): static;
+
+  /**
+   * getDescription
+   * What the component is for, in a few sentences: shown to the editors in the panel that adds blocks and given to the
+   * AI by the MCP catalogue, to choose the component (null: none).
+   *
+   * @return string|null
+   */
+  public function getDescription(): ?string;
+
+  /**
+   * setDescription
+   * An empty text (after trim) is null.
+   *
+   * @param string|null $description
+   *
+   * @return $this
+   */
+  public function setDescription(?string $description): static;
 
   /**
    * getCategory
@@ -394,16 +419,17 @@ interface EditorComponentInterface
 
   /**
    * getTranslations
-   * The name and the labels of the variants in the other languages of the interface of the admin, by language.
+   * The name, the description and the labels of the variants in the other languages of the interface of the admin, by
+   * language.
    *
-   * @return array<string, array{name?: string, variants?: array<string, string>}>
+   * @return array<string, array{name?: string, description?: string, variants?: array<string, string>}>
    */
   public function getTranslations(): array;
 
   /**
    * setTranslations
    *
-   * @param array<string, array{name?: string, variants?: array<string, string>}> $translations
+   * @param array<string, array{name?: string, description?: string, variants?: array<string, string>}> $translations
    *
    * @return $this
    */

@@ -57,6 +57,14 @@ final class EditorTextsTest extends TestCase
     self::assertSame(['simple' => 'Simple', 'wide' => 'Wide', 'small' => 'small'], $english->variants($component));
     self::assertSame(['left' => 'Left'], $english->choices($field, ['left' => 'Left']));
 
+    $component->setDescription('A title of a section.')->setTranslations(['fr' => ['description' => 'Un titre de section']]);
+    self::assertSame('Un titre de section', $french->description($component));
+    self::assertSame('A title of a section.', $english->description($component));
+    $component->setTranslations([]);
+    self::assertSame('A title of a section.', $french->description($component), 'Without translation: as typed.');
+    $component->setDescription(null);
+    self::assertNull($french->description($component), 'No description.');
+
     $field->setName(null);
     self::assertSame('align', $english->name($field), 'Without name: the keyname.');
     self::assertSame('Title', new EditorTexts($this->locale('de'), ['en', 'fr'])->name($component), 'A language that is not one of the interface.');

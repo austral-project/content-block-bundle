@@ -72,6 +72,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Constraints\Choice;
+use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Regex;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
@@ -425,6 +426,15 @@ class EditorComponentAdmin extends Admin
       ]))
       ->add(TextField::create('name', ['required' => true, 'constraints' => [new NotBlank(message: 'errors.required')]]));
     $this->addNameTranslations($fieldset, 'content_block.editor_component.fields.name_translated');
+    $fieldset->add(TextareaField::create('description', TextareaField::HEIGHT_MIDDLE, [
+      'label' => 'content_block.editor_component.fields.description',
+      'helper' => 'content_block.editor_component.helpers.description',
+      'required' => false,
+      // The Length below: the one the mapping would give, stated once
+      'auto_constraints' => false,
+      'constraints' => [$this->descriptionLength()],
+    ]));
+    $this->addDescriptionTranslations($fieldset);
     $fieldset->add($this->categoryField($component, $create));
     $groupMedia = $fieldset->addGroup('media')->setDirection(Group::DIRECTION_ROW);
     $groupMedia->add(UploadField::create('image', ['label' => 'fields.picture.entitled']));
@@ -1251,6 +1261,45 @@ class EditorComponentAdmin extends Admin
         },
       ]));
     }
+  }
+
+  /**
+   * addDescriptionTranslations
+   * The description of the component in the other languages of the interface (EditorTexts), in a group: one textarea
+   * by language, its code before the value.
+   *
+   * @param Fieldset $fieldset
+   *
+   * @return void
+   */
+  private function addDescriptionTranslations(Fieldset $fieldset): void
+  {
+    if ([] === $this->texts->languages())
+    {
+      return;
+    }
+    $group = $fieldset->addGroup('description_translations')->setDirection(Group::DIRECTION_ROW);
+    foreach ($this->texts->languages() as $language)
+    {
+      $group->add(TextareaField::create("description_{$language}", TextareaField::HEIGHT_MIDDLE, $this->translatedOptions('content_block.editor_component.fields.description_translated', $language) + [
+        'constraints' => [$this->descriptionLength()],
+        'getter' => static fn (EditorComponentInterface $component): ?string => $component->getTranslations()[$language]['description'] ?? null,
+        'setter' => static function (EditorComponentInterface $component, mixed $description) use ($language): void {
+          $component->setTranslations(EditorTexts::with($component->getTranslations(), $language, 'description', \is_scalar($description) ? (string) $description : null));
+        },
+      ]));
+    }
+  }
+
+  /**
+   * descriptionLength
+   * The length of a description, in every language: at most EditorComponentInterface::DESCRIPTION_MAX_LENGTH.
+   *
+   * @return Length
+   */
+  private function descriptionLength(): Length
+  {
+    return new Length(max: EditorComponentInterface::DESCRIPTION_MAX_LENGTH, maxMessage: 'errors.length.max');
   }
 
   /**

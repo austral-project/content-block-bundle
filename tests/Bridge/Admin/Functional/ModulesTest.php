@@ -23,6 +23,7 @@ use Austral\ContentBlockBundle\Bridge\Admin\Admin\EditorComponentAdmin;
 use Austral\ContentBlockBundle\Bridge\Admin\FieldForm\FieldFormContext;
 use Austral\ContentBlockBundle\Cache\ContentBlockCache;
 use Austral\ContentBlockBundle\DependencyInjection\Configuration;
+use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
 use Austral\ContentBlockBundle\Field\Type\GroupType;
 use Austral\ContentBlockBundle\Link\LinkPlaceholderResolver;
@@ -788,6 +789,45 @@ final class ModulesTest extends AdminTestCase
     self::assertSame('Large', $form->querySelector('input[name="form[variants][0][label_fr]"]')?->getAttribute('value'));
     self::assertSame('Alignement', $form->querySelector('input[name$="[name_fr]"][name^="form[fields]"]')?->getAttribute('value'));
     self::assertSame('left: Gauche', trim((string) $form->querySelector('textarea[name$="[optionChoices_fr]"][name^="form[fields]"]')?->textContent));
+  }
+
+  /**
+   * testTheDescriptionOfAComponent
+   * The description of the component (textarea) and its translation in the other languages of the interface (en, fr:
+   * fr, in the column translations): saved, shown again by the edit form, at most 500 characters in each language.
+   *
+   * @return void
+   */
+  public function testTheDescriptionOfAComponent(): void
+  {
+    $this->login('root');
+    $form = self::html($this->request('GET', '/austral-admin/content-block/editor/new'))->querySelector('form#austral-admin-form');
+    self::assertNotNull($form);
+    self::assertNotNull($form->querySelector('textarea[name="form[description]"]'));
+    self::assertNotNull($form->querySelector('textarea[name="form[description_fr]"]'));
+
+    $response = $this->createComponent('Quote', [], [
+      'form[description]' => "  A quotation and its author, for the pages of the articles.\n",
+      'form[description_fr]' => 'Une citation et son auteur, pour les pages des articles.',
+    ]);
+    self::assertSame(302, $response->getStatusCode(), $this->errors($response));
+
+    $component = $this->doctrine()->getRepository(EditorComponent::class)->findOneBy(['name' => 'Quote']);
+    self::assertInstanceOf(EditorComponent::class, $component);
+    self::assertSame('A quotation and its author, for the pages of the articles.', $component->getDescription(), 'Trimmed.');
+    self::assertSame(['fr' => ['description' => 'Une citation et son auteur, pour les pages des articles.']], $component->getTranslations());
+    $form = self::html($this->request('GET', "/austral-admin/content-block/editor/{$component->getId()}/edit"))->querySelector('form#austral-admin-form');
+    self::assertNotNull($form);
+    self::assertSame('A quotation and its author, for the pages of the articles.', trim((string) $form->querySelector('textarea[name="form[description]"]')?->textContent));
+    self::assertSame('Une citation et son auteur, pour les pages des articles.', trim((string) $form->querySelector('textarea[name="form[description_fr]"]')?->textContent));
+
+    foreach (['form[description]', 'form[description_fr]'] as $input)
+    {
+      $refused = $this->createComponent('Too long', [], [$input => str_repeat('d', EditorComponentInterface::DESCRIPTION_MAX_LENGTH + 1)]);
+      self::assertSame(422, $refused->getStatusCode(), $input);
+      self::assertNotSame('', $this->errors($refused), $input);
+    }
+    self::assertNull($this->doctrine()->getRepository(EditorComponent::class)->findOneBy(['name' => 'Too long']));
   }
 
   /**

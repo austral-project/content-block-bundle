@@ -15,13 +15,16 @@ namespace Austral\ContentBlockBundle\Bridge\Admin\Editor;
 
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentTypeInterface;
+use Austral\ContentBlockBundle\Entity\Interfaces\LibraryInterface;
+use Austral\Contracts\Translate\TranslateMasterInterface;
 use Symfony\Contracts\Translation\LocaleAwareInterface;
 
 /**
  * Austral Editor Texts.
  *
- * The texts of the EditorComponents and of their fields in the language of the interface of the admin: the name of a
- * component, the labels of its variants, the name of a field, the labels of its choices. The texts as typed are in the
+ * The texts of the EditorComponents and of their fields in the language of the interface of the admin: the name and
+ * the description of a component, the labels of its variants, the name of a field, the labels of its choices; the
+ * name of a Library (its reference translation). The texts as typed are in the
  * first language of the interface (austral_admin.languages.interface); the other languages read the column
  * translations of the entity, the text as typed when it has none.
  *
@@ -65,6 +68,41 @@ final class EditorTexts
     $name = $this->translation($model)['name'] ?? null;
 
     return \is_string($name) && '' !== $name ? $name : (string) ($model->getName() ?? $model->getKeyname() ?? '');
+  }
+
+  /**
+   * description
+   * The description of a component, null when it has none.
+   *
+   * @param EditorComponentInterface $component
+   *
+   * @return string|null
+   */
+  public function description(EditorComponentInterface $component): ?string
+  {
+    $description = $this->translation($component)['description'] ?? null;
+    if (\is_string($description) && '' !== $description)
+    {
+      return $description;
+    }
+
+    return '' !== (string) $component->getDescription() ? $component->getDescription() : null;
+  }
+
+  /**
+   * libraryName
+   * The name of a Library: the name of its reference translation, its keyname when it has none.
+   *
+   * @param LibraryInterface $library
+   *
+   * @return string
+   */
+  public function libraryName(LibraryInterface $library): string
+  {
+    $translation = $library instanceof TranslateMasterInterface ? $library->getTranslateReferent() : null;
+    $name = null !== $translation && method_exists($translation, 'getName') ? $translation->getName() : null;
+
+    return \is_string($name) && '' !== $name ? $name : (string) $library->getKeyname();
   }
 
   /**
@@ -117,7 +155,7 @@ final class EditorTexts
    *
    * @param array<string, array<string, mixed>> $translations
    * @param string                              $language
-   * @param string                              $key          name, variants or choices
+   * @param string                              $key          name, description, variants or choices
    * @param string|array<string, string>|null   $text         a text, or the texts of the variants / choices by key
    *
    * @return array<string, array<string, mixed>>

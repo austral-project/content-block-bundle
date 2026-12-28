@@ -315,6 +315,8 @@ content_block:
       field_keyname:                            Keyname
       name_translated:                          Translated name
       field_name_translated:                    Translated label
+      description:                              Description
+      description_translated:                   Translated description
       label_translated:                         Translated label
       json_ld_role:                             Role in the structured data (JSON-LD)
     options:
@@ -360,6 +362,7 @@ content_block:
       keyname:                                  'Letters, digits, "_", "-". Used by the templates and the restrictions. Empty: made from the name when the component is saved.'
       category:                                 'Groups the components in the panel "add a block" (categories of the configuration: austral_content_block.categories).'
       graphic_item:                             'Picto shown when the component has no picture.'
+      description:                              'What the component is for, in a few sentences (500 characters at most): shown to the editors in the panel "add a block" and given to the AI (MCP catalogue) to choose the component.'
       data_provider:                            'Service giving the data of a dynamic block at each render; the fields of the component are its parameters.'
       template:                                 'Path of the Twig template: "@Namespace/…" as it is, else relative to the folder of the templates of the blocks. Empty: not available on this channel.'
       template_json:                            'Available on this channel (format json: no template).'
@@ -443,6 +446,33 @@ content_block:
     confirm:                                    'Clear the cache of all the content blocks?'
     cleared:                                    'The cache of the content blocks is cleared.'
     disabled:                                   'The cache of the content blocks is not enabled.'
+  mcp:
+    blocks_get:
+      description:                              'Reads the blocks of an area of one of the %module%, by its id: the blocks nested in their order (disabled ones included), their variant, styles and values, and what can be added at each place ("allowed": the keynames of the components and of the libraries). The components and the format of their values are given by %components%. Areas: %areas%.'
+      description_translated:                   'The entities are translated: the result gives the language read and the languages of the existing translations of the entity.'
+      id:                                       'Id of the entity, given by the list of the %module%.'
+      area:                                     'Area of the blocks to read, %default% by default.'
+      language:                                 'Language of the translation to read (optional), one of the languages of the entity, as "fr" or "en". By default, the language of your user when the entity has a translation in it, else its reference translation.'
+    components:
+      description:                              'Catalogue of the content blocks. Without argument, the summary: the enabled components (keyname, name, description: what the component is for, category, container or layout block, keynames of their fields) and the libraries that can be placed in the content. With "components" (%max% keynames at most), the detail of these components: slots or what they accept, channels, variants, style axes, and their fields with the JSON Schema of their value, the format of the values of the blocks. Read the summary, then the detail of the components you use.'
+      components:                               'Keynames of the components to detail (%max% at most), given by the summary.'
+    schema:
+      reference:                                'Object as "<Class>:<id>" (e.g. "Page:12"), null for none.'
+      references:                               'Objects as "<Class>:<id>" (e.g. "Page:12"), in their order.'
+      class:                                    'Class: %class%.'
+      link:                                     'Internal link as "<Class>:<id>" (e.g. "Page:12"), for a link of type "internal"; null for none.'
+      url:                                      'URL of the file: the one read keeps the file, a public URL in https gives a new file.'
+      alt:                                      'Alternative text of the image: required for a new image; it can be changed alone, or stay null, while the URL is the one read.'
+      image:                                    'Image: {"url", "alt"}, null to remove it.'
+      file:                                     'File: {"url"}, null to remove it.'
+      list:                                     'Rows of the list, in their order: {"row": number of an existing row, "values": values of the fields by keyname}.'
+      group:                                    'The row of the group: [{"row": 0, "values": values of the fields by keyname}].'
+      row:                                      'Number of an existing row (given when the blocks are read), absent for a new row.'
+      wysiwyg:                                  'An internal link is written #INTERNAL_LINK_<Class>:<id>#.'
+    errors:
+      unknown_area:                             'The area "%area%" cannot be read by this tool. Areas: %areas%.'
+      no_blocks:                                'The blocks of the area "%area%" cannot be read for this entity.'
+      unknown_components:                       'These components are not enabled components: %components%. Read the keynames in the summary of the catalogue.'
 
 pages:
   names:

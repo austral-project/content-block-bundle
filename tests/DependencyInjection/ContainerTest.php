@@ -47,10 +47,18 @@ use Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder;
 use Austral\ContentBlockBundle\Bridge\Domain\ContentBlockVariantProvider;
 use Austral\ContentBlockBundle\Bridge\Domain\DomainFilterListener;
 use Austral\ContentBlockBundle\Bridge\Domain\DomainProvider;
+use Austral\ContentBlockBundle\Bridge\Domain\DomainTargetScope;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItem;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemFieldFormBuilder;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemPicto;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemType;
+use Austral\ContentBlockBundle\Bridge\Mcp\Action\BlocksGetAction;
+use Austral\ContentBlockBundle\Bridge\Mcp\Editor\EditorFormLocator;
+use Austral\ContentBlockBundle\Bridge\Mcp\McpBlocksActionProvider;
+use Austral\ContentBlockBundle\Bridge\Mcp\Read\BlocksReader;
+use Austral\ContentBlockBundle\Bridge\Mcp\Read\ValueReader;
+use Austral\ContentBlockBundle\Bridge\Mcp\Schema\ValueSchemaFactory;
+use Austral\ContentBlockBundle\Bridge\Mcp\Tool\ComponentsCatalogTool;
 use Austral\ContentBlockBundle\Bridge\Seo\ContentBlockFaqPageType;
 use Austral\ContentBlockBundle\Bridge\Seo\ContentBlockItemListResolver;
 use Austral\ContentBlockBundle\Bridge\Seo\ContentBlockJsonLdReader;
@@ -123,6 +131,7 @@ use Austral\ContentBlockBundle\Style\StyleResolver;
 use Austral\ContentBlockBundle\Target\ContentBlockTargets;
 use Austral\ContentBlockBundle\Target\MappingTargetProvider;
 use Austral\ContentBlockBundle\Target\TargetEntities;
+use Austral\ContentBlockBundle\Target\TargetScopeInterface;
 use Austral\ContentBlockBundle\Tests\Fixtures\CachedValue;
 use Austral\ContentBlockBundle\Tests\Fixtures\ContentBlockKit;
 use Austral\ContentBlockBundle\Tests\Fixtures\DoctrineExtensionStub;
@@ -131,6 +140,7 @@ use Austral\ContentBlockBundle\Twig\ContentBlockExtension;
 use Austral\ContentBlockBundle\Twig\ContentBlockRuntime;
 use Austral\ContentBlockBundle\Video\OEmbedResolver;
 use Austral\ContentBlockBundle\Video\VideoUrlParser;
+use Austral\DomainBundle\Scope\DomainScopeFilter;
 use Austral\DomainBundle\Services\DomainsManagement;
 use Austral\EntityBundle\Event\EntityManagerEvent;
 use Austral\EntityBundle\Event\EntityMappingEvent;
@@ -139,6 +149,7 @@ use Austral\EntityFileBundle\DependencyInjection\AustralEntityFileExtension;
 use Austral\EntityFileBundle\DependencyInjection\Compiler\EntityFileCompiler;
 use Austral\EntityFileBundle\Event\FileOwnerEvent;
 use Austral\EntityFileBundle\File\Link\Generator;
+use Austral\McpBundle\AustralMcpBundle;
 use Austral\SeoBundle\AustralSeoBundle;
 use Austral\SeoBundle\JsonLd\Mapping\ItemListResolverInterface;
 use Doctrine\ORM\EntityManagerInterface;
@@ -489,6 +500,39 @@ final class ContainerTest extends TestCase
   }
 
   /**
+   * testTheMcpBridgeIsLoadedOnlyWithMcpBundleAndAdminBundle
+   * The MCP tools of the blocks (bridge of mcp-bundle) only when AustralMcpBundle and AustralAdminBundle are enabled:
+   * they read the blocks through the editor of the admin. The provider of the module actions and the catalogue are
+   * tagged for mcp-bundle; every service is private and explicit.
+   *
+   * @return void
+   */
+  public function testTheMcpBridgeIsLoadedOnlyWithMcpBundleAndAdminBundle(): void
+  {
+    $services = [McpBlocksActionProvider::class, BlocksGetAction::class, ComponentsCatalogTool::class, EditorFormLocator::class, BlocksReader::class, ValueReader::class, ValueSchemaFactory::class];
+    foreach ([self::loadExtension(), self::loadExtension(withAdmin: true), self::loadExtension(withMcp: true)] as $without)
+    {
+      foreach ($services as $id)
+      {
+        self::assertFalse($without->hasDefinition($id), $id);
+      }
+    }
+
+    $withAdmin = self::loadExtension(withAdmin: true);
+    $with = self::loadExtension(withAdmin: true, withMcp: true);
+    self::assertSame($services, array_values(array_diff(array_keys($with->getDefinitions()), array_keys($withAdmin->getDefinitions()))), 'Only the services of the bridge.');
+    foreach ($services as $id)
+    {
+      $definition = $with->getDefinition($id);
+      self::assertFalse($definition->isPublic(), $id);
+      self::assertFalse($definition->isAutowired(), $id);
+      self::assertFalse($definition->isAutoconfigured(), $id);
+    }
+    self::assertTrue($with->getDefinition(McpBlocksActionProvider::class)->hasTag('austral.mcp.module_action_provider'));
+    self::assertTrue($with->getDefinition(ComponentsCatalogTool::class)->hasTag('austral.mcp.tool'));
+  }
+
+  /**
    * testTheDoctrineListener
    *
    * @return void
@@ -665,6 +709,7 @@ final class ContainerTest extends TestCase
     $withDomain = self::loadExtension(withDomain: true);
     self::assertSame(DomainProvider::class, (string) $withDomain->getAlias(DomainProviderInterface::class));
     self::assertSame(DomainsManagement::class, (string) $withDomain->getDefinition(DomainProvider::class)->getArgument('$domainsManagement'));
+    self::assertTrue($withDomain->getDefinition(DomainTargetScope::class)->hasTag(TargetScopeInterface::TAG), 'The targets that the user may choose: those of his domains.');
     self::assertSame(DomainProviderInterface::class, (string) $withDomain->getDefinition(LibraryLoader::class)->getArgument('$domainProvider'));
   }
 
@@ -958,6 +1003,7 @@ final class ContainerTest extends TestCase
     {
       $services[] = DomainFilterListener::class;
       $services[] = DomainProvider::class;
+      $services[] = DomainTargetScope::class;
     }
     if ($withGraphicItems)
     {
@@ -977,13 +1023,18 @@ final class ContainerTest extends TestCase
    * @param bool                       $withCache
    * @param bool                       $withAdmin
    * @param bool                       $withSeo
+   * @param bool                       $withMcp
    *
    * @return ContainerBuilder
    */
-  private static function loadExtension(array $configs = [], bool $withDomain = false, bool $withGraphicItems = false, bool $withCache = false, bool $withAdmin = false, bool $withSeo = false): ContainerBuilder
+  private static function loadExtension(array $configs = [], bool $withDomain = false, bool $withGraphicItems = false, bool $withCache = false, bool $withAdmin = false, bool $withSeo = false, bool $withMcp = false): ContainerBuilder
   {
     $container = new ContainerBuilder();
     $bundles = [];
+    if ($withMcp)
+    {
+      $bundles['AustralMcpBundle'] = AustralMcpBundle::class;
+    }
     if ($withSeo)
     {
       $bundles['AustralSeoBundle'] = AustralSeoBundle::class;
@@ -1016,6 +1067,7 @@ final class ContainerTest extends TestCase
     if ($withDomain)
     {
       $external[DomainsManagement::class] = DomainsManagement::class;
+      $external[DomainScopeFilter::class] = DomainScopeFilter::class;
     }
     foreach ($external as $id => $class)
     {
@@ -1078,6 +1130,7 @@ final class ContainerTest extends TestCase
     if ($withDomain)
     {
       $container->set(DomainsManagement::class, new \ReflectionClass(DomainsManagement::class)->newInstanceWithoutConstructor());
+      $container->set(DomainScopeFilter::class, new \ReflectionClass(DomainScopeFilter::class)->newInstanceWithoutConstructor());
     }
 
     return $container;

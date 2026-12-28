@@ -708,6 +708,35 @@ final class EditorTest extends AdminTestCase
   }
 
   /**
+   * testTheDescriptionOfAComponentInThePanel
+   * The description of a component, in the language of the interface, is the title of its tile in the panel "add a
+   * block" and is read by its search; a component without description has no title.
+   *
+   * @return void
+   */
+  public function testTheDescriptionOfAComponentInThePanel(): void
+  {
+    $text = $this->doctrine()->find(EditorComponent::class, $this->ids['text']);
+    self::assertInstanceOf(EditorComponent::class, $text);
+    $text->setDescription('A paragraph & its title')->setTranslations(['fr' => ['description' => 'Un paragraphe et son titre']]);
+    $this->save();
+    $this->login('root');
+    $candidate = fn (string $id): ?\Dom\Element => self::html($this->request('GET', $this->editUrl()))->querySelector('[data-content-block-panel="add"] [data-content-block-candidate="ec:'.$id.'"]');
+
+    $tile = $candidate($this->ids['text']);
+    self::assertNotNull($tile);
+    self::assertSame('A paragraph & its title', $tile->getAttribute('title'));
+    self::assertStringContainsString('a paragraph & its title', (string) $tile->getAttribute('data-search'));
+    self::assertFalse($candidate($this->ids['section'])?->hasAttribute('title') ?? true, 'No description: no title.');
+
+    $user = $this->doctrine()->getRepository(User::class)->findOneBy(['username' => 'root']);
+    self::assertInstanceOf(User::class, $user);
+    $user->setLanguage('fr');
+    $this->save();
+    self::assertSame('Un paragraphe et son titre', $candidate($this->ids['text'])?->getAttribute('title'));
+  }
+
+  /**
    * testTheCategoriesOfThePanelFollowTheConfiguration
    * The categories of the panel "add a block" in the order of austral_content_block.categories (container, text, media,
    * layout, other), then the categories that are not configured, then the libraries.

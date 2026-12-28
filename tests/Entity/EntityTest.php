@@ -441,6 +441,22 @@ final class EntityTest extends TestCase
   }
 
   /**
+   * testTheDescriptionOfAnEditorComponent
+   * Optional: trimmed, an empty text is null.
+   *
+   * @return void
+   */
+  public function testTheDescriptionOfAnEditorComponent(): void
+  {
+    $editorComponent = new EditorComponent();
+    self::assertNull($editorComponent->getDescription());
+
+    self::assertSame('A title of a section.', $editorComponent->setDescription("  A title of a section.\n")->getDescription());
+    self::assertNull($editorComponent->setDescription('  ')->getDescription());
+    self::assertNull($editorComponent->setDescription('A title.')->setDescription(null)->getDescription());
+  }
+
+  /**
    * testTheDefaultVariant
    *
    * @return void

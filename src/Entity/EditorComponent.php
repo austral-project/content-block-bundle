@@ -74,6 +74,12 @@ abstract class EditorComponent extends Entity implements EditorComponentInterfac
   protected ?string $name = null;
 
   /**
+   * @var string|null
+   */
+  #[ORM\Column(name: 'description', type: 'string', length: EditorComponentInterface::DESCRIPTION_MAX_LENGTH, nullable: true)]
+  protected ?string $description = null;
+
+  /**
    * @var string
    */
   #[ORM\Column(name: 'category', type: 'string', length: 255, nullable: false, options: ['default' => 'default'])]
@@ -160,7 +166,7 @@ abstract class EditorComponent extends Entity implements EditorComponentInterfac
   protected bool $renderCache = false;
 
   /**
-   * @var array<string, array{name?: string, variants?: array<string, string>}>|null null for a row added before the column (no translation)
+   * @var array<string, array{name?: string, description?: string, variants?: array<string, string>}>|null null for a row added before the column (no translation)
    */
   #[ORM\Column(name: 'translations', type: 'json', nullable: true)]
   protected ?array $translations = [];
@@ -225,6 +231,25 @@ abstract class EditorComponent extends Entity implements EditorComponentInterfac
   public function setName(?string $name): static
   {
     $this->name = $name;
+
+    return $this;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getDescription(): ?string
+  {
+    return $this->description;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function setDescription(?string $description): static
+  {
+    $description = null !== $description ? trim($description) : null;
+    $this->description = '' !== $description ? $description : null;
 
     return $this;
   }

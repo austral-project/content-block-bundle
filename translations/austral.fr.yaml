@@ -315,6 +315,8 @@ content_block:
       field_keyname:                            Clé
       name_translated:                          Nom traduit
       field_name_translated:                    Libellé traduit
+      description:                              Description
+      description_translated:                   Description traduite
       label_translated:                         Libellé traduit
       json_ld_role:                             Rôle dans les données structurées (JSON-LD)
     options:
@@ -360,6 +362,7 @@ content_block:
       keyname:                                  'Lettres, chiffres, « _ », « - ». Utilisé par les templates et les restrictions. Vide : créé à partir du nom quand le composant est enregistré.'
       category:                                 'Regroupe les composants dans le panneau « Ajouter un bloc » (catégories de la configuration : austral_content_block.categories).'
       graphic_item:                             "Picto affiché quand le composant n'a pas d'image."
+      description:                              'À quoi sert le composant, en quelques phrases (500 caractères au plus) : affichée aux rédacteurs dans le panneau « ajouter un bloc » et donnée à l''IA (catalogue MCP) pour choisir le composant.'
       data_provider:                            "Service qui fournit les données d'un bloc dynamique à chaque rendu ; les champs du composant sont ses paramètres."
       template:                                 'Chemin du template Twig : « @Namespace/… » tel quel, sinon relatif au dossier des templates des blocs. Vide : non disponible sur ce canal.'
       template_json:                            'Disponible sur ce canal (format json : pas de template).'
@@ -443,6 +446,33 @@ content_block:
     confirm:                                    'Vider le cache de tous les blocs de contenu ?'
     cleared:                                    'Le cache des blocs de contenu est vidé.'
     disabled:                                   "Le cache des blocs de contenu n'est pas activé."
+  mcp:
+    blocks_get:
+      description:                              'Lit les blocs d''une zone de l''un des %module%, par son id : les blocs imbriqués dans leur ordre (désactivés compris), leur variante, leurs styles et leurs valeurs, et ce que l''on peut ajouter à chaque endroit ("allowed" : les keynames des composants et des bibliothèques). Les composants et le format de leurs valeurs sont donnés par %components%. Zones : %areas%.'
+      description_translated:                   'Les entités sont traduites : le résultat donne la langue lue et les langues des traductions existantes de l''entité.'
+      id:                                       'Id de l''entité, donné par la liste des %module%.'
+      area:                                     'Zone des blocs à lire, %default% par défaut.'
+      language:                                 'Langue de la traduction à lire (facultative), l''une des langues de l''entité, comme "fr" ou "en". Par défaut, la langue de votre utilisateur quand l''entité a une traduction dans celle-ci, sinon sa traduction de référence.'
+    components:
+      description:                              'Catalogue des blocs de contenu. Sans argument, le résumé : les composants activés (keyname, nom, description : à quoi sert le composant, catégorie, conteneur ou bloc de mise en page, keynames de leurs champs) et les bibliothèques que l''on peut placer dans le contenu. Avec "components" (%max% keynames au plus), le détail de ces composants : slots ou ce qu''ils acceptent, canaux, variantes, axes de style, et leurs champs avec le schéma JSON de leur valeur, le format des valeurs des blocs. Lisez le résumé, puis le détail des composants que vous utilisez.'
+      components:                               'Keynames des composants à détailler (%max% au plus), donnés par le résumé.'
+    schema:
+      reference:                                'Objet sous la forme "<Classe>:<id>" (par exemple "Page:12"), null pour aucun.'
+      references:                               'Objets sous la forme "<Classe>:<id>" (par exemple "Page:12"), dans leur ordre.'
+      class:                                    'Classe : %class%.'
+      link:                                     'Lien interne sous la forme "<Classe>:<id>" (par exemple "Page:12"), pour un lien de type "internal" ; null pour aucun.'
+      url:                                      'URL du fichier : celle lue garde le fichier, une URL publique en https donne un nouveau fichier.'
+      alt:                                      'Texte alternatif de l''image : obligatoire pour une nouvelle image ; il peut être modifié seul, ou rester null, tant que l''URL est celle lue.'
+      image:                                    'Image : {"url", "alt"}, null pour la retirer.'
+      file:                                     'Fichier : {"url"}, null pour le retirer.'
+      list:                                     'Lignes de la liste, dans leur ordre : {"row": numéro d''une ligne existante, "values": valeurs des champs par keyname}.'
+      group:                                    'La ligne du groupe : [{"row": 0, "values": valeurs des champs par keyname}].'
+      row:                                      'Numéro d''une ligne existante (donné à la lecture des blocs), absent pour une nouvelle ligne.'
+      wysiwyg:                                  'Un lien interne s''écrit #INTERNAL_LINK_<Classe>:<id>#.'
+    errors:
+      unknown_area:                             'La zone "%area%" ne peut pas être lue par cet outil. Zones : %areas%.'
+      no_blocks:                                'Les blocs de la zone "%area%" ne peuvent pas être lus pour cette entité.'
+      unknown_components:                       'Ces composants ne sont pas des composants activés : %components%. Lisez les keynames dans le résumé du catalogue.'
 
 pages:
   names:

@@ -68,24 +68,27 @@ class TargetChoices
    * The entities of the fields "object" / "objects": label => id when the field has an entityClass, else
    * label of the target => [label => "<short classname>:<id>"].
    *
-   * @param string|null $entityClass option entityClass of the field (class, short name or slugger)
+   * The entities that the current user may not choose (TargetScopeInterface) are left out, unless they are chosen.
+   *
+   * @param string|null  $entityClass option entityClass of the field (class, short name or slugger)
+   * @param list<string> $chosen      Values of the field (ids, or "<short classname>:<id>" without entityClass)
    *
    * @return array<string, string|array<string, string>>
    */
-  public function objectChoices(?string $entityClass): array
+  public function objectChoices(?string $entityClass, array $chosen = []): array
   {
     if (null !== $entityClass && '' !== $entityClass)
     {
       $target = $this->targets->forObject($entityClass);
 
-      return null !== $target ? array_flip($this->entities->labels($target)) : [];
+      return null !== $target ? array_flip($this->entities->choosable($target, $chosen)) : [];
     }
     $choices = [];
     foreach ($this->targets->all() as $target)
     {
       if ($target->object)
       {
-        $choices[$this->label($target)] = $this->keyedChoices($target);
+        $choices[$this->label($target)] = $this->keyedChoices($target, $chosen);
       }
     }
 
@@ -95,17 +98,27 @@ class TargetChoices
   /**
    * keyedChoices
    *
-   * @param Target $target
+   * @param Target       $target
+   * @param list<string> $chosen Values of the field, "<short classname>:<id>"
    *
    * @return array<string, string> label => "<short classname>:<id>"
    */
-  private function keyedChoices(Target $target): array
+  private function keyedChoices(Target $target, array $chosen): array
   {
+    $prefix = "{$target->getShortName()}:";
+    $ids = [];
+    foreach ($chosen as $value)
+    {
+      if (str_starts_with($value, $prefix))
+      {
+        $ids[] = substr($value, \strlen($prefix));
+      }
+    }
     $choices = [];
-    foreach ($this->entities->labels($target) as $id => $label)
+    foreach ($this->entities->choosable($target, $ids) as $id => $label)
     {
       // Two entities with the same label stay two choices
-      $choices[isset($choices[$label]) ? "{$label} ({$id})" : $label] = "{$target->getShortName()}:{$id}";
+      $choices[isset($choices[$label]) ? "{$label} ({$id})" : $label] = $prefix.$id;
     }
 
     return $choices;

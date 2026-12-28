@@ -26,6 +26,7 @@ use Austral\ContentBlockBundle\Field\FieldTypeInterface;
 use Austral\ContentBlockBundle\Html\WysiwygSanitizer;
 use Austral\ContentBlockBundle\Link\Selector\LinkSelectorProviderInterface;
 use Austral\ContentBlockBundle\Render\ContentBlockRenderer;
+use Austral\ContentBlockBundle\Target\TargetScopeInterface;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -99,11 +100,12 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
     $this->loadBridges($container, $loader);
     $this->previewBuild($container, $config['preview']['build']);
 
-    // The field types, the data providers and the providers of the selector of the internal links of the application
-    // are found by their interface
+    // The field types, the data providers, the providers of the selector of the internal links and the scopes of the
+    // targets of the application are found by their interface
     $container->registerForAutoconfiguration(FieldTypeInterface::class)->addTag(FieldTypeInterface::TAG);
     $container->registerForAutoconfiguration(DataProviderInterface::class)->addTag(DataProviderInterface::TAG);
     $container->registerForAutoconfiguration(LinkSelectorProviderInterface::class)->addTag(LinkSelectorProviderInterface::TAG);
+    $container->registerForAutoconfiguration(TargetScopeInterface::class)->addTag(TargetScopeInterface::TAG);
 
     if (null !== $config['wysiwyg']['sanitizer'])
     {
@@ -168,9 +170,9 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
   /**
    * loadBridges
    * The services of the bridges of the bundles that are enabled: domain-bundle, graphic-items-bundle, cache-bundle,
-   * admin-bundle (the administration of the content blocks, its field form builders found by their interface),
-   * seo-bundle (the JSON-LD of the blocks: FAQ, objects listed by the page; the parameter austral_content_block.json_ld
-   * offers the role JSON-LD of the fields in the admin).
+   * admin-bundle (the administration of the content blocks, its field form builders found by their interface; with
+   * mcp-bundle, the MCP tools of the blocks), seo-bundle (the JSON-LD of the blocks: FAQ, objects listed by the page;
+   * the parameter austral_content_block.json_ld offers the role JSON-LD of the fields in the admin).
    *
    * @param ContainerBuilder $container
    * @param YamlFileLoader   $loader
@@ -211,6 +213,11 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
       if ($this->isBundleEnabled($container, 'AustralDomainBundle'))
       {
         $loader->load('bridge/admin_domain.yaml');
+      }
+      // The tools of the blocks for the AI: they read the blocks through the editor of the admin
+      if ($this->isBundleEnabled($container, 'AustralMcpBundle'))
+      {
+        $loader->load('bridge/admin_mcp.yaml');
       }
     }
   }

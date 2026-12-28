@@ -73,6 +73,14 @@ final class LinkSelectorTest extends TestCase
       {
         return Page::class === $target->class ? ['1' => 'Home', '2' => 'Contact'] : [];
       }
+
+      /**
+       * {@inheritDoc}
+       */
+      public function choosable(Target $target, array $chosen = []): array
+      {
+        return $this->labels($target);
+      }
     };
     $this->targetProvider = new TargetLinkSelectorProvider($this->targets, $entities);
   }

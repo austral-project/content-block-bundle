@@ -18,6 +18,7 @@ use Austral\ContentBlockBundle\Entity\ComponentValue as BaseComponentValue;
 use Austral\ContentBlockBundle\Entity\ContentBlockEntities;
 use Austral\ContentBlockBundle\Entity\EditorComponent as BaseEditorComponent;
 use Austral\ContentBlockBundle\Entity\EditorComponentType as BaseEditorComponentType;
+use Austral\ContentBlockBundle\Entity\Interfaces\EditorComponentInterface;
 use Austral\ContentBlockBundle\Entity\Library as BaseLibrary;
 use Austral\ContentBlockBundle\Entity\LibraryTranslate as BaseLibraryTranslate;
 use Austral\ContentBlockBundle\Entity\Navigation as BaseNavigation;
@@ -117,7 +118,7 @@ final class EntityMappingTest extends TestCase
   {
     yield 'component' => ['component', ['object_classname', 'object_id', 'area', 'parent_id', 'slot', 'position', 'editor_component_id', 'library_id', 'variant', 'styles', 'anchor', 'css_class', 'is_enabled', 'created', 'updated']];
     yield 'component_value' => ['component_value', ['component_id', 'parent_id', 'row_index', 'position', 'editor_component_type_id', 'content', 'date', 'image', 'file', 'link_type', 'link_url', 'link_email', 'link_phone', 'link_picto', 'link_entity_key', 'data']];
-    yield 'editor_component' => ['editor_component', ['keyname', 'name', 'category', 'image', 'graphicitem', 'is_container', 'is_enabled', 'position', 'templates', 'variants', 'style_axes', 'accepts', 'restrictions', 'data_provider', 'render_cache']];
+    yield 'editor_component' => ['editor_component', ['keyname', 'name', 'description', 'category', 'image', 'graphicitem', 'is_container', 'is_enabled', 'position', 'templates', 'variants', 'style_axes', 'accepts', 'restrictions', 'data_provider', 'render_cache']];
     yield 'editor_component_type' => ['editor_component_type', ['editor_component_id', 'parent_id', 'keyname', 'name', 'type', 'options', 'variants', 'position', 'is_required']];
     yield 'library' => ['library', ['keyname', 'graphicitem', 'accessible_in_content', 'template_path', 'restrictions', 'css_class', 'render_cache', 'domain_id']];
     yield 'library_translate' => ['library_translate', ['master_id', 'name', 'is_enabled', 'image', 'language', 'is_referent', 'components_updated']];
@@ -184,6 +185,9 @@ final class EntityMappingTest extends TestCase
     {
       self::assertTrue($this->table($entity)->getColumn($column)->getNotnull(), $column);
     }
+    $description = $this->table('editor_component')->getColumn('description');
+    self::assertFalse($description->getNotnull(), 'The description is optional: the existing components have none.');
+    self::assertSame(EditorComponentInterface::DESCRIPTION_MAX_LENGTH, $description->getLength());
   }
 
   /**

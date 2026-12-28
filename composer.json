@@ -59,6 +59,7 @@
     "require-dev": {
         "austral/domain-bundle": "^4.0",
         "austral/graphic-items-bundle": "^4.0",
+        "austral/mcp-bundle": "^4.0",
         "austral/seo-bundle": "^4.0",
         "friendsofphp/php-cs-fixer": "^3.64",
         "phpstan/phpstan": "^2.0",
@@ -71,6 +72,7 @@
     "suggest": {
         "austral/domain-bundle": "Multi-domain libraries and navigations (src/Bridge/Domain)",
         "austral/graphic-items-bundle": "Field type \"graphicItem\": a picto rendered by <twig:Austral:GraphicItem> (src/Bridge/GraphicItems), and the selector of pictos in the admin forms of the blocks",
+        "austral/mcp-bundle": "MCP tools of the blocks for the AI of the user (src/Bridge/Mcp, with admin-bundle): <module>_blocks_get on the MCP modules whose entities carry blocks, and the catalogue of the components content_block_components",
         "austral/seo-bundle": "Internal links of the blocks resolved (Austral\\Contracts\\Link\\LinkResolverInterface), and the JSON-LD of the blocks (src/Bridge/Seo): FAQPage from the fields \"question\" / \"answer\", objects listed by the page from the fields \"object\" / \"objects\""
     },
     "config": {

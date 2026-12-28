@@ -15,3 +15,10 @@ services:
   # The libraries offered by the editor of the blocks: the ones of the domain of the owner
   Austral\ContentBlockBundle\Domain\OwnerDomainsInterface:
     alias: Austral\ContentBlockBundle\Bridge\Domain\DomainProvider
+
+  # The entities of the targets that the current user may choose: those of his domains
+  Austral\ContentBlockBundle\Bridge\Domain\DomainTargetScope:
+    arguments:
+      $domainScopeFilter: '@Austral\DomainBundle\Scope\DomainScopeFilter'
+    tags:
+      - { name: austral_content_block.target_scope }

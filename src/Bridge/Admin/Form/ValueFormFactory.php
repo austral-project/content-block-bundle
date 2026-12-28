@@ -252,6 +252,28 @@ class ValueFormFactory
   }
 
   /**
+   * valueForm
+   * The field of the Austral form of one value, out of an editor (the MCP server reads the fields of a value with it,
+   * and describes them): the same form as in the editor (valueField()). Null for a field without value of its own: a
+   * type not registered, a separator, a list or a group (the forms of their rows are values).
+   *
+   * @param EditorComponentTypeInterface $field
+   * @param ComponentValueInterface      $value value of the field, new or loaded
+   *
+   * @return SymfonyField|null
+   */
+  public function valueForm(EditorComponentTypeInterface $field, ComponentValueInterface $value): ?SymfonyField
+  {
+    $type = $this->fieldType($field);
+    if (null === $type || !$type->hasValue() || \in_array($type::getName(), [ListType::getName(), GroupType::getName()], true))
+    {
+      return null;
+    }
+
+    return $this->valueField($field, $type, $value, ['data-field-type' => (string) $field->getType()]);
+  }
+
+  /**
    * valueField
    * The field of the Austral form of one value (its object: the value), built by the FieldFormBuilder of its type.
    *

@@ -1,0 +1,63 @@
+# Services of the bridge with mcp-bundle (the MCP tools of the blocks), loaded only when AustralMcpBundle and
+# AustralAdminBundle are enabled (AustralContentBlockExtension): the blocks are read through the editor of the admin.
+services:
+
+  ##### The tool <module>_blocks_get of the MCP modules whose entities carry blocks (tag of mcp-bundle)
+  Austral\ContentBlockBundle\Bridge\Mcp\McpBlocksActionProvider:
+    arguments:
+      $getAction:     '@Austral\ContentBlockBundle\Bridge\Mcp\Action\BlocksGetAction'
+      $entityManager: '@doctrine.orm.entity_manager'
+    tags:
+      - { name: austral.mcp.module_action_provider }
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Action\BlocksGetAction:
+    arguments:
+      $entities:   '@Austral\McpBundle\Module\ModuleEntities'
+      $language:   '@Austral\McpBundle\Module\EntityLanguage'
+      $editors:    '@Austral\ContentBlockBundle\Bridge\Mcp\Editor\EditorFormLocator'
+      $reader:     '@Austral\ContentBlockBundle\Bridge\Mcp\Read\BlocksReader'
+      $translator: '@Austral\McpBundle\Translation\McpTranslator'
+
+  ##### The tool content_block_components: the catalogue of the components, summary or detail (tag of mcp-bundle)
+  Austral\ContentBlockBundle\Bridge\Mcp\Tool\ComponentsCatalogTool:
+    arguments:
+      $entityManager:  '@doctrine.orm.entity_manager'
+      $texts:          '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts'
+      $valueForms:     '@Austral\ContentBlockBundle\Bridge\Admin\Form\ValueFormFactory'
+      $schemas:        '@Austral\ContentBlockBundle\Bridge\Mcp\Schema\ValueSchemaFactory'
+      $translator:     '@Austral\McpBundle\Translation\McpTranslator'
+      # The libraries of the domains of the request (domain-bundle), as the render chooses them
+      $domainProvider: '@Austral\ContentBlockBundle\Domain\DomainProviderInterface'
+      $channels:       '%austral_content_block.channels%'
+      $styleAxes:      '%austral_content_block.style_axes%'
+      $breakpoints:    '%austral_content_block.breakpoints%'
+      $categories:     '%austral_content_block.categories%'
+    tags:
+      - { name: austral.mcp.tool }
+
+  ##### The editors of the blocks in the form of a module, and the blocks read from them
+  Austral\ContentBlockBundle\Bridge\Mcp\Editor\EditorFormLocator: ~
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Read\BlocksReader:
+    arguments:
+      $values:         '@Austral\ContentBlockBundle\Bridge\Mcp\Read\ValueReader'
+      $placementRules: '@Austral\ContentBlockBundle\Placement\PlacementRules'
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Read\ValueReader:
+    arguments:
+      $valueForms:    '@Austral\ContentBlockBundle\Bridge\Admin\Form\ValueFormFactory'
+      $schemas:       '@Austral\ContentBlockBundle\Bridge\Mcp\Schema\ValueSchemaFactory'
+      # The URL of the file as uploaded (its download route), never a thumbnail
+      $fileGenerator: '@Austral\EntityFileBundle\File\Link\Generator'
+      $targets:       '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+      $linkFactory:   '@Austral\ContentBlockBundle\Link\LinkFactory'
+      $logger:        '@?logger'
+
+  ##### The JSON Schema of the values, read from their forms in the editor (FieldSchemaFactory of mcp-bundle)
+  Austral\ContentBlockBundle\Bridge\Mcp\Schema\ValueSchemaFactory:
+    arguments:
+      $valueForms:   '@Austral\ContentBlockBundle\Bridge\Admin\Form\ValueFormFactory'
+      $fieldSchemas: '@Austral\McpBundle\Schema\FieldSchemaFactory'
+      $formFactory:  '@form.factory'
+      $translator:   '@Austral\McpBundle\Translation\McpTranslator'
+      $valueClass:   '%austral.entity.content_block.component_value.class%'

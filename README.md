@@ -24,7 +24,9 @@ Content blocks for the pages of an Austral site. An entity (a page, a service…
   - austral/domain-bundle 4: libraries and navigations by domain;
   - austral/graphic-items-bundle 4: the field type `graphicItem` and the picto of a component;
   - austral/seo-bundle 4: the internal links (an implementation of `Austral\Contracts\Link\LinkResolverInterface`) and
-    the structured data (JSON-LD) of the blocks (see [Structured data (seo-bundle)](#structured-data-seo-bundle)).
+    the structured data (JSON-LD) of the blocks (see [Structured data (seo-bundle)](#structured-data-seo-bundle)).;
+  - austral/mcp-bundle 4, with the administration: the MCP tools of the blocks for the AI of the user (see
+    [MCP tools (mcp-bundle)](#mcp-tools-mcp-bundle)).
 
 ## Installation
 
@@ -428,6 +430,25 @@ class Page extends Entity implements …
 - `enabledProperty` is read with `get<Property>()`, `is<Property>()` or `<property>()` on the entity, then on its current or referent translation. When no such method exists on the class nor on its translation class, a `LogicException` is thrown when the targets are read.
 - A field `object` with the option `entityClass` ignores a key of another class.
 
+In the admin, the entities offered by the fields `object` / `objects` and by the selector of the internal links are
+those that the current user may choose: every service tagged `austral_content_block.target_scope`
+(`Target\TargetScopeInterface`, automatic for the classes of the application) must allow them. An entity already chosen
+stays offered: saving the form does not remove it. The links of the website are not concerned. With domain-bundle, a
+user restricted to some domains chooses the entities of his domains and those for all the domains
+(`Bridge/Domain/DomainTargetScope`).
+
+```php
+use Austral\ContentBlockBundle\Target\TargetScopeInterface;
+
+final class PublishedOnly implements TargetScopeInterface
+{
+  public function isAllowed(object $entity): bool
+  {
+    return !$entity instanceof Page || $entity->isPublished();
+  }
+}
+```
+
 ### Internal links
 
 An internal link is stored unsigned: `link_entity_key` `<Class>:<id>` for a button, and the placeholder `#INTERNAL_LINK_<Class>:<id>#` in a wysiwyg text. When the tree is built, a link to a target with `link: true` becomes a signed placeholder `#INTERNAL_LINK_<ShortClass>:<id>_<signature>#` (HMAC-SHA256 with `kernel.secret`); a link to another class has no URL (`#` in a wysiwyg text). The final HTML or JSON replaces the signed placeholders by the URLs of the `LinkResolverInterface` of the application (seo-bundle), or by `#` when the entity cannot be resolved, is disabled, or there is no resolver.
@@ -748,11 +769,11 @@ The server checks every block added or moved with the placement rules again, the
 
 The form of an `EditorComponent`:
 
-- name; keyname (optional: made from the name when saved, unique among the components, `-2`, `-3`…); category (required, among `categories`; the category of an existing component that is not configured stays a choice); picture; picto (a `GraphicItemField` of graphic-items-bundle, only when it is enabled);
+- name; keyname (optional: made from the name when saved, unique among the components, `-2`, `-3`…); description (optional, 500 characters at most: what the component is for, shown to the editors in the title of its tile in the panel "add a block", where the search also reads it, and given to the AI by the MCP catalogue); category (required, among `categories`; the category of an existing component that is not configured stays a choice); picture; picto (a `GraphicItemField` of graphic-items-bundle, only when it is enabled);
 - on the right: the state, "Container" and "Keep the render in cache";
 - a template by render channel: a path for a channel of format `html`, a switch for a channel of format `json`;
 - the variants, one of them the default;
-- the texts in the other languages of the interface of the admin (`austral_admin.languages.interface`): the name, the label of each variant (its code before the input), and in the form of a field its name and the labels of its choices. The texts as typed are in the first language; a text without translation is shown as typed (see [Texts of the components](#texts-of-the-components));
+- the texts in the other languages of the interface of the admin (`austral_admin.languages.interface`): the name, the description, the label of each variant (its code before the input), and in the form of a field its name and the labels of its choices. The texts as typed are in the first language; a text without translation is shown as typed (see [Texts of the components](#texts-of-the-components));
 - the style axes: the axes of `style_axes`, their allowed values and **one** default value;
 - "Allowed content", what a container accepts (shown when "Container" is "yes"): "Accepts blocks" (no: a container without blocks, e.g. a banner placed at the first level, `accepts.blocks: false`; no button "add a block" in the editor, its zone shown only while it still has blocks), the categories and the components accepted (multiple selects), the layout blocks, the libraries;
 - "Where this component can be placed": the restrictions (include / exclude, by owner class, area, container);
@@ -767,7 +788,7 @@ When the cache of the blocks is enabled and the user has the role of the cache m
 
 ### Texts of the components
 
-The texts of an `EditorComponent` shown in the editor of the blocks (its name, the labels of its variants) and of its fields (their names, the labels of the choices of a field `choice`) follow the language of the interface of the user. They are typed in the first language of `austral_admin.languages.interface`; the other languages are in the JSON column `translations` of the entity (`{"fr": {"name": "Titre", "variants": {"wide": "Large"}}}`, `{"fr": {"name": "Alignement", "choices": {"left": "Gauche"}}}`), a text without translation stays as typed. `EditorTexts` (`Bridge\Admin\Editor`) gives them; in Twig, `austral_content_block_name(component or field)`. The site is not concerned: these are texts of the admin.
+The texts of an `EditorComponent` shown in the editor of the blocks (its name, its description, the labels of its variants) and of its fields (their names, the labels of the choices of a field `choice`) follow the language of the interface of the user. They are typed in the first language of `austral_admin.languages.interface`; the other languages are in the JSON column `translations` of the entity (`{"fr": {"name": "Titre", "description": "Un titre de section", "variants": {"wide": "Large"}}}`, `{"fr": {"name": "Alignement", "choices": {"left": "Gauche"}}}`), a text without translation stays as typed. `EditorTexts` (`Bridge\Admin\Editor`) gives them; in Twig, `austral_content_block_name(component or field)`. The site is not concerned: these are texts of the admin.
 
 ### Field forms
 
@@ -824,6 +845,95 @@ With `autoconfigure: true`, the class is tagged `austral_content_block.field_for
 
 The editor of the blocks and the tree of the fields of a component have a script and styles (`assets/components/content-block-editor/`, `assets/components/editor-component-fields/`, and `assets/components/collapse-all/` for their button "Collapse all / Expand all" at the top, and above the children of a container: all the cards closed when one is open, all opened otherwise), which lay out the components of design-bundle; no compiled file is shipped. The `encore.mjs` of the bundle is detected by the `encore.mjs` of admin-bundle (`vendor/austral/*/encore.mjs`), which adds `assets/admin.js` to the entry of the administration: nothing to add to `webpack.config.mjs`. Run `npm run build` after the installation.
 
+## MCP tools (mcp-bundle)
+
+With [austral/mcp-bundle](https://github.com/austral-project/mcp-bundle) and admin-bundle, the AI of the user reads the blocks through the MCP server of the site (`src/Bridge/Mcp/`, `config/bridge/admin_mcp.yaml`, loaded when `AustralMcpBundle` and `AustralAdminBundle` are registered). The blocks are read through the editor of the admin (the form of the module, `FormPage::createForm()`): the same blocks, the same rules of placement, the same rights.
+
+| Tool | What it does | Right |
+|---|---|---|
+| `content_block_components` | The catalogue, in two levels (see below). Read only. | `ROLE_ADMIN_ACCESS` |
+| `<module>_blocks_get` | The blocks of an area of an entity (`id`, `area`, `language` for a translated module). Read only. | `list` of the module, its rights by object |
+
+`<module>_blocks_get` is given by `Bridge\Mcp\McpBlocksActionProvider` (a `McpModuleActionProviderInterface` of mcp-bundle) to the MCP modules (`austral_mcp.modules`) whose entities carry blocks (`ComponentsInterface`), or whose translations carry them, and whose form has at least one editor of blocks (`ContentBlockField`). The values of `area` are the areas of the form (`master` by default), less the ones the MCP module excludes:
+
+```yaml
+austral_mcp:
+  modules:
+    pages:
+      admin_module: pages
+      fields:
+        exclude: [contentBlocks_footer]   # the area "footer" is neither offered nor read
+    news:
+      admin_module: news
+      extra_actions:
+        blocks_get: false                 # no tool news_blocks_get
+```
+
+Without area left, the module has no tool. `actions: { get: false }` removes `<module>_get` only, never `<module>_blocks_get`.
+
+Errors (translated for the AI): `content_block.mcp.errors.unknown_area` (an area that is not one of the tool, with its areas), `content_block.mcp.errors.no_blocks` (an area whose editor has no owner of blocks for the entity), `mcp.errors.not_found` (an unknown id, or an entity refused by the rights by object), `mcp.errors.language_unavailable` and `mcp.errors.no_translation` (a translated entity), `content_block.mcp.errors.unknown_components` (`content_block_components`: a keyname that is not an enabled component).
+
+### Format of the blocks
+
+The result of `<module>_blocks_get`:
+
+```json
+{
+  "id": "0193…", "label": "Accueil", "language": "fr", "languages": ["fr", "en"], "area": "master",
+  "blocks": [
+    {
+      "id": "0193…a1", "component": "section", "enabled": true, "fixed": false, "variant": null, "styles": {},
+      "anchor": null, "cssClass": null, "values": {},
+      "blocks": [
+        {
+          "id": "0193…b2", "component": "text", "enabled": true, "fixed": false, "variant": "dark",
+          "styles": {"align": {"base": "center", "lg": "left"}}, "anchor": "intro", "cssClass": "is-wide",
+          "values": {"title": {"tag": "h2", "content": "Bonjour"}, "body": "<p>Voir <a href=\"#INTERNAL_LINK_Page:12#\">la page</a></p>"}
+        },
+        {
+          "id": "0193…c3", "component": "cards", "enabled": false, "fixed": false, "variant": null, "styles": {},
+          "anchor": null, "cssClass": null,
+          "values": {"items": [
+            {"row": 0, "values": {"label": "First", "picture": {"url": "https://www.austral.test/download/…/first.jpg", "alt": "The first card"}}},
+            {"row": 1, "values": {"label": "Second", "picture": null}}
+          ]}
+        },
+        {"id": "0193…d4", "library": "footer", "enabled": true, "fixed": false, "variant": null, "styles": {}, "anchor": null, "cssClass": null}
+      ]
+    }
+  ],
+  "allowed": [
+    {"parent": null, "slot": null, "components": ["section"], "libraries": []},
+    {"parent": "0193…a1", "slot": null, "components": ["cards", "text"], "libraries": ["footer"]}
+  ]
+}
+```
+
+`language` and `languages` are given for a translated entity only.
+
+- **Blocks**: as the editor loads them, in their order: the disabled blocks included (`enabled: false`; a block is disabled by changing `enabled`, never removed), the container added by the area (`fixed: true`, read only, see `auto` in [Configuration](#configuration); its `id` is the key of a new block while it is not saved). A block of a component has `component` (its keyname) and `values`; a block of a library has `library` (its keyname) and no values.
+- **Children**: `blocks` for a container; `slots` for a layout block, the blocks of each slot by keyname of its slot group (`{"left": […], "right": […]}`). A slot group also has its fields in `values` (`values.left`: the fields of the group, `slots.left`: its blocks).
+- **Settings**: `variant` (keyname, the default variant of the component when none is stored), `styles` (by axis: a value, `{"align": "left"}`, or the values by breakpoint, `{"align": {"base": "left", "lg": "center"}}`, `base` required; the default value of the axis when none is stored), `anchor` and `cssClass` (`null` when empty).
+- **Values**: by keyname of field, the fields without value (separators) aside. The value of a field is read from its form in the editor (the inputs of its field form builder, by name, as the fields of the modules of mcp-bundle): a field with one input is this input (`"body": "<p>…</p>"`), a field with several inputs is an object (`"title": {"tag": "h2", "content": "Hello"}`). Then:
+  - list and group: the rows, `[{"row": <number>, "values": {…}}]`, the values of the children by keyname (one row for a group); `row` is the number of the row as stored, never null (absent only in a new row sent later);
+  - image: `{"url", "alt"}`, file: `{"url"}`: the URL of the file as uploaded (its download route, never a thumbnail), on the host of the MCP server; `null` without file;
+  - object: `"<Class>:<id>"` (short classname of the target, `"Page:12"`), `null` when its class is not a target of the objects; objects: a list of them;
+  - button: the inputs of the link (`content`, `linkType`, `title`, `linkUrl`, `linkPhone`, `linkEmail`, `anchor`, `target`), its internal link `linkEntityKey` as `"<Class>:<id>"` and its file `file` as `{"url"}`;
+  - wysiwyg: the HTML as stored, its internal links written `#INTERNAL_LINK_<Class>:<id>#` (short classname);
+  - the other types: their inputs as strings, numbers or booleans (a date in the format given by the schema of the field, a choice by its value).
+- **Allowed**: what can be added at each place of the area, by `parent` (`null` for the first level) and `slot`: the keynames of the `components` and of the `libraries` allowed by the placement rules of the editor; `max` for the maximum of containers of the first level of a limited area.
+
+This format is the one of the values sent to change the blocks: the JSON Schema of the value of each field is given by the detail of `content_block_components` (`Bridge\Mcp\Schema\ValueSchemaFactory`, read from the form of the value with `FieldSchemaFactory` of mcp-bundle). For an image or a file, the URL read keeps the file (the alternative text of an image can be changed alone, or stay `null`), the public URL in `https` of another file replaces it (a new image needs its alternative text), and `null` removes it.
+
+### Catalogue of the components
+
+`content_block_components` has two levels:
+
+- **Summary**, without argument: `components`, each enabled component (in the order of the categories of the configuration) with `keyname`, `name` and `description` (in the language of the interface; `description` is `null` when the component has none), `category`, `container`, `layout` and `fields` (the keynames of its fields with a value); `libraries`, `[{keyname, name}]`, the libraries that can be placed in the content, for the domains of the request with domain-bundle.
+- **Detail**, with `components` (20 keynames at most): for each one, the summary and `slots` (a layout block: `{slot: {label, accepts}}`), `accepts` (a container: `blocks`, `categories`, `components`, `layout`, `libraries`, with the defaults of the placement rules), `channels` (the channels that have a template), `variants` (`[{keyname, label}]`) and `defaultVariant`, `styles` (`{axis: {values, default, responsive, breakpoints}}`) and `fields`: `keyname`, `name`, `type`, `required`, `variants` (the variants that show the field, all when empty) and `schema` (JSON Schema of the value, with the bounds of the options of the field: the tags of a title, the choices, the minimum and the maximum of a number, the rows of a list; the fields of a list or a group are in its schema).
+
+Where a block can go is given by `allowed` of `<module>_blocks_get`, for the entity and its area. The texts typed by the administrators (names, descriptions, labels, helps) are given with 500 characters at most. The description of a component is what tells the AI when to use it: write it for each component.
+
 ## Documentation
 
 The full documentation is available at https://austral.dev.
@@ -848,3 +958,5 @@ MIT, see [LICENSE](LICENSE).
 ## Credits
 
 Created by [Matthieu Beurel](https://www.mbeurel.com). Sponsored by [Yipikai Studio](https://yipikai.studio).
+
+Austral V4 is designed and maintained by Matthieu Beurel. Parts of the code, tests and documentation were written with the assistance of Claude (Anthropic); every change is reviewed by the maintainer.

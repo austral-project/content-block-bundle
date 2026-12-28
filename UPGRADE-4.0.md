@@ -169,7 +169,7 @@ After step 5, the schema of 4.0:
 |-------|-------|---------|
 | `austral_content_block_component` | `area`, `parent_id`, `slot`, `variant`, `styles`, `anchor`, `css_class`, `is_enabled`; index `austral_content_block_component_owner` (`object_classname`, `object_id`, `area`) | `object_container_name`, `container_id`, `theme_id`, `option_id`, `layout_id`, `size_id` |
 | `austral_content_block_component_value` | `row_index`, `data` | `options` |
-| `austral_content_block_editor_component` | `templates`, `variants`, `style_axes`, `accepts`, `data_provider`, `render_cache`, `translations` | `template_path`, `themes`, `options`, `layouts`, `sizes`, `layout_view_choice`, `auto_hydrate`, `is_guideline_view` |
+| `austral_content_block_editor_component` | `description`, `templates`, `variants`, `style_axes`, `accepts`, `data_provider`, `render_cache`, `translations` | `template_path`, `themes`, `options`, `layouts`, `sizes`, `layout_view_choice`, `auto_hydrate`, `is_guideline_view` |
 | `austral_content_block_editor_component_type` | `name`, `options`, `variants`, `is_required`, `translations`, `json_ld_role` | `entitled`, `parameters`, `css_class`, `block_direction`, `can_has_link` |
 | `austral_content_block_library` | `render_cache`; unique `austral_content_block_library_keyname` (`keyname`, `domain_id`) | `is_navigation_menu`, `navigation_theme`, `container_id` |
 | `austral_content_block_navigation`, `austral_content_block_navigation_translate` | new tables | |
@@ -305,6 +305,7 @@ The keys of the internal links are `<Class>:<id>` (`UrlParameter::<id>` in some 
 | `getRestrictions()`: `Restriction` objects | `getRestrictions()`: `[{value, condition, area}]` |
 | `getEditorComponentTypes()`, `addEditorComponentType()`, `removeEditorComponentType()` | `getFields()`, `addField()`, `removeField()`, `getRootFields()` |
 | `getComponents()`, `getGuidelines()` | removed (use the repositories) |
+| | `getDescription()`, `setDescription()` (see [Description of the components](#description-of-the-components)) |
 | | `getSlots()` and `isLayout()` (read from the group fields with the option `slot`, see [Slots of the layout blocks](#slots-of-the-layout-blocks)), `getAccepts()`, `getRenderCache()` |
 
 ```diff
@@ -726,6 +727,26 @@ With seo-bundle, a field of a component has a role in the structured data (JSON-
 ```bash
 php bin/console doctrine:migrations:diff
 # check the migration: one ALTER TABLE ... ADD json_ld_role VARCHAR(32) DEFAULT NULL
+php bin/console doctrine:migrations:migrate
+```
+
+### Description of the components
+
+A component has a description: what it is for, in a few sentences (500 characters at most). It is typed in the form of
+the component (with its translations in the other languages of the interface of the admin, in the column
+`translations`), shown to the editors in the panel "add a block" and given to the AI by the MCP catalogue
+(`content_block_components`). See the README, "The components".
+
+- `EditorComponentInterface` gets `getDescription(): ?string`, `setDescription(?string $description): static` and the
+  constant `DESCRIPTION_MAX_LENGTH`. A class of the application that extends `EditorComponent` has nothing to do; a
+  class that implements the interface without extending it must add the two methods and the column.
+- The column `description` (`VARCHAR(500) NULL`) is added to `austral_content_block_editor_component` (mapped
+  superclass: the skeleton of the application and the recipe do not change). The bundle has no migration: generate it
+  in the application. The existing components have no description (`NULL`): write one for each component.
+
+```bash
+php bin/console doctrine:migrations:diff
+# check the migration: one ALTER TABLE ... ADD description VARCHAR(500) DEFAULT NULL
 php bin/console doctrine:migrations:migrate
 ```
 
