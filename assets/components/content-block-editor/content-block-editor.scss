@@ -40,6 +40,9 @@
     border-right-width: 0;
     border-bottom-width: 0;
   }
+  .field-row-toggle:not(.modal-area *, .aside-container *) {
+    padding: var(--content-block-editor-padding) var(--field-padding);
+  }
   .field-helper:not(.modal-area *, .aside-container *) {
     padding: 0 var(--field-padding) 1rem;
   }
@@ -205,7 +208,7 @@
   min-height: 3rem;
   padding: var(--content-block-editor-padding);
   background-color: var(--color-1-10);
-  .field-row:not(.modal-area *, .aside-container *) {
+  .field-row:not(.modal-area *, .aside-container *, .field-row-toggle) {
     > label {
       padding-top: var(--content-block-editor-padding);
       padding-left: var(--content-block-editor-padding);
