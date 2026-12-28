@@ -63,11 +63,29 @@ use Symfony\UX\TwigComponent\TwigComponentBundle;
  * (filesystem pool in the cache directory). With $withDomain, domain-bundle too (entity Domain/Domain); with $withMcp,
  * mcp-bundle too (the MCP modules of the pages, of the articles and of the titles of the pages, the pages with rights
  * by object, a scope of the targets; the remote file importer public, to be replaced by a double, its downloads
- * answered by the MockHttpClient "test.remote_file_client").
+ * answered by the MockHttpClient "test.remote_file_client"). The tools of the component models with $mcpModels:
+ * MCP_MODELS (enabled), MCP_MODELS_OFF (the option austral_content_block.mcp.models false), MCP_MODELS_READ (enabled,
+ * the actions "create" and "edit" of the module of the components disabled).
  */
 final class AdminKernel extends Kernel
 {
   use MicroKernelTrait;
+
+  /**
+   * The tools of the component models enabled.
+   */
+  public const string MCP_MODELS = 'models';
+
+  /**
+   * The tools of the component models disabled (the option austral_content_block.mcp.models false).
+   */
+  public const string MCP_MODELS_OFF = 'models-off';
+
+  /**
+   * The tools of the component models enabled, the actions "create" and "edit" of the module of the components
+   * disabled.
+   */
+  public const string MCP_MODELS_READ = 'models-read';
 
   /**
    * AdminKernel constructor
@@ -76,8 +94,9 @@ final class AdminKernel extends Kernel
    * @param bool   $debug
    * @param bool   $withDomain  registers domain-bundle
    * @param bool   $withMcp     registers mcp-bundle
+   * @param string $mcpModels   with mcp-bundle: the tools of the component models (MCP_MODELS, MCP_MODELS_OFF, MCP_MODELS_READ)
    */
-  public function __construct(string $environment, bool $debug, private readonly bool $withDomain = false, private readonly bool $withMcp = false)
+  public function __construct(string $environment, bool $debug, private readonly bool $withDomain = false, private readonly bool $withMcp = false, private readonly string $mcpModels = self::MCP_MODELS)
   {
     parent::__construct($environment, $debug);
   }
@@ -128,7 +147,7 @@ final class AdminKernel extends Kernel
    */
   public function getCacheDir(): string
   {
-    return sys_get_temp_dir().'/austral-content-block-admin-tests/cache'.($this->withDomain ? '-domain' : '').($this->withMcp ? '-mcp' : '');
+    return sys_get_temp_dir().'/austral-content-block-admin-tests/cache'.($this->withDomain ? '-domain' : '').($this->withMcp ? '-mcp' : '').($this->withMcp && self::MCP_MODELS !== $this->mcpModels ? "-{$this->mcpModels}" : '');
   }
 
   /**
@@ -260,6 +279,12 @@ final class AdminKernel extends Kernel
           'pages-read' => ['admin_module' => 'pages', 'extra_actions' => ['blocks_update' => false]],
           'locked' => ['admin_module' => 'locked-pages'],
         ]]);
+        // The tools of the component models
+        $container->loadFromExtension('austral_content_block', ['mcp' => ['models' => self::MCP_MODELS_OFF !== $this->mcpModels]]);
+        if (self::MCP_MODELS_READ === $this->mcpModels)
+        {
+          $container->loadFromExtension('austral_admin', ['modules' => ['content-block' => ['children' => ['editor-component' => ['disabledActions' => ['create', 'edit']]]]]]);
+        }
         $container->register(LockedPageObjectRight::class, LockedPageObjectRight::class)->addTag('austral.admin.object_right');
         $container->register(PrivateTargetScope::class, PrivateTargetScope::class)->addTag(TargetScopeInterface::TAG);
         // The files given by URL to the MCP tools: downloaded by a MockHttpClient (its responses set by the tests), or

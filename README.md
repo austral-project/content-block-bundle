@@ -25,8 +25,8 @@ Content blocks for the pages of an Austral site. An entity (a page, a service…
   - austral/graphic-items-bundle 4: the field type `graphicItem` and the picto of a component;
   - austral/seo-bundle 4: the internal links (an implementation of `Austral\Contracts\Link\LinkResolverInterface`) and
     the structured data (JSON-LD) of the blocks (see [Structured data (seo-bundle)](#structured-data-seo-bundle)).;
-  - austral/mcp-bundle 4, with the administration: the MCP tools of the blocks for the AI of the user (see
-    [MCP tools (mcp-bundle)](#mcp-tools-mcp-bundle)).
+  - austral/mcp-bundle 4, with the administration: the MCP tools of the blocks, and of the component models (option
+    `mcp.models`), for the AI of the user (see [MCP tools (mcp-bundle)](#mcp-tools-mcp-bundle)).
 
 ## Installation
 
@@ -106,6 +106,8 @@ austral_content_block:
       - vimeo.com
   wysiwyg:
     sanitizer: html_sanitizer.sanitizer.app.content   # null: the rule "html" of entity-bundle
+  mcp:
+    models: false                 # the MCP tools of the component models (with mcp-bundle and admin-bundle)
 ```
 
 - `entities`: the interfaces of the bundle (`ComponentInterface`, `LibraryInterface`…) are resolved to these classes (`resolve_target_entities`, added by `prepend()`).
@@ -137,6 +139,7 @@ austral_content_block:
 - `layout_max_depth`: 1 minimum.
 - `cache.enabled`: the cache of the blocks (see [Cache](#cache)). It is used only when `austral_cache.enabled` is also `true` and `AustralCacheBundle` is registered.
 - `embed.allowed_hosts`: host names only (no scheme, path, port or wildcard). The list replaces the default one: `www.youtube.com`, `youtube.com`, `youtu.be`, `www.youtube-nocookie.com`, `youtube-nocookie.com`, `vimeo.com`, `player.vimeo.com`, `www.google.com`, `www.openstreetmap.org`. It is also the list of the hosts of the HLS streams and video files given by an https URL: add the host of your media or of your CDN.
+- `mcp.models`: `true` adds the MCP tools that read, create and change the component models (see [Component models](#component-models)). Used only when `AustralMcpBundle` and `AustralAdminBundle` are registered. Default `false`: no tool of the models.
 - `wysiwyg.sanitizer`: the service id of a `Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface` (for example one of `framework.html_sanitizer.sanitizers`) used to clean the wysiwyg texts at render. Default `null`: the rule `html` of entity-bundle.
 
 The values are exposed as container parameters: `austral_content_block.channels`, `.template_root`, `.template_namespaces`, `.breakpoints`, `.categories`, `.title_tags`, `.areas` (names of the areas), `.area_limits` (the areas that have limits), `.style_axes`, `.layout_max_depth`, `.cache.enabled`, `.embed.allowed_hosts`, and `austral.entity.content_block.<name>.class` for each entity.
@@ -769,7 +772,7 @@ The server checks every block added or moved with the placement rules again, the
 
 The form of an `EditorComponent`:
 
-- name; keyname (optional: made from the name when saved, unique among the components, `-2`, `-3`…); description (optional, 500 characters at most: what the component is for, shown to the editors in the title of its tile in the panel "add a block", where the search also reads it, and given to the AI by the MCP catalogue); category (required, among `categories`; the category of an existing component that is not configured stays a choice); picture; picto (a `GraphicItemField` of graphic-items-bundle, only when it is enabled);
+- name; keyname (optional: made from the name when saved, unique among the components, `-2`, `-3`…; a keyname typed that is the keyname of another component is refused, error `content_block.editor_component.errors.keyname_used`); description (optional, 500 characters at most: what the component is for, shown to the editors in the title of its tile in the panel "add a block", where the search also reads it, and given to the AI by the MCP catalogue); category (required, among `categories`; the category of an existing component that is not configured stays a choice); picture; picto (a `GraphicItemField` of graphic-items-bundle, only when it is enabled);
 - on the right: the state, "Container" and "Keep the render in cache";
 - a template by render channel: a path for a channel of format `html`, a switch for a channel of format `json`;
 - the variants, one of them the default;
@@ -854,6 +857,9 @@ With [austral/mcp-bundle](https://github.com/austral-project/mcp-bundle) and adm
 | `content_block_components` | The catalogue, in two levels (see below). Read only. | `ROLE_ADMIN_ACCESS` |
 | `<module>_blocks_get` | The blocks of an area of an entity (`id`, `area`, `language` for a translated module). Read only. | `list` of the module, its rights by object |
 | `<module>_blocks_update` | Changes the blocks of an area of an entity by operations (`id`, `area`, `language`, `operations`), all or nothing. | `edit` of the module, its rights by object, scope `mcp:write` |
+| `content_block_model_get` | A component model (`keyname` or `id`). Read only. Only with `mcp.models: true`. | `list` of the module of the components, scope `mcp:read` |
+| `content_block_model_create` | Creates a whole component model (`model`). Only with `mcp.models: true`. | `create` of the module of the components, scope `mcp:write` |
+| `content_block_model_update` | Changes a component model by operations (`keyname` or `id`, `operations`), all or nothing. Only with `mcp.models: true`. | `edit` of the module of the components, scope `mcp:write` |
 
 `<module>_blocks_get` and `<module>_blocks_update` are given by `Bridge\Mcp\McpBlocksActionProvider` (a `McpModuleActionProviderInterface` of mcp-bundle) to the MCP modules (`austral_mcp.modules`) whose entities carry blocks (`ComponentsInterface`), or whose translations carry them, and whose form has at least one editor of blocks (`ContentBlockField`). The values of `area` are the areas of the form (`master` by default), less the ones the MCP module excludes:
 
@@ -994,6 +1000,103 @@ The tool needs the right `edit` of the module and on the entity (the rights by o
 - **Detail**, with `components` (20 keynames at most): for each one, the summary and `slots` (a layout block: `{slot: {label, accepts}}`), `accepts` (a container: `blocks`, `categories`, `components`, `layout`, `libraries`, with the defaults of the placement rules), `channels` (the channels that have a template), `variants` (`[{keyname, label}]`) and `defaultVariant`, `styles` (`{axis: {values, default, responsive, breakpoints}}`) and `fields`: `keyname`, `name`, `type`, `required`, `variants` (the variants that show the field, all when empty) and `schema` (JSON Schema of the value, with the bounds of the options of the field: the tags of a title, the choices, the minimum and the maximum of a number, the rows of a list; the fields of a list or a group are in its schema).
 
 Where a block can go is given by `allowed` of `<module>_blocks_get`, for the entity and its area. The texts typed by the administrators (names, descriptions, labels, helps) are given with 500 characters at most. The description of a component is what tells the AI when to use it: write it for each component.
+
+### Component models
+
+With `austral_content_block.mcp.models: true`, the AI of the user reads, creates and changes the component models (`EditorComponent`): `src/Bridge/Mcp/Model/`, `src/Bridge/Mcp/Tool/Model*Tool.php`, `config/bridge/admin_mcp_models.yaml`. The option is `false` by default. A model is saved through the form of the module of the components (`EditorComponentAdmin`): the same rules of validation (keyname, fields, slots, roles JSON-LD), the same save and cache as the admin.
+
+```yaml
+# config/packages/austral_content_block.yaml
+austral_content_block:
+  mcp:
+    models: true
+```
+
+**Rights.** The module of the components of the admin: `list` for `content_block_model_get`, `create` for `content_block_model_create`, `edit` for `content_block_model_update` (with `list`). Scope `mcp:read` to read, `mcp:write` to create or change. A tool is listed by the role of its action. An action disabled in the module is refused by the call (`content_block.mcp.model_errors.forbidden`), and its tool is not listed; a root user, who has every role, still sees it.
+
+**Read.** `content_block_model_get` takes `keyname` or `id` (the id first). Several models with the same keyname: give the id (`content_block.mcp.model_errors.keyname_twice`). The result is the format that `content_block_model_create` accepts:
+
+```json
+{
+  "id": "…", "keyname": "text", "name": "Text", "description": "A text.", "category": "text",
+  "enabled": true, "container": false, "renderCache": false,
+  "templates": {"web": "text.html.twig"},
+  "variants": [{"keyname": "dark", "label": "Dark", "default": true, "translations": {}}],
+  "styles": {"align": {"values": ["left", "center"], "default": "center"}},
+  "accepts": {"blocks": true, "categories": ["text"], "components": [], "layout": false, "libraries": true},
+  "restrictions": [{"condition": "exclude", "owner": "WebPage", "ownerId": "all", "area": "hero", "container": "all"}],
+  "translations": {"fr": {"name": "Texte", "description": "Un texte."}},
+  "fields": [
+    {"id": "…", "keyname": "title", "name": "Title", "type": "title", "required": true, "hideLabel": false,
+     "variants": [], "jsonLdRole": null, "options": {"tags": ["h2", "h3"]}, "translations": {}, "values": 1}
+  ],
+  "usage": {"blocks": 2}
+}
+```
+
+- General properties: `keyname`, `name`, `description` (500 characters at most), `category`, `enabled`, `container`, `renderCache`, `templates` (by channel: a Twig path for a channel of format `html`, `true` or `false` for a channel of format `json`), `dataProvider`, `variants`, `styles` (by axis: the values used and the default value; `null`: the axis is no longer used), `accepts`, `restrictions`, `translations` (the texts in the other languages of the interface of the admin).
+- Fields: `keyname`, `name`, `type`, `required`, `hideLabel`, `variants`, `jsonLdRole`, `options` (only those of its type), `translations`, and `fields` for a group or a list. 3 levels at most (`EditorComponentAdmin::FIELDS_DEPTH`).
+- Read only, ignored when sent: `id`, `usage` (the number of blocks that use the model), `values` (the number of values of a field).
+- The picture and the picto of a model are not handled by the tools: they are kept as they are.
+
+**Create.** `content_block_model_create` takes the whole model (`model`): its general properties and the tree of its fields. Without keyname, the keyname is made from the name. A keyname already used by another model is refused by the form of the admin (`content_block.editor_component.errors.keyname_used`, property `keyname`), as on update. To copy a model read, send it with another keyname: its fields are created again, with new ids. The result: `{"model": {…}, "warnings": […]}`, the model read again. A template path is checked by the form of the admin (a `.twig` path, no `..`).
+
+```json
+{"model": {"keyname": "quote", "name": "Quote", "category": "text", "templates": {"web": "@App/blocks/quote.html.twig"},
+  "fields": [{"keyname": "text", "name": "Text", "type": "wysiwyg", "required": true},
+             {"keyname": "author", "name": "Author", "type": "text"}]}}
+```
+
+**Update.** `content_block_model_update` takes `keyname` or `id` and `operations`, applied in their order, in one save, all or nothing:
+
+| `op` | Properties | What it does |
+|---|---|---|
+| `set` | `properties` | General properties. A list replaces its value, an object is merged by key, `null` removes a key. |
+| `field_add` | `field`, `parent`, `index` | Adds a field (with its fields). |
+| `field_update` | `field`, `properties` | Changes the properties of a field, not `type` nor `fields`. `options` and `translations` are merged by key. |
+| `field_move` | `field`, `parent`, `index` | Moves a field and its fields. Without `parent`: the same parent. `parent: null`: the first level. |
+| `field_remove` | `field` | Removes a field, its fields and their values. |
+
+A field is given by its `id` or by the path of its keynames (`grp.num`), as it is when the operation is applied. `parent` is a group or a list (`null`: the first level); `index` starts at 0, at the end by default. The type of a field cannot change (`content_block.mcp.model_errors.type_fixed`): remove it and add another one. The fields not named by an operation keep their id, their place and their values.
+
+```json
+{"keyname": "text", "operations": [
+  {"op": "set", "properties": {"name": "Text 2", "accepts": {"layout": false}}},
+  {"op": "field_add", "field": {"keyname": "box", "name": "Box", "type": "group"}},
+  {"op": "field_add", "parent": "box", "field": {"keyname": "body", "name": "Body", "type": "wysiwyg"}},
+  {"op": "field_update", "field": "title", "properties": {"keyname": "heading", "options": {"tags": ["h3"]}}},
+  {"op": "field_move", "field": "choice", "parent": "grp", "index": 0},
+  {"op": "field_remove", "field": "grp.num"}
+]}
+```
+
+The result: the model read again, the path of the field of each operation as saved, and the warnings:
+
+```json
+{"model": {…},
+ "operations": [{"op": "set", "field": null}, {"op": "field_add", "field": "box"}, {"op": "field_add", "field": "box.body"},
+                {"op": "field_update", "field": "heading"}, {"op": "field_move", "field": "grp.choice"}, {"op": "field_remove", "field": "grp.num"}],
+ "warnings": ["The keyname of the field \"title\" changed (\"heading\"): check the templates that use it."]}
+```
+
+**A model used by blocks.** These changes are refused, with the number of blocks or values concerned:
+
+- remove a field that has values, or its parent (`content_block.mcp.model_errors.field_removed`);
+- move a field that has values to another parent (`field_moved`);
+- remove a variant used by blocks (`variant_removed`), or a value of a style axis used by blocks (`style_removed`);
+- lose a slot that has blocks: remove it or its parent, change its keyname, turn its option `slot` off, put it in a list (`slot_blocks`);
+- change `container`, either way (`container`, with the number of blocks of the model and of the blocks placed in them): a container is placed at the first level of an area, and only there, so the blocks of the model would no longer be shown (a container, a layout block placed at the first level, or a block placed in a container), nor the blocks placed in them. On a model without blocks, `container` can change;
+- give a slot to a container without slots that has blocks placed in its blocks (`field_add` of a slot group, `field_update` of `options.slot`…: `container_layout`, with their number): a layout block shows only the blocks of its slots. Without blocks placed in its blocks, the container can get a slot.
+
+**Warnings**, never errors (`content_block.mcp.model_warnings.*`): a keyname changed, of the model or of a field (check the templates and the code that use it); a template that Twig does not find (it is saved; the blocks cannot be rendered until it exists).
+
+**Errors.** Nothing is saved: `content_block.mcp.model_errors.invalid`, with the details `{"errors": [{"operation": <index> | null, "op": "field_update" | null, "field": "items.title" | null, "property": "options.max" | null, "message": "…"}]}`. The errors of the form are named in the same way. When the save fails, the EntityManager is cleared and the services that keep entities are reset, as for `<module>_blocks_update` (`Bridge\Mcp\McpCall::rollback()`).
+
+**Limits:**
+
+- 50 operations by call (`ModelSaver::MAX_OPERATIONS`, `content_block.mcp.model_errors.operations_max`);
+- 100 fields by model (`ModelEditor::MAX_FIELDS`, `fields_max`);
+- 64 KiB of text by call (`ModelSaver::MAX_TEXT_BYTES`, `text_max`), checked before anything is read.
 
 ## Documentation
 

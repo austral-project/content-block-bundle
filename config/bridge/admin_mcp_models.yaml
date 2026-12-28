@@ -1,0 +1,116 @@
+# Services of the MCP tools of the component models (content_block_model_get, content_block_model_create,
+# content_block_model_update), loaded only with the option austral_content_block.mcp.models, when AustralMcpBundle and
+# AustralAdminBundle are enabled (AustralContentBlockExtension): the models are saved through the form of the module of
+# the components of the admin.
+services:
+
+  ##### The tools (tag of mcp-bundle)
+  Austral\ContentBlockBundle\Bridge\Mcp\Tool\ModelGetTool:
+    arguments:
+      $access:     '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelAccess'
+      $reader:     '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelReader'
+      $schema:     '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelSchema'
+      $translator: '@Austral\McpBundle\Translation\McpTranslator'
+    tags:
+      - { name: austral.mcp.tool }
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Tool\ModelCreateTool:
+    arguments:
+      $access:     '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelAccess'
+      $saver:      '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelSaver'
+      $schema:     '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelSchema'
+      $translator: '@Austral\McpBundle\Translation\McpTranslator'
+    tags:
+      - { name: austral.mcp.tool }
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Tool\ModelUpdateTool:
+    arguments:
+      $access:     '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelAccess'
+      $saver:      '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelSaver'
+      $schema:     '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelSchema'
+      $translator: '@Austral\McpBundle\Translation\McpTranslator'
+    tags:
+      - { name: austral.mcp.tool }
+
+  ##### The rights: the module of the components of the admin, its actions list, create and edit
+  Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelAccess:
+    arguments:
+      $modules:              '@Austral\AdminBundle\Module\ModuleRegistry'
+      $moduleFactory:        '@Austral\AdminBundle\Module\ModuleFactory'
+      $entities:             '@Austral\McpBundle\Module\ModuleEntities'
+      $entityManager:        '@doctrine.orm.entity_manager'
+      $authorizationChecker: '@security.authorization_checker'
+      $requestStack:         '@request_stack'
+
+  ##### The format of the models: read, schema, operations
+  Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelReader:
+    arguments:
+      $texts:         '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts'
+      $usage:         '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelUsage'
+      $dataProviders: '@Austral\ContentBlockBundle\DataProvider\DataProviderRegistry'
+      $channels:      '%austral_content_block.channels%'
+      $styleAxes:     '%austral_content_block.style_axes%'
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelSchema:
+    arguments:
+      $translator:    '@Austral\McpBundle\Translation\McpTranslator'
+      $fieldTypes:    '@Austral\ContentBlockBundle\Field\FieldTypeRegistry'
+      $dataProviders: '@Austral\ContentBlockBundle\DataProvider\DataProviderRegistry'
+      $channels:      '%austral_content_block.channels%'
+      $styleAxes:     '%austral_content_block.style_axes%'
+      $categories:    '%austral_content_block.categories%'
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelEditor:
+    arguments:
+      $fieldTypes: '@Austral\ContentBlockBundle\Field\FieldTypeRegistry'
+      $values:     '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelValues'
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelValues:
+    arguments:
+      $texts:     '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts'
+      $channels:  '%austral_content_block.channels%'
+      $styleAxes: '%austral_content_block.style_axes%'
+      $titleTags: '%austral_content_block.title_tags%'
+
+  ##### The usage of a model by the blocks, and the changes refused on a model used
+  Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelUsage:
+    arguments:
+      $entityManager: '@doctrine.orm.entity_manager'
+      $usageFinder:   '@Austral\ContentBlockBundle\Bridge\Admin\Usage\UsageFinder'
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelGuard:
+    arguments:
+      $usage: '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelUsage'
+
+  ##### The model submitted to the form of the module of the components, and saved as the admin saves it
+  Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelSaver:
+    arguments:
+      $access:        '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelAccess'
+      $reader:        '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelReader'
+      $editor:        '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelEditor'
+      $guard:         '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelGuard'
+      $formData:      '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelFormData'
+      $errors:        '@Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelErrors'
+      $formPage:      '@Austral\AdminBundle\Page\FormPage'
+      # The events of form-bundle, as the admin
+      $formHandler:   '@Austral\FormBundle\Handler\FormHandler'
+      $formRegistry:  '@form.registry'
+      $entityManager: '@doctrine.orm.entity_manager'
+      $translator:    '@Austral\McpBundle\Translation\McpTranslator'
+      # The templates that Twig cannot find: warnings
+      $twig:          '@?twig'
+      $logger:        '@?logger'
+      # Reset after a failure (the EntityManager is cleared): the services of the request that keep entities
+      $resettables:
+        - '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorStateFactory'
+        - '@Austral\ContentBlockBundle\Target\TargetEntities'
+        - '@Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionChoices'
+        - '@Austral\ContentBlockBundle\Object\ObjectResolver'
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelFormData:
+    arguments:
+      $formFactory:  '@form.factory'
+      $formRegistry: '@form.registry'
+      $texts:        '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorTexts'
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelErrors: ~

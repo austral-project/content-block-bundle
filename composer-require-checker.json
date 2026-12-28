@@ -19,6 +19,7 @@
     "Austral\\McpBundle\\Schema\\ExposedField",
     "Austral\\McpBundle\\Schema\\FieldSchemaFactory",
     "Austral\\McpBundle\\Tool\\McpReadOnlyToolInterface",
+    "Austral\\McpBundle\\Tool\\McpToolInterface",
     "Austral\\McpBundle\\Translation\\McpTranslator",
     "Austral\\SecurityBundle\\Entity\\Interfaces\\UserInterface",
     "Austral\\SeoBundle\\JsonLd\\Catalog\\AbstractJsonLdType",

@@ -20,6 +20,7 @@ use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorState;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockField;
 use Austral\ContentBlockBundle\Bridge\Mcp\Editor\EditorFormLocator;
 use Austral\ContentBlockBundle\Bridge\Mcp\McpBlocksActionProvider;
+use Austral\ContentBlockBundle\Bridge\Mcp\McpCall;
 use Austral\ContentBlockBundle\Bridge\Mcp\Read\BlocksReader;
 use Austral\ContentBlockBundle\Bridge\Mcp\Tool\ComponentsCatalogTool;
 use Austral\ContentBlockBundle\Bridge\Mcp\Write\BlocksWriter;
@@ -367,19 +368,7 @@ final class BlocksUpdateAction implements McpModuleAwareActionInterface
    */
   private function rollback(): void
   {
-    try
-    {
-      $this->entityManager->clear();
-      // Their entities are no longer managed: the next call of the request loads them again
-      foreach ($this->resettables as $resettable)
-      {
-        $resettable->reset();
-      }
-    }
-    catch (\Throwable $exception)
-    {
-      $this->logger?->error('Content block: the EntityManager cannot be cleared after a failed MCP update of the blocks: {message}', ['message' => $exception->getMessage(), 'exception' => $exception]);
-    }
+    McpCall::rollback($this->entityManager, $this->resettables, $this->logger, 'Content block: the EntityManager cannot be cleared after a failed MCP update of the blocks: {message}');
   }
 
   /**

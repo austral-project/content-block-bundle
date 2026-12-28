@@ -84,9 +84,10 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  * - List: picture or picto, name, keyname, category, container / layout flags, number of blocks using it, enabled;
  *   filters by text, category and kind; the button "clear the cache of the blocks" (page module content-block/cache)
  *   when the cache of the blocks is enabled and the user has its role.
- * - Form: name, keyname (optional: made from the name when the component is saved, unique), category (among
- *   austral_content_block.categories), picture, picto (with graphic-items-bundle), flags, a template by render channel
- *   (austral_content_block.channels: a path for a channel of format html, a switch for a channel of format json),
+ * - Form: name, keyname (optional: made from the name when the component is saved; unique: the keyname of another
+ *   component is refused), category (among austral_content_block.categories), picture, picto (with
+ *   graphic-items-bundle), flags, a template by render channel (austral_content_block.channels: a path for a channel
+ *   of format html, a switch for a channel of format json),
  *   variants (one default), style axes (the axes of the configuration, their values allowed and ONE default value),
  *   the allowed content (what a container accepts: shown for a container), the restrictions (where the component can
  *   be placed), data provider, render cache, and the tree of the fields (EditorComponentType: name, keyname, type
@@ -111,6 +112,16 @@ class EditorComponentAdmin extends Admin
    * and groups of fields).
    */
   public const int FIELDS_DEPTH = 3;
+
+  /**
+   * Pattern of the keyname of a field.
+   */
+  public const string FIELD_KEYNAME_PATTERN = '/^[A-Za-z0-9_-]{1,255}\z/';
+
+  /**
+   * Most characters of the name of a field (its column).
+   */
+  public const int FIELD_NAME_MAX_LENGTH = 255;
 
   /**
    * Template of the list of the owners using the component.
@@ -422,7 +433,10 @@ class EditorComponentAdmin extends Admin
     $fieldset = $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
       ->add(TextField::create('keyname', [
         'helper' => 'content_block.editor_component.helpers.keyname',
-        'constraints' => [new Regex(pattern: '/^[A-Za-z0-9_-]{1,255}\z/', message: 'content_block.editor_component.errors.keyname')],
+        'constraints' => [
+          new Regex(pattern: '/^[A-Za-z0-9_-]{1,255}\z/', message: 'content_block.editor_component.errors.keyname'),
+          new Callback($this->uniqueKeynameValidator($component)),
+        ],
       ]))
       ->add(TextField::create('name', ['required' => true, 'constraints' => [new NotBlank(message: 'errors.required')]]));
     $this->addNameTranslations($fieldset, 'content_block.editor_component.fields.name_translated');
@@ -534,6 +548,44 @@ class EditorComponentAdmin extends Admin
       $copy->setKeyname($this->uniqueKeyname($copy->getKeyname() ?: (string) $copy->getName(), (string) $copy->getId()));
       $copy->setIsEnabled(false);
     }
+  }
+
+  /**
+   * uniqueKeynameValidator
+   * The keyname typed is not the keyname of another component (the blocks, the templates and the MCP tools find a
+   * component by it). An empty keyname is made from the name when the component is saved (generateKeyname()); the
+   * keyname of the component when its form is built is accepted (unchanged). The message is translated in the domain
+   * of the bundle.
+   *
+   * @param EditorComponentInterface $component the component of the form
+   *
+   * @return \Closure(mixed, ExecutionContextInterface): void
+   */
+  private function uniqueKeynameValidator(EditorComponentInterface $component): \Closure
+  {
+    $current = $component->getKeyname();
+    $id = (string) $component->getId();
+
+    return function (mixed $keyname, ExecutionContextInterface $context) use ($current, $id): void {
+      if (!\is_string($keyname) || '' === $keyname || $keyname === $current)
+      {
+        return;
+      }
+      $used = [] !== $this->entityManager->createQueryBuilder()
+        ->select('component.id AS id')
+        ->from($this->entityManager->getClassMetadata(EditorComponentInterface::class)->getName(), 'component')
+        ->where('component.keyname = :keyname')
+        ->andWhere('component.id != :id')
+        ->setParameter('keyname', $keyname)
+        ->setParameter('id', $id)
+        ->setMaxResults(1)
+        ->getQuery()
+        ->getSingleColumnResult();
+      if ($used)
+      {
+        $context->buildViolation('content_block.editor_component.errors.keyname_used', ['%keyname%' => $keyname])->setTranslationDomain('austral')->addViolation();
+      }
+    };
   }
 
   /**
@@ -946,7 +998,7 @@ class EditorComponentAdmin extends Admin
           'label_position' => 'default',
           'label' => 'content_block.editor_component.fields.field_name',
           'helper' => 'content_block.editor_component.helpers.field_name',
-          'constraints' => [new NotBlank(message: 'errors.required')],
+          'constraints' => [new NotBlank(message: 'errors.required'), new Length(max: self::FIELD_NAME_MAX_LENGTH, maxMessage: 'errors.length.max')],
         ])->setSize(Group::SIZE_COL_7))
         ->add(TextField::create('keyname', [
           'required' => true,
@@ -1078,7 +1130,7 @@ class EditorComponentAdmin extends Admin
       'languages' => fn (): Field => SelectField::create('optionLanguages', $this->codeLanguages(), $this->option('languages', $prefix.'languages', $helper.'languages', static fn (mixed $languages): ?array => CodeType::languages($languages) ?: null, CodeType::languages(...)) + [
         'form_options' => ['multiple' => true],
       ]),
-      'choices' => fn (): Field => TextareaField::create('optionChoices', TextareaField::HEIGHT_MIDDLE, $this->option('choices', $prefix.'choices', $helper.'choices', $this->parseChoices(...), $this->formatChoices(...))),
+      'choices' => fn (): Field => TextareaField::create('optionChoices', TextareaField::HEIGHT_MIDDLE, $this->option('choices', $prefix.'choices', $helper.'choices', $this->parseChoices(...), self::formatChoices(...))),
       'multiple' => fn (): Field => SwitchField::create('optionMultiple', $this->option('multiple', $prefix.'multiple', $helper.'multiple', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)),
       'expanded' => fn (): Field => SwitchField::create('optionExpanded', $this->option('expanded', $prefix.'expanded', $helper.'expanded', static fn (mixed $value): ?bool => $value ? true : null, static fn (mixed $value): bool => (bool) $value)),
       'minMax' => [
@@ -1317,7 +1369,7 @@ class EditorComponentAdmin extends Admin
       // The label above the textarea, as the choices
       $fields[$language] = TextareaField::create("optionChoices_{$language}", TextareaField::HEIGHT_MIDDLE, ['label_position' => 'external'] + $this->translatedOptions('content_block.editor_component.options.choices_translated', $language) + [
         'helper' => 'content_block.editor_component.helpers.choices_translated',
-        'getter' => fn (EditorComponentTypeInterface $field): string => $this->formatChoices($field->getTranslations()[$language]['choices'] ?? []),
+        'getter' => fn (EditorComponentTypeInterface $field): string => self::formatChoices($field->getTranslations()[$language]['choices'] ?? []),
         'setter' => function (EditorComponentTypeInterface $field, mixed $text) use ($language): void {
           $values = array_map('strval', array_keys((array) $field->getOption('choices', [])));
           $labels = array_intersect_key($this->parseChoices($text) ?? [], array_flip($values));
@@ -1405,12 +1457,13 @@ class EditorComponentAdmin extends Admin
 
   /**
    * formatChoices
+   * Choices as the input writes them: "value: label" (or "value" when the label is the value), one by line.
    *
    * @param mixed $choices
    *
    * @return string
    */
-  private function formatChoices(mixed $choices): string
+  public static function formatChoices(mixed $choices): string
   {
     $lines = [];
     foreach (\is_array($choices) ? $choices : [] as $value => $label)
@@ -1586,7 +1639,7 @@ class EditorComponentAdmin extends Admin
       }
       $keyname = (string) $field->getKeyname();
       $level = null === $field->getParent() ? 0 : spl_object_id($field->getParent());
-      if (1 !== preg_match('/^[A-Za-z0-9_-]{1,255}\z/', $keyname))
+      if (1 !== preg_match(self::FIELD_KEYNAME_PATTERN, $keyname))
       {
         $context->addViolation('content_block.editor_component.errors.field_keyname', ['%keyname%' => $keyname]);
       }

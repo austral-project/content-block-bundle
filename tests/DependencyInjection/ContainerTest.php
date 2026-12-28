@@ -56,10 +56,23 @@ use Austral\ContentBlockBundle\Bridge\Mcp\Action\BlocksGetAction;
 use Austral\ContentBlockBundle\Bridge\Mcp\Action\BlocksUpdateAction;
 use Austral\ContentBlockBundle\Bridge\Mcp\Editor\EditorFormLocator;
 use Austral\ContentBlockBundle\Bridge\Mcp\McpBlocksActionProvider;
+use Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelAccess;
+use Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelEditor;
+use Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelErrors;
+use Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelFormData;
+use Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelGuard;
+use Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelReader;
+use Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelSaver;
+use Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelSchema;
+use Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelUsage;
+use Austral\ContentBlockBundle\Bridge\Mcp\Model\ModelValues;
 use Austral\ContentBlockBundle\Bridge\Mcp\Read\BlocksReader;
 use Austral\ContentBlockBundle\Bridge\Mcp\Read\ValueReader;
 use Austral\ContentBlockBundle\Bridge\Mcp\Schema\ValueSchemaFactory;
 use Austral\ContentBlockBundle\Bridge\Mcp\Tool\ComponentsCatalogTool;
+use Austral\ContentBlockBundle\Bridge\Mcp\Tool\ModelCreateTool;
+use Austral\ContentBlockBundle\Bridge\Mcp\Tool\ModelGetTool;
+use Austral\ContentBlockBundle\Bridge\Mcp\Tool\ModelUpdateTool;
 use Austral\ContentBlockBundle\Bridge\Mcp\Write\BlockSettingsWriter;
 use Austral\ContentBlockBundle\Bridge\Mcp\Write\BlocksWriter;
 use Austral\ContentBlockBundle\Bridge\Mcp\Write\EditorErrors;
@@ -539,6 +552,50 @@ final class ContainerTest extends TestCase
     }
     self::assertTrue($with->getDefinition(McpBlocksActionProvider::class)->hasTag('austral.mcp.module_action_provider'));
     self::assertTrue($with->getDefinition(ComponentsCatalogTool::class)->hasTag('austral.mcp.tool'));
+  }
+
+  /**
+   * testTheToolsOfTheModelsAreLoadedOnlyWithTheirOption
+   * The MCP tools of the component models only with the option austral_content_block.mcp.models (false by default),
+   * with mcp-bundle and admin-bundle; tagged for mcp-bundle, every service private and explicit.
+   *
+   * @return void
+   */
+  public function testTheToolsOfTheModelsAreLoadedOnlyWithTheirOption(): void
+  {
+    $services = [
+      ModelGetTool::class, ModelCreateTool::class, ModelUpdateTool::class, ModelAccess::class, ModelReader::class, ModelSchema::class, ModelEditor::class,
+      ModelValues::class, ModelUsage::class, ModelGuard::class, ModelSaver::class, ModelFormData::class, ModelErrors::class,
+    ];
+    $option = [['entities' => ContentBlockKit::ENTITIES, 'mcp' => ['models' => true]]];
+    foreach ([self::loadExtension(withAdmin: true, withMcp: true), self::loadExtension($option, withAdmin: true), self::loadExtension($option, withMcp: true)] as $without)
+    {
+      foreach ($services as $id)
+      {
+        self::assertFalse($without->hasDefinition($id), $id);
+      }
+    }
+
+    $withoutOption = self::loadExtension(withAdmin: true, withMcp: true);
+    $with = self::loadExtension($option, withAdmin: true, withMcp: true);
+    self::assertSame($services, array_values(array_diff(array_keys($with->getDefinitions()), array_keys($withoutOption->getDefinitions()))), 'Only the services of the tools of the models.');
+    foreach ($services as $id)
+    {
+      $definition = $with->getDefinition($id);
+      self::assertFalse($definition->isPublic(), $id);
+      self::assertFalse($definition->isAutowired(), $id);
+      self::assertFalse($definition->isAutoconfigured(), $id);
+      self::assertFalse($definition->hasTag('kernel.reset'), $id);
+      foreach (new \ReflectionClass($id)->getProperties() as $property)
+      {
+        self::assertTrue($property->isReadOnly() || $property->isStatic(), \sprintf('%s::$%s', $id, $property->getName()));
+      }
+    }
+    foreach ([ModelGetTool::class, ModelCreateTool::class, ModelUpdateTool::class] as $tool)
+    {
+      self::assertTrue($with->getDefinition($tool)->hasTag('austral.mcp.tool'), $tool);
+    }
+    self::assertFalse(self::loadExtension(withAdmin: true, withMcp: true)->hasDefinition(ModelGetTool::class), 'Disabled by default.');
   }
 
   /**

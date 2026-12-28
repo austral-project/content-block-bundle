@@ -225,6 +225,16 @@ class Configuration implements ConfigurationInterface
             ->end()
           ->end()
         ->end()
+        ->arrayNode('mcp')
+          ->info('MCP tools of the AI (with mcp-bundle and admin-bundle)')
+          ->addDefaultsIfNotSet()
+          ->children()
+            ->booleanNode('models')
+              ->info('The tools of the component models: content_block_model_get, content_block_model_create and content_block_model_update, with the rights of the module of the components')
+              ->defaultFalse()
+            ->end()
+          ->end()
+        ->end()
       ->end();
 
     return $treeBuilder;

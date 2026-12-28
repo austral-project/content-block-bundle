@@ -66,6 +66,7 @@ final class ConfigurationTest extends TestCase
       'preview' => ['build' => null, 'entries' => [], 'scripts' => false],
       'embed' => ['allowed_hosts' => ['www.youtube.com', 'youtube.com', 'youtu.be', 'www.youtube-nocookie.com', 'youtube-nocookie.com', 'vimeo.com', 'player.vimeo.com', 'www.google.com', 'www.openstreetmap.org']],
       'wysiwyg' => ['sanitizer' => null],
+      'mcp' => ['models' => false],
     ], self::process([]));
   }
 
@@ -336,6 +337,7 @@ final class ConfigurationTest extends TestCase
       'layout_max_depth' => 1,
       'cache' => ['enabled' => true],
       'embed' => ['allowed_hosts' => ['maps.example.com', 'WWW.Example.org']],
+      'mcp' => ['models' => true],
     ]]);
 
     self::assertSame('App\Entity\Block', $config['entities']['component']);
@@ -343,6 +345,7 @@ final class ConfigurationTest extends TestCase
     self::assertSame(1, $config['layout_max_depth']);
     self::assertTrue($config['cache']['enabled']);
     self::assertSame(['maps.example.com', 'WWW.Example.org'], $config['embed']['allowed_hosts'], 'The hosts of the project replace the default ones.');
+    self::assertTrue($config['mcp']['models']);
   }
 
   /**
@@ -388,6 +391,8 @@ final class ConfigurationTest extends TestCase
     yield 'maximum 0' => [['areas' => ['Page' => ['hero' => ['max' => 0]]]], 'The value 0 is too small for path "austral_content_block.areas.Page.hero.max"'];
     yield 'owner not a classname' => [['areas' => ['App\\Entity\\Page' => ['sidebar']]], 'The keys of "austral_content_block.areas" are short classnames'];
     yield 'unknown option' => [['unknown' => true], 'Unrecognized option "unknown" under "austral_content_block"'];
+    yield 'tools of the models not a boolean' => [['mcp' => ['models' => 'yes']], 'Invalid type for path "austral_content_block.mcp.models"'];
+    yield 'unknown MCP option' => [['mcp' => ['blocks' => true]], 'Unrecognized option "blocks" under "austral_content_block.mcp"'];
   }
 
   /**

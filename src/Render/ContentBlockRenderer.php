@@ -128,21 +128,28 @@ class ContentBlockRenderer implements ResetInterface
     {
       return '';
     }
-    $candidates = $this->ownerResolver->candidates($object);
-    if ([] === $candidates)
-    {
-      return '';
-    }
-    $context = $this->context($options, $candidates[0]->getContentBlockChannel(), $object);
-    $load = fn (array $owners): array => $this->componentLoader->load(array_values($owners), [$area], $context->locale);
-    $trees = $this->cacheOf($context)->trees($candidates, $area, $context->locale, $load);
-    $chosen = $this->ownerResolver->choose($candidates, $trees, $area);
-    if (null === $chosen)
-    {
-      return '';
-    }
+    $chosen = $this->chooseTree($object, $area, $options);
 
-    return $this->renderTree($chosen['tree'], $context->withOwner($chosen['owner']));
+    return null !== $chosen ? $this->renderTree($chosen['tree'], $chosen['context']) : '';
+  }
+
+  /**
+   * normalizeObject
+   * The blocks of an area of an object as an array (API), with the same owner as renderObject() (see OwnerResolver
+   * for the masters and their translations): normalize() of its tree on the channel of the options. Null when the
+   * object has no owner of blocks or no tree for the area.
+   *
+   * @param object               $object
+   * @param string               $area
+   * @param array<string, mixed> $options channel (a json channel; the channel of the owner by default), locale, extra
+   *
+   * @return array{area: string, blocks: list<array<string, mixed>>}|null
+   */
+  public function normalizeObject(object $object, string $area = ComponentsInterface::DEFAULT_AREA, array $options = []): ?array
+  {
+    $chosen = $this->chooseTree($object, $area, $options);
+
+    return null !== $chosen ? $this->normalize($chosen['tree'], $chosen['context']) : null;
   }
 
   /**
@@ -296,6 +303,37 @@ class ContentBlockRenderer implements ResetInterface
     $blocks = array_map(fn (Block $block): Block => $this->linkResolver->resolveBlock($block), $tree->blocks);
 
     return ['area' => $tree->area, 'blocks' => $this->normalizeBlocks($blocks, $context)];
+  }
+
+  /**
+   * chooseTree
+   * The tree of an area of an object and the context of its render: the owner chosen among the candidates of the
+   * object (OwnerResolver), the trees from the cache of the context; null when the object has no owner of blocks or no
+   * tree for the area.
+   *
+   * @param object               $object
+   * @param string               $area
+   * @param array<string, mixed> $options channel, locale, extra, cache
+   *
+   * @return array{tree: ContentBlockTree, context: RenderContext}|null
+   */
+  private function chooseTree(object $object, string $area, array $options): ?array
+  {
+    $candidates = $this->ownerResolver->candidates($object);
+    if ([] === $candidates)
+    {
+      return null;
+    }
+    $context = $this->context($options, $candidates[0]->getContentBlockChannel(), $object);
+    $load = fn (array $owners): array => $this->componentLoader->load(array_values($owners), [$area], $context->locale);
+    $trees = $this->cacheOf($context)->trees($candidates, $area, $context->locale, $load);
+    $chosen = $this->ownerResolver->choose($candidates, $trees, $area);
+    if (null === $chosen)
+    {
+      return null;
+    }
+
+    return ['tree' => $chosen['tree'], 'context' => $context->withOwner($chosen['owner'])];
   }
 
   /**

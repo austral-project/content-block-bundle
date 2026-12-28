@@ -487,6 +487,54 @@ final class ModulesTest extends AdminTestCase
   }
 
   /**
+   * testTheKeynameIsUnique
+   * A keyname typed that is the keyname of another component is refused (an error of the field keyname), at the
+   * creation and at the modification; the keyname of the component itself is accepted; an empty keyname is made from
+   * the name.
+   *
+   * @return void
+   */
+  public function testTheKeynameIsUnique(): void
+  {
+    $this->login('root');
+    $edit = function (string $id, string $keyname): Response {
+      $url = "/austral-admin/content-block/editor/{$id}/edit";
+      $form = self::html($this->request('GET', $url))->querySelector('form#austral-admin-form');
+      self::assertNotNull($form);
+      $values = [];
+      foreach (self::formValues($form) as [$input, $value])
+      {
+        $values[] = [$input, 'form[keyname]' === $input ? $keyname : $value];
+      }
+      $values[] = ['_save', ''];
+
+      return $this->request('POST', $url, self::parameters($values));
+    };
+    $used = 'The keyname &quot;text&quot; is the keyname of another component.';
+
+    $response = $this->createComponent('Copy', [], ['form[keyname]' => 'text']);
+    self::assertSame(422, $response->getStatusCode());
+    self::assertStringContainsString($used, (string) $response->getContent());
+    self::assertSame(str_replace('&quot;', '"', $used), trim((string) self::html($response)->querySelector('#form_keyname_errors')?->textContent), 'The error of the field keyname.');
+    self::assertNull($this->doctrine()->getRepository(EditorComponent::class)->findOneBy(['name' => 'Copy']));
+
+    $response = $edit($this->ids['section'], 'text');
+    self::assertSame(422, $response->getStatusCode());
+    self::assertStringContainsString($used, (string) $response->getContent());
+    $this->doctrine()->clear();
+    self::assertSame('section', $this->doctrine()->find(EditorComponent::class, $this->ids['section'])?->getKeyname());
+
+    self::assertSame(302, $edit($this->ids['text'], 'text')->getStatusCode(), 'Its own keyname.');
+    self::assertSame(302, $edit($this->ids['section'], 'section_2')->getStatusCode(), 'A free keyname.');
+    self::assertSame(302, $this->createComponent('Text', [])->getStatusCode(), 'Empty: made from the name.');
+    $this->doctrine()->clear();
+    self::assertSame('section_2', $this->doctrine()->find(EditorComponent::class, $this->ids['section'])?->getKeyname());
+    $keynames = array_map(static fn (EditorComponent $component): ?string => $component->getKeyname(), $this->doctrine()->getRepository(EditorComponent::class)->findBy(['name' => 'Text']));
+    sort($keynames);
+    self::assertSame(['text', 'text-2'], $keynames, 'Not the keyname of another component.');
+  }
+
+  /**
    * testTheTreeOfTheFieldsInTheForm
    * The aside of the field types (design-bundle, hidden until opened) with the types by family; the fields in ONE flat
    * collection, each one with its parent and position (hidden), its type fixed (hidden, shown in its header) and only

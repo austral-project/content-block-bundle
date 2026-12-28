@@ -330,6 +330,40 @@ final class RendererTest extends TestCase
   }
 
   /**
+   * testTheBlocksOfAnObjectAsAnArray
+   * normalizeObject(): the blocks of an area of an object as an array (the API), with the same owner and the same
+   * blocks as renderObject() on a json channel, the links resolved in the tree; null for an object without blocks.
+   *
+   * @return void
+   */
+  public function testTheBlocksOfAnObjectAsAnArray(): void
+  {
+    $this->section->setTemplate('app', 'none');
+    $this->text->setTemplate('app', 'none');
+    $section = $this->block($this->section);
+    $text = $this->block($this->text, $section, position: 1);
+    $this->value($text, 'title', 'Hello');
+    $link = $this->value($text, 'link', 'Contact');
+    $link->setLinkType('internal')->setLinkEntityKey('Page:12');
+    $this->block($this->engine->kit->editorComponent('quote'), $section, position: 2);
+    $rendered = json_decode($this->render(['channel' => 'app']), true, 512, \JSON_THROW_ON_ERROR);
+    $page = $this->engine->kit->doctrine->find(Page::class, $this->page->getId());
+    self::assertInstanceOf(Page::class, $page);
+
+    $normalized = $this->engine->renderer->normalizeObject($page, 'master', ['channel' => 'app']);
+
+    self::assertNotNull($normalized);
+    self::assertSame('master', $normalized['area']);
+    self::assertSame(['text'], array_column($normalized['blocks'][0]['blocks'], 'keyname'), 'The quote has no entry for the channel app.');
+    // The values are the value objects of the blocks, encoded by the caller
+    $decoded = json_decode(json_encode($normalized, \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
+    self::assertIsArray($decoded);
+    self::assertSame('/contact', $decoded['blocks'][0]['blocks'][0]['values']['link']['href'], 'Resolved in the tree.');
+    self::assertSame($rendered, $decoded, 'The same owner and the same blocks as the render of the json channel.');
+    self::assertNull($this->engine->renderer->normalizeObject(new \stdClass(), 'master', ['channel' => 'app']), 'No owner of blocks.');
+  }
+
+  /**
    * testTheDatesOfTheJsonChannel
    * Every date is in ISO 8601 (DATE_ATOM), as the dates of a period, in the rows of a list and the data of a provider.
    *

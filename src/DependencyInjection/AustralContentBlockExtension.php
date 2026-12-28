@@ -97,7 +97,7 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
     $loader->load('services.yaml');
     // Rule of the uploads of the images of the components, merged by entity-file-bundle (EntityFileCompiler)
     $loader->load('austral_entity_file.yaml');
-    $this->loadBridges($container, $loader);
+    $this->loadBridges($container, $loader, true === ($config['mcp']['models'] ?? false));
     $this->previewBuild($container, $config['preview']['build']);
 
     // The field types, the data providers, the providers of the selector of the internal links and the scopes of the
@@ -172,14 +172,16 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
    * The services of the bridges of the bundles that are enabled: domain-bundle, graphic-items-bundle, cache-bundle,
    * admin-bundle (the administration of the content blocks, its field form builders found by their interface; with
    * mcp-bundle, the MCP tools of the blocks), seo-bundle (the JSON-LD of the blocks: FAQ, objects listed by the page;
-   * the parameter austral_content_block.json_ld offers the role JSON-LD of the fields in the admin).
+   * the parameter austral_content_block.json_ld offers the role JSON-LD of the fields in the admin). The tools of the
+   * component models only with the option austral_content_block.mcp.models.
    *
    * @param ContainerBuilder $container
    * @param YamlFileLoader   $loader
+   * @param bool             $mcpModels austral_content_block.mcp.models
    *
    * @return void
    */
-  private function loadBridges(ContainerBuilder $container, YamlFileLoader $loader): void
+  private function loadBridges(ContainerBuilder $container, YamlFileLoader $loader, bool $mcpModels): void
   {
     if ($this->isBundleEnabled($container, 'AustralDomainBundle'))
     {
@@ -218,6 +220,11 @@ class AustralContentBlockExtension extends Extension implements PrependExtension
       if ($this->isBundleEnabled($container, 'AustralMcpBundle'))
       {
         $loader->load('bridge/admin_mcp.yaml');
+        // The tools of the component models, disabled by default
+        if ($mcpModels)
+        {
+          $loader->load('bridge/admin_mcp_models.yaml');
+        }
       }
     }
   }
