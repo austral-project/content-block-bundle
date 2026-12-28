@@ -8,6 +8,7 @@
  */
 
 @use "@austral/design/styles/mixin/flex" as flex;
+@use "@austral/design/styles/config/config" as config;
 @use "@austral/design/styles/config/font" as font;
 
 // -------------------------------------------------------------------
@@ -290,6 +291,50 @@
   cursor: grab;
 }
 
+// The button "⋮" and the menu of the actions of a block (template: the toolbar). Desktop: no button, the menu is the
+// rest of the toolbar (display: contents, the closed toast shown). Mobile (below lg): the toolbar always shown, the
+// handle and the button; the menu a toast, the actions one under the other with their labels.
+.content-block-block-menu-toggle {
+  display: none !important;
+}
+.content-block-block-toolbar-menu.toast-container {
+  @media #{config.$media-desktop-min} {
+    display: contents;
+    visibility: visible;
+    opacity: 1;
+  }
+}
+@media #{config.$media-desktop-max} {
+  .content-block-block-toolbar {
+    opacity: 1;
+  }
+  .content-block-block-menu-toggle {
+    display: inline-flex !important;
+  }
+  .content-block-block-toolbar-menu {
+    --toast-padding: var(--margin-2xs);
+    .button.hide-entitled {
+      @include flex.justify-content(flex-start);
+      aspect-ratio: auto;
+      height: auto;
+      min-height: 3.6rem;
+      padding: 0 var(--margin-xs);
+      .master-content {
+        @include flex.justify-content(flex-start);
+        gap: var(--margin-xs);
+      }
+      .entitled {
+        position: static !important;
+        width: auto !important;
+        height: auto !important;
+        overflow: visible !important;
+        clip: auto !important;
+        white-space: nowrap;
+      }
+    }
+  }
+}
+
 .content-block-values,
 .content-block-row-fields {
   @include flex.display();
@@ -442,6 +487,9 @@
 *[data-content-block-link] {
   .field-row {
     gap: 0;
+    &.field-row-toggle {
+      gap: var(--field-padding);
+    }
   }
   .field-outside {
     padding: 0;

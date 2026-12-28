@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Austral\ContentBlockBundle\Tests\Bridge\Mcp;
 
 use Austral\ContentBlockBundle\Bridge\Mcp\Action\BlocksGetAction;
+use Austral\ContentBlockBundle\Bridge\Mcp\Action\BlocksUpdateAction;
 use Austral\ContentBlockBundle\Bridge\Mcp\McpBlocksActionProvider;
 use Austral\ContentBlockBundle\Bridge\Mcp\Tool\ComponentsCatalogTool;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\User;
@@ -34,10 +35,12 @@ final class McpBlocksActionProviderTest extends McpTestCase
     $provider = $this->service(McpBlocksActionProvider::class);
     $definition = new McpModuleDefinition('test', 'test');
 
-    self::assertSame([McpBlocksActionProvider::ACTION_GET], array_keys($provider->getActions($definition, WebPage::class)), 'The entity carries blocks.');
-    self::assertSame([McpBlocksActionProvider::ACTION_GET], array_keys($provider->getActions($definition, Article::class)), 'Its translations carry blocks.');
-    self::assertSame([McpBlocksActionProvider::ACTION_GET], array_keys($provider->getActions($definition, Product::class)), 'Both.');
+    $actions = [McpBlocksActionProvider::ACTION_GET, McpBlocksActionProvider::ACTION_UPDATE];
+    self::assertSame($actions, array_keys($provider->getActions($definition, WebPage::class)), 'The entity carries blocks.');
+    self::assertSame($actions, array_keys($provider->getActions($definition, Article::class)), 'Its translations carry blocks.');
+    self::assertSame($actions, array_keys($provider->getActions($definition, Product::class)), 'Both.');
     self::assertInstanceOf(BlocksGetAction::class, $provider->getActions($definition, WebPage::class)[McpBlocksActionProvider::ACTION_GET]);
+    self::assertInstanceOf(BlocksUpdateAction::class, $provider->getActions($definition, WebPage::class)[McpBlocksActionProvider::ACTION_UPDATE]);
     self::assertSame([], $provider->getActions($definition, User::class), 'A module without blocks: no tool.');
     self::assertSame([], $provider->getActions($definition, \stdClass::class), 'A class that is not an entity.');
   }
@@ -47,7 +50,7 @@ final class McpBlocksActionProviderTest extends McpTestCase
     $services = Yaml::parseFile(\dirname(__DIR__, 3).'/config/bridge/admin_mcp.yaml', Yaml::PARSE_CUSTOM_TAGS);
     self::assertIsArray($services);
     $ids = array_map('strval', array_keys((array) $services['services']));
-    self::assertCount(7, $ids);
+    self::assertCount(13, $ids);
     foreach ($ids as $id)
     {
       self::assertTrue(static::getContainer()->has($id), $id);

@@ -86,6 +86,11 @@ final class ValueSchemaFactory
   public const string TYPE_BUTTON = 'button';
 
   /**
+   * Start of an internal link in the HTML of a wysiwyg: #INTERNAL_LINK_<Class>:<id>#.
+   */
+  public const string INTERNAL_LINK = '#INTERNAL_LINK_';
+
+  /**
    * Characters of a text typed by the administrators (a name, a label, a help) given to the AI, at most.
    */
   public const int TEXT_MAX_LENGTH = 500;
@@ -161,6 +166,39 @@ final class ValueSchemaFactory
     usort($children, static fn (EditorComponentTypeInterface $a, EditorComponentTypeInterface $b): int => $a->getPosition() <=> $b->getPosition());
 
     return $children;
+  }
+
+  /**
+   * isRows
+   * A list or a group: its value is its rows.
+   *
+   * @param EditorComponentTypeInterface $field
+   *
+   * @return bool
+   */
+  public function isRows(EditorComponentTypeInterface $field): bool
+  {
+    return \in_array($field->getType(), [ListType::getName(), GroupType::getName()], true);
+  }
+
+  /**
+   * maxRows
+   * The most rows of a list or a group: one for a group; the option max of a list, ContentBlockRowsType::MAX_ROWS
+   * without.
+   *
+   * @param EditorComponentTypeInterface $field
+   *
+   * @return int
+   */
+  public function maxRows(EditorComponentTypeInterface $field): int
+  {
+    if (GroupType::getName() === $field->getType())
+    {
+      return 1;
+    }
+    $max = $field->getOption('max');
+
+    return \is_int($max) && $max > 0 ? min($max, ContentBlockRowsType::MAX_ROWS) : ContentBlockRowsType::MAX_ROWS;
   }
 
   /**
@@ -289,7 +327,7 @@ final class ValueSchemaFactory
         'required' => ['values'],
         'additionalProperties' => false,
       ],
-      'maxItems' => $group ? 1 : $this->maxRows($field),
+      'maxItems' => $this->maxRows($field),
     ];
   }
 
@@ -417,20 +455,5 @@ final class ValueSchemaFactory
     }
 
     return $schema;
-  }
-
-  /**
-   * maxRows
-   * The most rows of a list: its option max, ContentBlockRowsType::MAX_ROWS without.
-   *
-   * @param EditorComponentTypeInterface $field
-   *
-   * @return int
-   */
-  private function maxRows(EditorComponentTypeInterface $field): int
-  {
-    $max = $field->getOption('max');
-
-    return \is_int($max) && $max > 0 ? min($max, ContentBlockRowsType::MAX_ROWS) : ContentBlockRowsType::MAX_ROWS;
   }
 }

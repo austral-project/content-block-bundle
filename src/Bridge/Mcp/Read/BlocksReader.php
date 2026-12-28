@@ -142,9 +142,9 @@ final class BlocksReader
       'anchor' => $this->text(ContentBlockBlockType::input($form, ContentBlockBlockType::ANCHOR)),
       'cssClass' => $this->text(ContentBlockBlockType::input($form, ContentBlockBlockType::CSS_CLASS)),
     ];
-    if (null !== $editorComponent)
+    $values = $this->values->blockValues($form, $block, $request);
+    if (null !== $values)
     {
-      $values = $form->has(ContentBlockBlockType::VALUES) ? $this->values->values($form->get(ContentBlockBlockType::VALUES), array_values($editorComponent->getRootFields()), $request) : [];
       $output['values'] = [] !== $values ? $values : new \stdClass();
     }
     if (null !== $editorComponent && $block->isLayout())

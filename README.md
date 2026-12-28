@@ -847,14 +847,15 @@ The editor of the blocks and the tree of the fields of a component have a script
 
 ## MCP tools (mcp-bundle)
 
-With [austral/mcp-bundle](https://github.com/austral-project/mcp-bundle) and admin-bundle, the AI of the user reads the blocks through the MCP server of the site (`src/Bridge/Mcp/`, `config/bridge/admin_mcp.yaml`, loaded when `AustralMcpBundle` and `AustralAdminBundle` are registered). The blocks are read through the editor of the admin (the form of the module, `FormPage::createForm()`): the same blocks, the same rules of placement, the same rights.
+With [austral/mcp-bundle](https://github.com/austral-project/mcp-bundle) and admin-bundle, the AI of the user reads and changes the blocks through the MCP server of the site (`src/Bridge/Mcp/`, `config/bridge/admin_mcp.yaml`, loaded when `AustralMcpBundle` and `AustralAdminBundle` are registered). The blocks are read and changed through the editor of the admin (the form of the module, `FormPage::createForm()`): the same blocks, the same rules of placement and validation, the same save and cache, the same rights.
 
 | Tool | What it does | Right |
 |---|---|---|
 | `content_block_components` | The catalogue, in two levels (see below). Read only. | `ROLE_ADMIN_ACCESS` |
 | `<module>_blocks_get` | The blocks of an area of an entity (`id`, `area`, `language` for a translated module). Read only. | `list` of the module, its rights by object |
+| `<module>_blocks_update` | Changes the blocks of an area of an entity by operations (`id`, `area`, `language`, `operations`), all or nothing. | `edit` of the module, its rights by object, scope `mcp:write` |
 
-`<module>_blocks_get` is given by `Bridge\Mcp\McpBlocksActionProvider` (a `McpModuleActionProviderInterface` of mcp-bundle) to the MCP modules (`austral_mcp.modules`) whose entities carry blocks (`ComponentsInterface`), or whose translations carry them, and whose form has at least one editor of blocks (`ContentBlockField`). The values of `area` are the areas of the form (`master` by default), less the ones the MCP module excludes:
+`<module>_blocks_get` and `<module>_blocks_update` are given by `Bridge\Mcp\McpBlocksActionProvider` (a `McpModuleActionProviderInterface` of mcp-bundle) to the MCP modules (`austral_mcp.modules`) whose entities carry blocks (`ComponentsInterface`), or whose translations carry them, and whose form has at least one editor of blocks (`ContentBlockField`). The values of `area` are the areas of the form (`master` by default), less the ones the MCP module excludes:
 
 ```yaml
 austral_mcp:
@@ -862,16 +863,17 @@ austral_mcp:
     pages:
       admin_module: pages
       fields:
-        exclude: [contentBlocks_footer]   # the area "footer" is neither offered nor read
+        exclude: [contentBlocks_footer]   # the area "footer" is neither offered, read nor changed
     news:
       admin_module: news
       extra_actions:
         blocks_get: false                 # no tool news_blocks_get
+        blocks_update: false              # no tool news_blocks_update
 ```
 
-Without area left, the module has no tool. `actions: { get: false }` removes `<module>_get` only, never `<module>_blocks_get`.
+Without area left, the module has no tool. `actions: { get: false }` removes `<module>_get` only, never `<module>_blocks_get`; `actions: { update: false }` removes `<module>_update` only, never `<module>_blocks_update`.
 
-Errors (translated for the AI): `content_block.mcp.errors.unknown_area` (an area that is not one of the tool, with its areas), `content_block.mcp.errors.no_blocks` (an area whose editor has no owner of blocks for the entity), `mcp.errors.not_found` (an unknown id, or an entity refused by the rights by object), `mcp.errors.language_unavailable` and `mcp.errors.no_translation` (a translated entity), `content_block.mcp.errors.unknown_components` (`content_block_components`: a keyname that is not an enabled component).
+Errors (translated for the AI): `content_block.mcp.errors.unknown_area` (an area that is not one of the tool, with its areas), `content_block.mcp.errors.no_blocks` (an area whose editor has no owner of blocks for the entity), `mcp.errors.not_found` (an unknown id, or an entity refused by the rights by object: `list` to read, `edit` to change), `mcp.errors.language_unavailable` and `mcp.errors.no_translation` (a translated entity), `content_block.mcp.errors.unknown_components` (`content_block_components`: a keyname that is not an enabled component), `content_block.mcp.errors.operations` (`<module>_blocks_update`: nothing saved, the errors in the details, see [Changing the blocks](#changing-the-blocks)).
 
 ### Format of the blocks
 
@@ -904,7 +906,7 @@ The result of `<module>_blocks_get`:
   ],
   "allowed": [
     {"parent": null, "slot": null, "components": ["section"], "libraries": []},
-    {"parent": "0193…a1", "slot": null, "components": ["cards", "text"], "libraries": ["footer"]}
+    {"parent": "0193…a1", "slot": null, "components": ["cards", "columns", "text"], "libraries": ["footer"]}
   ]
 }
 ```
@@ -923,7 +925,66 @@ The result of `<module>_blocks_get`:
   - the other types: their inputs as strings, numbers or booleans (a date in the format given by the schema of the field, a choice by its value).
 - **Allowed**: what can be added at each place of the area, by `parent` (`null` for the first level) and `slot`: the keynames of the `components` and of the `libraries` allowed by the placement rules of the editor; `max` for the maximum of containers of the first level of a limited area.
 
-This format is the one of the values sent to change the blocks: the JSON Schema of the value of each field is given by the detail of `content_block_components` (`Bridge\Mcp\Schema\ValueSchemaFactory`, read from the form of the value with `FieldSchemaFactory` of mcp-bundle). For an image or a file, the URL read keeps the file (the alternative text of an image can be changed alone, or stay `null`), the public URL in `https` of another file replaces it (a new image needs its alternative text), and `null` removes it.
+This format is the one of the values sent to change the blocks (`<module>_blocks_update`): the JSON Schema of the value of each field is given by the detail of `content_block_components` (`Bridge\Mcp\Schema\ValueSchemaFactory`, read from the form of the value with `FieldSchemaFactory` of mcp-bundle). For an image or a file, the URL read keeps the file (the alternative text of an image can be changed alone, or stay `null`), the public URL in `https` of another file replaces it (a new image needs its alternative text), and `null` re### Changing the blocks
+
+`<module>_blocks_update` changes the blocks of an area by `operations`, applied in their order (50 at most, see the limits below), in the format read by `<module>_blocks_get`: read the blocks, send only what changes.
+
+```json
+{
+  "id": "0193…", "area": "master",
+  "operations": [
+    {"op": "add", "component": "text", "parent": "0193…a1", "index": 0, "variant": "dark",
+     "styles": {"align": {"base": "center", "lg": "left"}},
+     "values": {"title": {"tag": "h2", "content": "Hello"}, "body": "<p>See <a href=\"#INTERNAL_LINK_Page:12#\">the page</a></p>"}},
+    {"op": "add", "library": "footer", "parent": "0193…a1"},
+    {"op": "add", "component": "columns", "parent": "0193…a1",
+     "slots": {"left": [{"component": "text", "values": {"title": {"content": "In the left column"}}}]}},
+    {"op": "add", "component": "text", "parent": "@2", "slot": "right", "values": {"title": {"content": "In the right column"}}},
+    {"op": "update", "id": "0193…c3", "enabled": false, "values": {"items": [
+      {"row": 1, "values": {"label": "Second, now first"}},
+      {"values": {"label": "New", "picture": {"url": "https://media.austral.test/new.jpg", "alt": "A new card"}}}
+    ]}},
+    {"op": "move", "id": "0193…b2", "parent": "0193…a1", "index": 2},
+    {"op": "duplicate", "id": "0193…a1"},
+    {"op": "remove", "id": "0193…d4"}
+  ]
+}
+```
+
+Each operation is an object with `op` and the properties of its operation (the input schema of the tool: one object, `op` among the operations, the properties of all of them, `id` required except for `add`, `parent` required for `move`). A property that is not one of the operation is refused (`content_block.mcp.errors.property`):
+
+| Operation | Properties | What it does |
+|---|---|---|
+| `add` | `component` or `library` (keyname, one of them), `parent`, `slot`, `index`, the settings and `values` of `update`, `blocks` and `slots` (blocks added inside it) | A new block, from the prototype of the editor, at a place allowed by `allowed`. |
+| `update` | `id`, `enabled`, `variant`, `styles`, `anchor`, `cssClass`, `values` (and `component`, `library`, `fixed`, read only) | Only the properties sent; in `values`, only the fields sent. |
+| `move` | `id`, `parent` (required, `null` for the first level), `slot`, `index` | The block and its blocks, to another place. |
+| `duplicate` | `id`, `parent`, `slot`, `index` | A copy of the block and of its blocks, their values (the files too): after it by default. |
+| `remove` | `id` | The block and its blocks. |
+
+- **Blocks**: by their `id` (as read), or `"@<n>"`, the block added or duplicated by the operation `n` of the call (from 0: `"parent": "@2"`). A block added or duplicated by the call can be changed, moved, duplicated or removed by the next operations; a duplicate of a block of the call copies its values as they are then, the files given by URL included (imported for each block). The container added by the area (`fixed: true`) is never removed, moved nor duplicated (its settings and values can change); `fixed`, `component` and `library` of an existing block can be sent as read, never changed (`content_block.mcp.errors.model_read_only`). There is no operation `disable`: `update` with `"enabled": false`.
+- **Places**: a place is a container (`slot: null`) or a layout block and one of its slots (`slot` required; `null` for a container and the first level). The placement rules of the editor are checked at each operation (`add`, `move`, `duplicate`), as by `allowed`. `index` from 0 (after the container added by the area) to the number of blocks of the place, at the end by default; another index is refused (`content_block.mcp.errors.index`). A block is never placed into itself or into one of its blocks.
+- **A block as read**: a block of `<module>_blocks_get` can be sent again as an `add`, with its `blocks` (a container) and its `slots` (a layout block) added with it; in a new block, `id` is ignored, so is `row` (each row is a new row), and the children have no `op`, `parent`, `slot` nor `index`. Its files are imported again from their URL, as any other URL: the URL of a file of the site can be refused (a local address, refused by `RemoteFileImporter`; a private file, not downloadable by its URL). To copy a block with its files, private documents included, use `duplicate`: the files are copied on the server (`EditorSaver`).
+- **Limits** (given in the description of the tool), so that a call stays short and small:
+  - 50 operations by call (`BlocksUpdateAction::MAX_OPERATIONS`, `content_block.mcp.errors.operations_max`);
+  - 256 KiB of text by call (`BlocksUpdateAction::MAX_TEXT_BYTES`: the bytes of the strings of the operations, the HTML of the wysiwyg values included), checked before anything is read or cleaned (`content_block.mcp.errors.text_max`);
+  - an area has 300 blocks at most once the operations are applied (`BlocksWriter::MAX_BLOCKS`, its nested blocks counted): an `add` or a `duplicate` beyond is refused before the block is made (`content_block.mcp.errors.blocks_max`);
+  - 500 rows of lists and groups by call (`EditorChanges::MAX_ROWS`), the rows sent, the rows of the rows and the rows copied by a `duplicate`, counted before the form of each row is made (`content_block.mcp.errors.rows_total`); a list has 200 rows at most (`ContentBlockRowsType::MAX_ROWS`, or its option `max`);
+  - 20 files imported by call (`EditorChanges::MAX_IMPORTS`, `content_block.mcp.errors.imports_max`).
+- **Settings**: `variant` a keyname of the component (`null`: its default variant); `styles` by axis, a value (`{"align": "left"}`), `null` (the default value of the axis) or the values by breakpoint (`{"align": {"base": "left", "lg": "center"}}`, `base` required); the axes not sent keep their value.
+- **Values**: by keyname of field, in the format read; a field whose value is the one read is not changed.
+  - list and group: the rows sent replace the rows, in their order: `row` for an existing row (its values not sent are kept), no `row` for a new row; the rows of a list not sent are removed;
+  - image `{"url", "alt"}` and file `{"url"}`: the URL read keeps the file (the alternative text can change alone); another URL in `https`, of a picture for an image, of a file of a type accepted by the field for a file (documents included), is imported by `RemoteFileImporter` of entity-file-bundle (its checks of the address, the type and the size; the types it never imports: HTML, SVG, scripts, executables); a new image needs `alt`; `null` removes the file (refused for a required file);
+  - object, objects, the internal link of a button (`linkEntityKey`) and the links of a wysiwyg (`#INTERNAL_LINK_<Class>:<id>#`, short classname): an enabled entity of a target of the objects, or of the links, that the user may choose in the admin (the scopes of the targets, `TargetScopeInterface`); an entity that does not exist and an entity that cannot be chosen get the same error (`content_block.mcp.errors.reference_unavailable`); a reference already stored in the value is kept as it is, without check;
+  - wysiwyg: the HTML is cleaned on the server (`WysiwygSanitizer` of mcp-bundle, then the one of the type), and its internal links are checked on the HTML as it is stored: written otherwise than `#INTERNAL_LINK_<Class>:<id>#` (a full classname, `::`), it is refused (`content_block.mcp.errors.internal_link`);
+  - phone number (a field `phone`, the `linkPhone` of a button): its international number (`phoneFull`) is found again from the number sent (`+` or `00` and the country code), else from the country code of the former number.
+- **Files**: the files given by URL are imported once the operations are valid, before the validation of the editor: a required image sent with its block is there when the block is validated (an `add` of a block with a required image sends it in the same call; without it, the block is refused on the field). The files imported for a call that is not saved (a validation that fails, a save that fails) are removed by entity-file-bundle at the end of the request (`PendingFileRegistry`).
+- **Rules**: the operations are one submission of the editor of the form of the module (method `PATCH`, without CSRF token), with every block of the area: the rules of the editor (placement: accepts, restrictions, limits of the area; anchor and CSS class; required values; the constraints of the forms of the values), the events of form-bundle and of the admin, `EditorSaver` and the cache, as in the admin. A block saved for the first time by the tool is normalised as by the admin (its default variant, the positions from 0, the values of its slot groups).
+- **All or nothing**: an error, and nothing is saved: `content_block.mcp.errors.operations`, with the errors in the details, `{"errors": [{"operation": <index> | null, "op": "update" | null, "block": "<id>" | null, "field": "items[1].label" | null, "message": "…"}]}`: `operation` and `op` name the operation that changed the block (`null` for a block not changed by the call), `block` is `null` for a new block (its operation names it), `field` the path of the field in `values` (`null` for the block; `blocks[0].`, `slots.left[0].` before the path of a block added inside another). The errors of the operations (an unknown block, a place, a variant, a reference…) stop the call before any submission; then the refusal of the import of a file (its reason only); then the errors of the validation of the editor. When the save fails, the EntityManager is cleared (a later flush of the request saves nothing of the call) and the services that keep entities are reset (`EditorStateFactory`, `TargetEntities`, `RestrictionChoices`, `ObjectResolver`): a next call of the same request works.
+- **Result**: as `<module>_blocks_get` (the blocks read again, `allowed`), with `operations`: `[{"op": "add", "id": "<id of the new block>"}, …]`, the id of the block of each operation as saved (the copy for `duplicate`, `null` for a block added and removed by the call), to be used by the next calls.
+
+The tool needs the right `edit` of the module and on the entity (the rights by object of the module), and the scope `mcp:write` of an OAuth token. The areas excluded by the MCP module are refused.
+
+ refused.
 
 ### Catalogue of the components
 

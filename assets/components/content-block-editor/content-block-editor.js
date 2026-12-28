@@ -127,6 +127,11 @@ export default class ContentBlockEditor extends abstractComponent {
       return;
     }
     const block = button.closest("[data-content-block-block]");
+    // An action of the menu of a block (mobile, a toast): the menu is closed
+    const menu = button.closest(".content-block-block-toolbar-menu");
+    if (menu) {
+      DomEventManager.dispatch("component::action.close", {}, menu);
+    }
     // The title of the card of a block opens and closes it: the component collapse of design-bundle
     if (button.hasAttribute("data-content-block-add")) {
       // Not to the document: the Aside would close at once (click outside)

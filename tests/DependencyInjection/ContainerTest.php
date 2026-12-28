@@ -53,12 +53,18 @@ use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemFieldFormBuilder;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemPicto;
 use Austral\ContentBlockBundle\Bridge\GraphicItems\GraphicItemType;
 use Austral\ContentBlockBundle\Bridge\Mcp\Action\BlocksGetAction;
+use Austral\ContentBlockBundle\Bridge\Mcp\Action\BlocksUpdateAction;
 use Austral\ContentBlockBundle\Bridge\Mcp\Editor\EditorFormLocator;
 use Austral\ContentBlockBundle\Bridge\Mcp\McpBlocksActionProvider;
 use Austral\ContentBlockBundle\Bridge\Mcp\Read\BlocksReader;
 use Austral\ContentBlockBundle\Bridge\Mcp\Read\ValueReader;
 use Austral\ContentBlockBundle\Bridge\Mcp\Schema\ValueSchemaFactory;
 use Austral\ContentBlockBundle\Bridge\Mcp\Tool\ComponentsCatalogTool;
+use Austral\ContentBlockBundle\Bridge\Mcp\Write\BlockSettingsWriter;
+use Austral\ContentBlockBundle\Bridge\Mcp\Write\BlocksWriter;
+use Austral\ContentBlockBundle\Bridge\Mcp\Write\EditorErrors;
+use Austral\ContentBlockBundle\Bridge\Mcp\Write\TargetReferences;
+use Austral\ContentBlockBundle\Bridge\Mcp\Write\ValueWriter;
 use Austral\ContentBlockBundle\Bridge\Seo\ContentBlockFaqPageType;
 use Austral\ContentBlockBundle\Bridge\Seo\ContentBlockItemListResolver;
 use Austral\ContentBlockBundle\Bridge\Seo\ContentBlockJsonLdReader;
@@ -509,7 +515,10 @@ final class ContainerTest extends TestCase
    */
   public function testTheMcpBridgeIsLoadedOnlyWithMcpBundleAndAdminBundle(): void
   {
-    $services = [McpBlocksActionProvider::class, BlocksGetAction::class, ComponentsCatalogTool::class, EditorFormLocator::class, BlocksReader::class, ValueReader::class, ValueSchemaFactory::class];
+    $services = [
+      McpBlocksActionProvider::class, BlocksGetAction::class, BlocksUpdateAction::class, ComponentsCatalogTool::class, EditorFormLocator::class, BlocksReader::class, ValueReader::class,
+      ValueSchemaFactory::class, BlocksWriter::class, BlockSettingsWriter::class, ValueWriter::class, TargetReferences::class, EditorErrors::class,
+    ];
     foreach ([self::loadExtension(), self::loadExtension(withAdmin: true), self::loadExtension(withMcp: true)] as $without)
     {
       foreach ($services as $id)

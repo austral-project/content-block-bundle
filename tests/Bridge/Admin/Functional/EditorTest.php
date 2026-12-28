@@ -1380,6 +1380,16 @@ final class EditorTest extends AdminTestCase
     self::assertNotEmpty($delete?->getAttribute('data-confirm'), 'The deletion confirmed by the component confirm of design-bundle.');
     self::assertSame('tertiary', $delete?->getAttribute('data-confirm-color'));
     self::assertSame('true', $toolbar->querySelector('[data-content-block-enable]')?->getAttribute('aria-pressed'));
+    // Mobile: the handle and a button "⋮" in the toolbar, the other actions in its menu (a toast; the rest of the
+    // toolbar on the desktop)
+    $menu = $toolbar->querySelector('.content-block-block-toolbar-menu[data-toast]');
+    self::assertNotNull($menu);
+    self::assertSame('#'.$menu->getAttribute('id'), $toolbar->querySelector('button.content-block-block-menu-toggle')?->getAttribute('data-toast-container'));
+    self::assertNull($menu->querySelector('[data-content-block-handle]'), 'The handle out of the menu.');
+    foreach (['data-content-block-move', 'data-content-block-duplicate', 'data-content-block-enable', 'data-content-block-settings-open', 'data-content-block-delete'] as $attribute)
+    {
+      self::assertNotNull($menu->querySelector('button['.$attribute.']'), $attribute.' in the menu.');
+    }
     // The button "+" between two blocks: a prototype of the page; the preview: a modal of design-bundle
     self::assertNotNull($editor->querySelector('template[data-content-block-insert-prototype]'));
     $preview = $editor->querySelector('[data-content-block-preview-modal]');

@@ -2,10 +2,12 @@
 # AustralAdminBundle are enabled (AustralContentBlockExtension): the blocks are read through the editor of the admin.
 services:
 
-  ##### The tool <module>_blocks_get of the MCP modules whose entities carry blocks (tag of mcp-bundle)
+  ##### The tools <module>_blocks_get and <module>_blocks_update of the MCP modules whose entities carry blocks (tag of
+  ##### mcp-bundle)
   Austral\ContentBlockBundle\Bridge\Mcp\McpBlocksActionProvider:
     arguments:
       $getAction:     '@Austral\ContentBlockBundle\Bridge\Mcp\Action\BlocksGetAction'
+      $updateAction:  '@Austral\ContentBlockBundle\Bridge\Mcp\Action\BlocksUpdateAction'
       $entityManager: '@doctrine.orm.entity_manager'
     tags:
       - { name: austral.mcp.module_action_provider }
@@ -17,6 +19,27 @@ services:
       $editors:    '@Austral\ContentBlockBundle\Bridge\Mcp\Editor\EditorFormLocator'
       $reader:     '@Austral\ContentBlockBundle\Bridge\Mcp\Read\BlocksReader'
       $translator: '@Austral\McpBundle\Translation\McpTranslator'
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Action\BlocksUpdateAction:
+    arguments:
+      $entities:      '@Austral\McpBundle\Module\ModuleEntities'
+      $language:      '@Austral\McpBundle\Module\EntityLanguage'
+      $editors:       '@Austral\ContentBlockBundle\Bridge\Mcp\Editor\EditorFormLocator'
+      $reader:        '@Austral\ContentBlockBundle\Bridge\Mcp\Read\BlocksReader'
+      $writer:        '@Austral\ContentBlockBundle\Bridge\Mcp\Write\BlocksWriter'
+      $errors:        '@Austral\ContentBlockBundle\Bridge\Mcp\Write\EditorErrors'
+      # The events of form-bundle (the files of entity-file-bundle), as the admin
+      $formHandler:   '@Austral\FormBundle\Handler\FormHandler'
+      $importer:      '@austral.entity_file.remote_file_importer'
+      $entityManager: '@doctrine.orm.entity_manager'
+      $translator:    '@Austral\McpBundle\Translation\McpTranslator'
+      $logger:        '@?logger'
+      # Reset after a failure (the EntityManager is cleared): the services of the request that keep entities
+      $resettables:
+        - '@Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorStateFactory'
+        - '@Austral\ContentBlockBundle\Target\TargetEntities'
+        - '@Austral\ContentBlockBundle\Bridge\Admin\Restriction\RestrictionChoices'
+        - '@Austral\ContentBlockBundle\Object\ObjectResolver'
 
   ##### The tool content_block_components: the catalogue of the components, summary or detail (tag of mcp-bundle)
   Austral\ContentBlockBundle\Bridge\Mcp\Tool\ComponentsCatalogTool:
@@ -61,3 +84,37 @@ services:
       $formFactory:  '@form.factory'
       $translator:   '@Austral\McpBundle\Translation\McpTranslator'
       $valueClass:   '%austral.entity.content_block.component_value.class%'
+
+  ##### The operations of <module>_blocks_update written into the submission of the editor of the blocks
+  Austral\ContentBlockBundle\Bridge\Mcp\Write\BlocksWriter:
+    arguments:
+      $valueWriter:    '@Austral\ContentBlockBundle\Bridge\Mcp\Write\ValueWriter'
+      $settingsWriter: '@Austral\ContentBlockBundle\Bridge\Mcp\Write\BlockSettingsWriter'
+      $valueReader:    '@Austral\ContentBlockBundle\Bridge\Mcp\Read\ValueReader'
+      # A block placed is checked at once, as EditorValidator checks it
+      $placementRules: '@Austral\ContentBlockBundle\Placement\PlacementRules'
+      $formFactory:    '@form.factory'
+      $translator:     '@Austral\McpBundle\Translation\McpTranslator'
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Write\BlockSettingsWriter: ~
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Write\ValueWriter:
+    arguments:
+      $valueForms:    '@Austral\ContentBlockBundle\Bridge\Admin\Form\ValueFormFactory'
+      $schemas:       '@Austral\ContentBlockBundle\Bridge\Mcp\Schema\ValueSchemaFactory'
+      $references:    '@Austral\ContentBlockBundle\Bridge\Mcp\Write\TargetReferences'
+      $sanitizer:     '@Austral\McpBundle\Sanitizer\WysiwygSanitizer'
+      # The HTML as the type "wysiwyg" stores it: its internal links are checked on it
+      $htmlSanitizer: '@Austral\ContentBlockBundle\Html\WysiwygSanitizer'
+      $formFactory:   '@form.factory'
+
+  # The objects and the internal links sent: the entities that the user may choose (scopes of the targets)
+  Austral\ContentBlockBundle\Bridge\Mcp\Write\TargetReferences:
+    arguments:
+      $targets:  '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+      $entities: '@Austral\ContentBlockBundle\Target\TargetEntities'
+
+  Austral\ContentBlockBundle\Bridge\Mcp\Write\EditorErrors:
+    arguments:
+      $schemas:    '@Austral\ContentBlockBundle\Bridge\Mcp\Schema\ValueSchemaFactory'
+      $translator: '@Austral\McpBundle\Translation\McpTranslator'

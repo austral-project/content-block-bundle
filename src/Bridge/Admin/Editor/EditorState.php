@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Bridge\Admin\Editor;
 
+use Austral\ContentBlockBundle\Entity\Interfaces\ComponentInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentsInterface;
 use Austral\ContentBlockBundle\Entity\Interfaces\ComponentValueInterface;
 use Austral\ContentBlockBundle\Placement\ParentContext;
@@ -37,6 +38,11 @@ final class EditorState
    * @var array<string, ?string> content of the values loaded, by id (a video changed is resolved again by oEmbed)
    */
   private array $originalContents = [];
+
+  /**
+   * @var array<string, ComponentInterface> Components of the blocks saved (EditorSaver), by key of block
+   */
+  private array $savedComponents = [];
 
   /**
    * EditorState constructor
@@ -134,6 +140,32 @@ final class EditorState
   public function originalContent(ComponentValueInterface $value): ?string
   {
     return $this->originalContents[$value->getId()] ?? null;
+  }
+
+  /**
+   * saved
+   * The Components of the blocks of the editor once saved (EditorSaver): a new block gets the id of its Component.
+   *
+   * @param array<string, ComponentInterface> $components by key of block
+   *
+   * @return void
+   */
+  public function saved(array $components): void
+  {
+    $this->savedComponents = $components;
+  }
+
+  /**
+   * savedComponent
+   * The Component of a block of the editor once saved, null for a block that was not saved.
+   *
+   * @param string $key
+   *
+   * @return ComponentInterface|null
+   */
+  public function savedComponent(string $key): ?ComponentInterface
+  {
+    return $this->savedComponents[$key] ?? null;
   }
 
   /**

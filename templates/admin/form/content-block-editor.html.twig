@@ -288,9 +288,18 @@
       <twig:Austral:Status class="content-block-block-status" status="warning" value="{{ 'content_block.editor.disabled'|trans({}, 'austral') }}" data-content-block-status="" hidden="{{ enabled }}"/>
     {%- endset -%}
     {%- set actions_html -%}
-      <div class="content-block-block-toolbar" role="toolbar" aria-label="{{ 'content_block.editor.block_actions'|trans({'%name%': name}, 'austral') }}">
+      {#- The toolbar: the handle, then the other actions. Desktop: all in the toolbar (the menu is display: contents).
+       # Mobile (below lg): the handle and a button "⋮" that opens the other actions, with their labels, in a menu
+       # (component toast of design-bundle, fixed); an action of the menu closes it (content-block-editor.js) -#}
+      {%- set actions_label = 'content_block.editor.block_actions'|trans({'%name%': name}, 'austral') -%}
+      {%- set menu_id = settings_id ~ '-actions' -%}
+      <div class="content-block-block-toolbar" role="toolbar" aria-label="{{ actions_label }}">
         {%- if not block.fixed -%}
           {{- editor.icon_button('content_block.editor.actions.drag'|trans({'%name%': name}, 'austral'), 'austral-picto/move', {class: 'content-block-block-handle', 'data-content-block-handle': ''}) -}}
+        {%- endif -%}
+        {{- editor.icon_button(actions_label, 'austral-picto/ellipsis-vertical', {class: 'content-block-block-menu-toggle', 'data-toast-container': '#' ~ menu_id}) -}}
+        <div id="{{ menu_id }}" class="content-block-block-toolbar-menu toast-container" data-toast="" data-toast-position="left-center" data-toast-strategy="fixed">
+        {%- if not block.fixed -%}
           {{- editor.icon_button('content_block.editor.actions.move_up'|trans({}, 'austral'), 'austral-picto/arrow-up', {'data-content-block-move': 'up'}) -}}
           {{- editor.icon_button('content_block.editor.actions.move_down'|trans({}, 'austral'), 'austral-picto/arrow-down', {'data-content-block-move': 'down'}) -}}
           {{- editor.icon_button('content_block.editor.actions.duplicate'|trans({}, 'austral'), 'austral-picto/copy', {'data-content-block-duplicate': ''}) -}}
@@ -311,6 +320,7 @@
             'data-confirm-color': 'tertiary'
           }, 'tertiary') -}}
         {%- endif -%}
+        </div>
       </div>
     {%- endset -%}
     {#- Its body: its inputs (place, variant) and its values (the layout of its mapper), its zone (a container) -#}

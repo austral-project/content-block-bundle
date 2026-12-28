@@ -15,6 +15,7 @@
     "Austral\\McpBundle\\Module\\McpModuleDefinition",
     "Austral\\McpBundle\\Module\\ModuleContext",
     "Austral\\McpBundle\\Module\\ModuleEntities",
+    "Austral\\McpBundle\\Sanitizer\\WysiwygSanitizer",
     "Austral\\McpBundle\\Schema\\ExposedField",
     "Austral\\McpBundle\\Schema\\FieldSchemaFactory",
     "Austral\\McpBundle\\Tool\\McpReadOnlyToolInterface",

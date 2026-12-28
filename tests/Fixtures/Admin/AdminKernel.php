@@ -17,6 +17,7 @@ use Austral\AdminBundle\AustralAdminBundle;
 use Austral\CacheBundle\AustralCacheBundle;
 use Austral\ContentBlockBundle\AustralContentBlockBundle;
 use Austral\ContentBlockBundle\Link\Selector\LinkSelectorProviderInterface;
+use Austral\ContentBlockBundle\Target\TargetScopeInterface;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Domain\Domain;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\Group;
 use Austral\ContentBlockBundle\Tests\Fixtures\Admin\Entity\Role;
@@ -28,6 +29,7 @@ use Austral\DomainBundle\AustralDomainBundle;
 use Austral\EntityBundle\AustralEntityBundle;
 use Austral\EntityBundle\EntityManager\EntityManager;
 use Austral\EntityFileBundle\AustralEntityFileBundle;
+use Austral\EntityFileBundle\File\Import\RemoteFileImporter;
 use Austral\EntityTranslateBundle\AustralEntityTranslateBundle;
 use Austral\FilterBundle\AustralFilterBundle;
 use Austral\FormBundle\AustralFormBundle;
@@ -46,8 +48,10 @@ use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Bundle\SecurityBundle\SecurityBundle;
 use Symfony\Bundle\TwigBundle\TwigBundle;
 use Symfony\Component\Config\Loader\LoaderInterface;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\HttpKernel\Log\Logger;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
@@ -57,7 +61,9 @@ use Symfony\UX\TwigComponent\TwigComponentBundle;
  * Application of the functional tests of the admin of the content blocks: admin-bundle on SQLite, the module "pages"
  * (Page, editor of the area "master") and the modules of content-block-bundle, with the cache of cache-bundle
  * (filesystem pool in the cache directory). With $withDomain, domain-bundle too (entity Domain/Domain); with $withMcp,
- * mcp-bundle too (the MCP modules of the pages, of the articles and of the titles of the pages).
+ * mcp-bundle too (the MCP modules of the pages, of the articles and of the titles of the pages, the pages with rights
+ * by object, a scope of the targets; the remote file importer public, to be replaced by a double, its downloads
+ * answered by the MockHttpClient "test.remote_file_client").
  */
 final class AdminKernel extends Kernel
 {
@@ -235,14 +241,15 @@ final class AdminKernel extends Kernel
 
       if ($this->withMcp)
       {
-        // The pages, the articles (translated, their translations carry the blocks) and the pages without the editor of
-        // their blocks in their form
+        // The pages, the articles (translated, their translations carry the blocks), the pages without the editor of
+        // their blocks in their form, the pages with the rights by object
         $container->loadFromExtension('austral_admin', ['modules' => [
           'articles' => ['name' => 'Articles', 'class' => ArticleAdmin::class, 'entity_manager' => 'test.entity_manager.article'],
           'page-titles' => ['name' => 'Page titles', 'class' => PageTitleAdmin::class, 'entity_manager' => 'test.entity_manager.page'],
+          'locked-pages' => ['name' => 'Locked pages', 'class' => PageAdmin::class, 'entity_manager' => 'test.entity_manager.page', 'objectRights' => true],
         ]]);
         // "pages-master": the area "master" only; "pages-hidden": every area excluded; "pages-off": the tool of the blocks
-        // disabled
+        // disabled; "pages-read": the tool that changes the blocks disabled
         $container->loadFromExtension('austral_mcp', ['modules' => [
           'pages' => ['admin_module' => 'pages'],
           'articles' => ['admin_module' => 'articles'],
@@ -250,7 +257,20 @@ final class AdminKernel extends Kernel
           'pages-master' => ['admin_module' => 'pages', 'fields' => ['exclude' => ['contentBlocks_hero', 'contentBlocks_banner']]],
           'pages-hidden' => ['admin_module' => 'pages', 'fields' => ['exclude' => ['contentBlocks_master', 'contentBlocks_hero', 'contentBlocks_banner']]],
           'pages-off' => ['admin_module' => 'pages', 'extra_actions' => ['blocks_get' => false]],
+          'pages-read' => ['admin_module' => 'pages', 'extra_actions' => ['blocks_update' => false]],
+          'locked' => ['admin_module' => 'locked-pages'],
         ]]);
+        $container->register(LockedPageObjectRight::class, LockedPageObjectRight::class)->addTag('austral.admin.object_right');
+        $container->register(PrivateTargetScope::class, PrivateTargetScope::class)->addTag(TargetScopeInterface::TAG);
+        // The files given by URL to the MCP tools: downloaded by a MockHttpClient (its responses set by the tests), or
+        // the importer replaced by a double
+        $container->register('test.remote_file_client', MockHttpClient::class)->setPublic(true);
+        $container->addCompilerPass(new class implements CompilerPassInterface {
+          public function process(ContainerBuilder $container): void
+          {
+            $container->getDefinition(RemoteFileImporter::class)->setArgument('$httpClient', new Reference('test.remote_file_client'))->setPublic(true);
+          }
+        });
         $container->register('test.entity_manager.article', EntityManager::class)
           ->setArguments([new Reference('doctrine.orm.entity_manager'), new Reference('event_dispatcher'), Entity\Article::class])
           ->setPublic(true);

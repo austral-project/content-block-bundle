@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace Austral\ContentBlockBundle\Bridge\Mcp\Read;
 
+use Austral\ContentBlockBundle\Bridge\Admin\Editor\EditorBlock;
+use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockBlockType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ContentBlockRowsType;
 use Austral\ContentBlockBundle\Bridge\Admin\Form\ValueFormFactory;
 use Austral\ContentBlockBundle\Bridge\Mcp\Schema\ValueSchemaFactory;
@@ -65,6 +67,27 @@ final class ValueReader
     private readonly LinkFactory $linkFactory,
     private readonly ?LoggerInterface $logger = null,
   ) {
+  }
+
+  /**
+   * blockValues
+   * The values of a block read from its form, null for a block without values (a library).
+   *
+   * @param FormInterface<mixed> $form    form of the block (ContentBlockBlockType)
+   * @param EditorBlock          $block
+   * @param Request              $request request of the MCP call (the URLs of the files)
+   *
+   * @return array<string, mixed>|null
+   */
+  public function blockValues(FormInterface $form, EditorBlock $block, Request $request): ?array
+  {
+    $editorComponent = null === $block->library ? $block->editorComponent : null;
+    if (null === $editorComponent)
+    {
+      return null;
+    }
+
+    return $form->has(ContentBlockBlockType::VALUES) ? $this->values($form->get(ContentBlockBlockType::VALUES), array_values($editorComponent->getRootFields()), $request) : [];
   }
 
   /**
@@ -239,7 +262,7 @@ final class ValueReader
         $key = substr((string) strrchr('\\'.$parts[1], '\\'), 1).':'.$parts[2];
       }
 
-      return '#INTERNAL_LINK_'.($key ?? $match[1]).'#';
+      return ValueSchemaFactory::INTERNAL_LINK.($key ?? $match[1]).'#';
     }, $html);
   }
 

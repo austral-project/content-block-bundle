@@ -43,7 +43,8 @@ use Symfony\Component\Form\FormInterface;
  *   position; a new value without anything is not created; the rows removed in the browser are deleted; the oEmbed of
  *   a video whose URL changed is read again (OEmbedResolver: never at render);
  * - a block duplicated in the browser gets a copy of the files of its source (images and files are not in the form);
- * - the date of the change of the blocks of the owner.
+ * - the date of the change of the blocks of the owner;
+ * - the Component of each block, given to the EditorState (EditorState::savedComponent(): the id of a new block).
  *
  * The cache of the blocks is invalidated by the listener of the cache (lot 3) when the entities are flushed.
  *
@@ -83,6 +84,7 @@ class EditorSaver
   {
     $submission = EditorSubmission::fromForm($editor);
     $components = $this->components($submission, $state);
+    $state->saved($components);
     $breakpoints = array_map('strval', array_keys($state->breakpoints));
     foreach ($submission->entries as $key => $entry)
     {
