@@ -6,6 +6,7 @@
     "Austral\\DomainBundle\\Scope\\DomainScopeFilter",
     "Austral\\DomainBundle\\Services\\DomainsManagement",
     "Austral\\GraphicItemsBundle\\Bridge\\Form\\GraphicItemField",
+    "Austral\\CacheBundle\\Inspector\\CacheInspector",
     "Austral\\McpBundle\\Exception\\McpToolException",
     "Austral\\McpBundle\\Module\\Action\\McpModuleActionInterface",
     "Austral\\McpBundle\\Module\\Action\\McpModuleActionProviderInterface",

@@ -28,9 +28,11 @@ use Symfony\Component\HttpFoundation\Response;
  * Austral ContentBlock Cache Admin.
  *
  * Page module content-block/cache by default (not in the navigation): the button "clear the cache of the blocks" of the
- * list of the components sends a POST with the CSRF token of the admin; the trees and the renders of the blocks are cleared
- * (ContentBlockCache::clear()), then back to the list of the components with a message. A GET is refused (405), a
- * token not valid too (CsrfGuard). Without cache-bundle, or with the cache of the blocks disabled, nothing is cleared.
+ * list of the components and the action of the dashboard (DashboardListener) send a POST with the CSRF token of the
+ * admin; the trees and the renders of the blocks are cleared (ContentBlockCache::clear()), then back to the page of the
+ * button (AdminUrlGenerator::back(): the list, the dashboard), to the list of the components without referer, with a
+ * message. A GET is refused (405), a token not valid too (CsrfGuard). Without cache-bundle, or with the cache of the
+ * blocks disabled, nothing is cleared.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -78,9 +80,16 @@ final class ContentBlockCacheAdmin extends Admin
     {
       FormPage::flash($request, 'error', 'content_block.cache.disabled');
     }
-    // Back to the list of the components (module found by its Admin: its path is built from its route)
+    // Back to the page of the button (a page of the site, else the dashboard); without referer, to the list of the
+    // components (module found by its Admin: its path is built from its route)
     $components = AdminModules::byAdmin($this->modules, EditorComponentAdmin::class);
-    $back = null !== $components ? $this->urls->definition($components) : $this->urls->route('austral_admin_index');
+    $referer = $request->headers->get('referer');
+    $back = match (true)
+    {
+      \is_string($referer) && '' !== $referer => $this->urls->back($request),
+      null !== $components => $this->urls->definition($components),
+      default => $this->urls->route('austral_admin_index'),
+    };
     $event->setResponse(new RedirectResponse($back));
   }
 }

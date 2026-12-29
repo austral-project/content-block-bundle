@@ -162,12 +162,15 @@ services:
     tags:
       - { name: kernel.event_listener, event: 'austral.admin.form.save_before', method: saveBefore }
 
-  # Action of the dashboard of admin-bundle: "Add a navigation"
+  # Actions of the dashboard of admin-bundle: "Add a navigation", "Clear the cache of the blocks" (with the number of
+  # entries read by the inspector of cache-bundle)
   Austral\ContentBlockBundle\Bridge\Admin\Listener\DashboardListener:
     arguments:
       $moduleRegistry: '@Austral\AdminBundle\Module\ModuleRegistry'
       $moduleAccess:   '@Austral\AdminBundle\Security\ModuleAccess'
       $adminUrls:      '@Austral\AdminBundle\Routing\AdminUrlGenerator'
+      $cache:          '@?austral.content_block.cache'
+      $inspector:      '@?Austral\CacheBundle\Inspector\CacheInspector'
     tags:
       - { name: kernel.event_listener, event: austral.admin.dashboard, method: dashboard }
 

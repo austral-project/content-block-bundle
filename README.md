@@ -610,6 +610,13 @@ Not followed:
 
 Clear every entry of the bundle with the public service `austral.content_block.cache` (`ContentBlockCache::clear()`, the button "Clear the cache of the blocks" of the admin), or with `php bin/console austral:cache:rebuild` (or `--render`) of cache-bundle.
 
+In the admin, the cache of the blocks is cleared by the page module `content-block/cache` (`ContentBlockCacheAdmin`, a POST with the CSRF token of the admin; its role, `ROLE_CONTENT_BLOCK_CACHE`, gives the right to clear), from two buttons:
+
+- "Clear the cache of the blocks" of the list of the components;
+- the action `content_block_cache` of the dashboard ("Clear the cache of the blocks (12 entries)", with a confirmation), for the users who can edit the components and have the role of the module of the cache. The number is the entries of the content blocks (the trees of the areas, the libraries and navigations, the renders of the blocks: `DashboardListener::cachePrefixes()`) read by the `CacheInspector` of cache-bundle, without number when the pool cannot be read (the `pool` adapter of cache-bundle…). An invalidated entry is not counted.
+
+After the clear, the user is back on the page of the button. The page of the caches of cache-bundle (`/austral-admin/cache`) lists the entries of the bundle by type: `content_block_tree`, `content_block_keyname` and `content_block_block` (named by the translations `cache.types.<name>`).
+
 The keys contain a fingerprint of `kernel.secret`: after a rotation of the secret, the cache is cold (the signed placeholders and the signed URLs of the images change), nothing is served from the old entries.
 
 #### Value classes of the application

@@ -736,6 +736,9 @@ dashboard:
   actions:
     navigation:
       entitled:                                 Add a navigation
+    content_block_cache:
+      entitled:                                 Clear the cache of the blocks
+      count:                                    '{0} Clear the cache of the blocks (empty)|{1} Clear the cache of the blocks (1 entry)|]1,Inf[ Clear the cache of the blocks (%count% entries)'
 
 configuration:
   descriptions:
@@ -751,3 +754,10 @@ configuration:
 json_ld:
   types:
     content_block_faq_page:                     FAQPage (content blocks, questions and answers)
+
+# Names of the types of the entries of the content blocks on the page of the caches of cache-bundle
+cache:
+  types:
+    content_block_tree:                         'Content blocks: areas'
+    content_block_keyname:                      'Content blocks: libraries and navigations'
+    content_block_block:                        'Content blocks: blocks'
