@@ -107,7 +107,7 @@ final class CacheDashboardTest extends AdminTestCase
     $group = $page->querySelector('.austral-cache-pool--render [data-cache-type="'.ContentBlockCache::KEYNAME.'"]');
     self::assertNotNull($group);
     self::assertSame('Content blocks: libraries and navigations', trim((string) $group->querySelector('.card-title')?->textContent));
-    self::assertSame('1 entry', trim((string) $group->querySelector('.card-actions .tag-area')?->textContent));
+    self::assertSame('1 entry', trim((string) $group->querySelector('.card-actions .status-neutral')?->textContent));
     self::assertNotNull($group->querySelector('.card-area.is-collapsible'));
     self::assertNull($group->querySelector('.card-area.is-open'), 'The details are closed by default.');
   }
