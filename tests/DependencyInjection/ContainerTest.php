@@ -168,6 +168,7 @@ use Austral\EntityFileBundle\DependencyInjection\AustralEntityFileExtension;
 use Austral\EntityFileBundle\DependencyInjection\Compiler\EntityFileCompiler;
 use Austral\EntityFileBundle\Event\FileOwnerEvent;
 use Austral\EntityFileBundle\File\Link\Generator;
+use Austral\EntityFileBundle\File\Link\ThumbnailSigner;
 use Austral\McpBundle\AustralMcpBundle;
 use Austral\SeoBundle\AustralSeoBundle;
 use Austral\SeoBundle\JsonLd\Mapping\ItemListResolverInterface;
@@ -214,6 +215,7 @@ final class ContainerTest extends TestCase
     'twig' => Environment::class,
     'request_stack' => RequestStack::class,
     Generator::class => Generator::class,
+    ThumbnailSigner::class => ThumbnailSigner::class,
     'austral.entity.mapping' => Mapping::class,
   ];
 
@@ -420,6 +422,7 @@ final class ContainerTest extends TestCase
     $with->set('twig', new Environment(new ArrayLoader()));
     $with->set('request_stack', new RequestStack());
     $with->set(Generator::class, new \ReflectionClass(Generator::class)->newInstanceWithoutConstructor());
+    $with->set(ThumbnailSigner::class, new ThumbnailSigner('test-secret'));
     $with->set('austral.entity.mapping', new \ReflectionClass(Mapping::class)->newInstanceWithoutConstructor());
     $pool = new TagAwareAdapter(new ArrayAdapter());
     $with->set(RenderCache::class, new RenderCache($pool, 0));
@@ -822,6 +825,7 @@ final class ContainerTest extends TestCase
     self::assertSame(ContentBlockTargets::class, (string) $container->getDefinition(LinkPlaceholderResolver::class)->getArgument('$targets'));
     self::assertSame(ObjectResolver::class, (string) $container->getDefinition(LinkPlaceholderResolver::class)->getArgument('$objectResolver'));
     self::assertSame('%kernel.secret%', $container->getDefinition(LinkSigner::class)->getArgument('$secret'));
+    self::assertSame(ThumbnailSigner::class, (string) $container->getDefinition(ImageUrlGenerator::class)->getArgument('$thumbnailSigner'), 'The signer of entity-file-bundle, checked by its controller.');
     self::assertSame(MappingTargetProvider::class, (string) $container->getDefinition(ContentBlockTargets::class)->getArgument('$provider'));
     self::assertSame('austral.entity.mapping', (string) $container->getDefinition(MappingTargetProvider::class)->getArgument('$mapping'));
     self::assertSame(['$embedUrlValidator' => EmbedUrlValidator::class], array_map('strval', $container->getDefinition(VideoUrlParser::class)->getArguments()), 'No request stack: the host of the request is never trusted.');
@@ -1192,6 +1196,7 @@ final class ContainerTest extends TestCase
     $container->set('twig', new Environment(new ArrayLoader()));
     $container->set('request_stack', new RequestStack());
     $container->set(Generator::class, new \ReflectionClass(Generator::class)->newInstanceWithoutConstructor());
+    $container->set(ThumbnailSigner::class, new ThumbnailSigner('test-secret'));
     $container->set('austral.entity.mapping', new \ReflectionClass(Mapping::class)->newInstanceWithoutConstructor());
     if ($withDomain)
     {

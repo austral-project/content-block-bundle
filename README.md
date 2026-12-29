@@ -215,6 +215,10 @@ The other Twig helpers:
 | `austral_content_block_objects(references)` | the entities of a field `objects`, in their order |
 | `\|austral_content_block_wysiwyg` | a wysiwyg text cleaned by the HTML sanitizer, its internal links resolved |
 
+`austral_content_block_image_url()` signs each URL: entity-file-bundle renders a new thumbnail only for a signed address (see "Signed thumbnails" in its README). Do not replace the size in a URL already given, and do not build a URL from `image.urlPattern`.
+
+> **Warning:** never give to `austral_content_block_image_url()` a type, a mode or a size read from the request without checking it against a closed list: the site would sign any size asked by a visitor.
+
 ### Templates
 
 The template of a component is set on its `EditorComponent`, one by channel:
@@ -606,7 +610,7 @@ Not followed:
 
 Clear every entry of the bundle with the public service `austral.content_block.cache` (`ContentBlockCache::clear()`, the button "Clear the cache of the blocks" of the admin), or with `php bin/console austral:cache:rebuild` (or `--render`) of cache-bundle.
 
-The keys contain a fingerprint of `kernel.secret`: after a rotation of the secret, the cache is cold (the signed placeholders change), nothing is served from the old entries.
+The keys contain a fingerprint of `kernel.secret`: after a rotation of the secret, the cache is cold (the signed placeholders and the signed URLs of the images change), nothing is served from the old entries.
 
 #### Value classes of the application
 

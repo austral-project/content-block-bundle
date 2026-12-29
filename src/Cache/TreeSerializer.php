@@ -51,7 +51,7 @@ class TreeSerializer
   /**
    * Version of the format: changed when the value objects change, the entries of another version are rebuilt.
    */
-  public const string VERSION = 'austral_content_block.tree.v2';
+  public const string VERSION = 'austral_content_block.tree.v3';
 
   /**
    * The classes of the bundle in a cached tree.

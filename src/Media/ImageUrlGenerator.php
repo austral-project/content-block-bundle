@@ -18,6 +18,7 @@ use Austral\ContentBlockBundle\Value\File;
 use Austral\ContentBlockBundle\Value\Image;
 use Austral\Contracts\File\FileInterface;
 use Austral\EntityFileBundle\File\Link\Generator;
+use Austral\EntityFileBundle\File\Link\ThumbnailSigner;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -25,7 +26,8 @@ use Psr\Log\LoggerInterface;
  *
  * The Image and the File of a value, their URLs given by the generator of entity-file-bundle when the tree is built.
  * The pattern of the URLs of the thumbnails is generated once with placeholders: the URL of a size is given to the
- * templates (austral_content_block_image_url) without the entity nor the router.
+ * templates (austral_content_block_image_url) without the entity nor the router. Each URL is signed when it is given:
+ * the signature of the pattern, the one of the placeholders, is replaced.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -41,10 +43,12 @@ class ImageUrlGenerator
    *
    * @param Generator<object>    $generator
    * @param LoggerInterface|null $logger
+   * @param ThumbnailSigner|null $thumbnailSigner null: the URLs of the sizes are not signed, no new thumbnail is rendered
    */
   public function __construct(
     private readonly Generator $generator,
     private readonly ?LoggerInterface $logger = null,
+    private readonly ?ThumbnailSigner $thumbnailSigner = null,
   ) {
   }
 
@@ -140,12 +144,14 @@ class ImageUrlGenerator
       return $image->url;
     }
 
-    return strtr($image->urlPattern, [
+    $url = strtr($image->urlPattern, [
       Image::PLACEHOLDER_TYPE => $type,
       Image::PLACEHOLDER_MODE.'-'.Image::PLACEHOLDER_MODE => "{$modeName}-{$modeOption}",
       Image::PLACEHOLDER_WIDTH => null !== $width ? (string) $width : '',
       Image::PLACEHOLDER_HEIGHT => null !== $height ? (string) $height : '',
     ]);
+
+    return $this->thumbnailSigner?->sign($url) ?? $url;
   }
 
   /**

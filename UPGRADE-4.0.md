@@ -607,6 +607,15 @@ The internal links are stored unsigned: `link_entity_key` `<Class>:<id>` and `#I
 
 In a template, print a link with `{{ link.href }}` (default escaping): `|url_encode` or the `js` / `url` escaping strategies break the placeholder.
 
+### Thumbnails
+
+entity-file-bundle renders a new thumbnail only for a signed address (section "Thumbnails" of its UPGRADE-4.0). `austral_content_block_image_url()` and `values.<image>.url` are signed: nothing to change in a template that uses them.
+
+- A URL built by hand from `Image::$urlPattern`, or whose size is replaced, must be given by `austral_content_block_image_url()`.
+- `APP_SECRET` is mandatory, and must be the same on every server of the site.
+- At the deployment, clear the HTML renders of the blocks (`php bin/console austral:cache:rebuild --render`) and the HTTP cache: the HTML they hold has URLs without signature. The cached trees are built again without action (format `v3`). Delete `public/thumbnail` only after that.
+- An `ImageUrlGenerator` created by hand, or declared again in your services, needs the new last argument `$thumbnailSigner` (`'@Austral\EntityFileBundle\File\Link\ThumbnailSigner'`): without it, the URLs of the sizes have no valid signature.
+
 ### Videos and embeds
 
 A video is a URL (YouTube, Vimeo, HLS or file), never HTML: the upgrade keeps the `src` of the iframes of 3.1. An HLS stream or a video file is a path of the site or an https URL on a host of `embed.allowed_hosts`: add the host of your media or CDN, or these videos are `null`. An embed is an https URL on a host of `embed.allowed_hosts`.

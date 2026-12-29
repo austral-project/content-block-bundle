@@ -60,7 +60,7 @@ use Symfony\Component\Yaml\Yaml;
  * placed in the page, every area; HTML removed, duplicates removed, 100 at most), the objects listed by the page
  * (ItemListResolverInterface): the objects chosen in the fields, then the objects of the data providers of list
  * (ItemListDataProviderInterface, never rendered), up to the limit left; read through the cache of the trees (no
- * query the second time, format v2), without rendering any block.
+ * query the second time, format v3), without rendering any block.
  */
 #[CoversClass(ContentBlockJsonLdReader::class)]
 #[CoversClass(ContentBlockFaqPageType::class)]
@@ -391,7 +391,7 @@ final class ContentBlockJsonLdTest extends TestCase
   }
 
   /**
-   * With the cache of the trees: the blocks are read through the entries of the render (format v2 of the
+   * With the cache of the trees: the blocks are read through the entries of the render (format v3 of the
    * serializer), no query the second time (a new request); the same questions and objects.
    */
   public function testTheCacheOfTheTrees(): void
@@ -413,13 +413,16 @@ final class ContentBlockJsonLdTest extends TestCase
     self::assertSame(array_map(static fn (Page $object): string => $object->getId(), $objects ?? []), array_map(static fn (object $object): string => $object instanceof Page ? $object->getId() : '', $reader->objects($page, 'fr', 10) ?? []));
     self::assertSame([], array_values(array_filter($this->engine->kit->queries->selects(), static fn (string $sql): bool => str_contains($sql, 'content_block'))), 'From the cache of the trees: no query of the blocks.');
 
-    self::assertSame('austral_content_block.tree.v2', TreeSerializer::VERSION, 'The roles in the trees: the entries of v1 are built again.');
+    self::assertSame('austral_content_block.tree.v3', TreeSerializer::VERSION, 'The signed URLs of the images in the trees: the entries of v1 and v2 are built again.');
     $serializer = new TreeSerializer([], EngineKit::SECRET);
     $tree = $this->engine->loader->loadArea($page);
     [$valid, $read] = $serializer->unserialize((string) $serializer->serialize($tree));
     self::assertTrue($valid);
     self::assertSame($tree->blocks[0]->blocks[0]->jsonLdRoles, $read->blocks[0]->blocks[0]->jsonLdRoles ?? null, 'The roles kept in the cache.');
-    self::assertSame([false, null], $serializer->unserialize(str_replace(TreeSerializer::VERSION, 'austral_content_block.tree.v1', (string) $serializer->serialize($tree))), 'An entry of v1: not read.');
+    foreach (['v1', 'v2'] as $version)
+    {
+      self::assertSame([false, null], $serializer->unserialize(str_replace(TreeSerializer::VERSION, "austral_content_block.tree.{$version}", (string) $serializer->serialize($tree))), "An entry of {$version}: not read.");
+    }
   }
 
   /**

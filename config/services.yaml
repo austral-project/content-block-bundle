@@ -116,8 +116,9 @@ services:
   ##### Values: links, images and files (entity-file-bundle), videos, embeds, wysiwyg, objects
   Austral\ContentBlockBundle\Media\ImageUrlGenerator:
     arguments:
-      $generator: '@Austral\EntityFileBundle\File\Link\Generator'
-      $logger:    '@?logger'
+      $generator:       '@Austral\EntityFileBundle\File\Link\Generator'
+      $logger:          '@?logger'
+      $thumbnailSigner: '@Austral\EntityFileBundle\File\Link\ThumbnailSigner'
 
   ##### Signed placeholders of the internal links (also used by the wysiwyg links of the admin)
   Austral\ContentBlockBundle\Link\LinkSigner:
