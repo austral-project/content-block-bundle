@@ -32,7 +32,7 @@ austral_admin:
       route:                      content-block
       translate:                  female_c
       navigation:
-        position:                 600
+        position:                 60
       children:
         editor-component:
           name:                   Editor Component

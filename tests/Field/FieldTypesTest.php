@@ -38,6 +38,7 @@ use Austral\ContentBlockBundle\Link\LinkFactory;
 use Austral\ContentBlockBundle\Link\LinkSigner;
 use Austral\ContentBlockBundle\Media\ImageUrlGenerator;
 use Austral\ContentBlockBundle\Target\Target;
+use Austral\ContentBlockBundle\Tests\Fixtures\ArrayLogger;
 use Austral\ContentBlockBundle\Tests\Fixtures\EngineKit;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\ComponentValue;
 use Austral\ContentBlockBundle\Tests\Fixtures\Entity\EditorComponentType;
@@ -203,9 +204,9 @@ final class FieldTypesTest extends TestCase
 
     self::assertInstanceOf(RichText::class, $richText);
     self::assertSame(
-      '<a href="'.$page12.'">a</a><a href="'.$page12.'">b</a><a href="'.$page12.'">c</a><a href="#">d</a><a href="#">e</a><a href="'.$this->signer->placeholder('Secret:1').'">f</a><p>#INTERNAL_LINK_Page#</p>',
+      '<a href="'.$page12.'">a</a><a href="#">b</a><a href="'.$page12.'">c</a><a href="#">d</a><a href="#">e</a><a href="'.$this->signer->placeholder('Secret:1').'">f</a><p>#INTERNAL_LINK_Page#</p>',
       $richText->getUnsafeHtml(),
-      'Key of 3.x (::) and class name normalised; not a target: "#"; already signed: "#" (not trusted); not a key: a text.'
+      'Class name normalised; key of 3.x (::) and not a target: "#"; already signed: "#" (not trusted); not a key: a text.'
     );
     self::assertSame('<p>No link</p>', $this->resolve('wysiwyg', self::value('<p>No link</p>'))?->getUnsafeHtml());
   }
@@ -238,7 +239,7 @@ final class FieldTypesTest extends TestCase
 
     self::assertSame('<a href="#">a</a>', $factory->signText('<a href="'.$placeholder.'">a</a>'));
     self::assertSame('<a href="#">a</a> <a href="'.$page13.'">b</a> <a href="#">c</a>', $factory->signText('<a href="'.$placeholder.'">a</a> <a href="#INTERNAL_LINK_Page:13#">b</a> <a href="'.$placeholder.'">c</a>'), 'The unsigned one next to it is still signed.');
-    self::assertSame('<a href="'.$page13.'">b</a><a href="#">a</a>', $factory->signText('<a href="#INTERNAL_LINK_Page::13#">b</a><a href="'.$placeholder.'">a</a>'));
+    self::assertSame('<a href="'.$page13.'">b</a><a href="#">a</a>', $factory->signText('<a href="#INTERNAL_LINK_Page:13#">b</a><a href="'.$placeholder.'">a</a>'));
 
     $richText = $this->resolve('wysiwyg', self::value('<p><a href="'.$placeholder.'">a</a><a href="#INTERNAL_LINK_Page:13#">b</a></p>'));
     self::assertInstanceOf(RichText::class, $richText);
@@ -868,10 +869,11 @@ final class FieldTypesTest extends TestCase
   public static function objectKeys(): iterable
   {
     yield 'class:id' => ['Page:12', null, 'Page:12'];
-    yield 'class::id of 3.x' => ['Page::12', null, 'Page:12'];
-    yield 'namespaced class' => ['App\\Entity\\Page:abc-1', null, 'App\\Entity\\Page:abc-1'];
+    yield 'class::id of 3.x' => ['Page::12', null, null];
+    yield 'namespaced class' => ['App\\Entity\\Page:abc-1', null, null];
     yield 'id with the class of the options' => ['12', 'Page', 'Page:12'];
-    yield 'class of the options of 3.x (Ns::Class)' => ['12', 'App\\Entity::Page', 'Page:12'];
+    yield 'id with the full class of the options' => ['12', 'App\\Entity\\Page', 'App\\Entity\\Page:12'];
+    yield 'class of the options of 3.x (Name::Class)' => ['12', 'pages::Page', null];
     yield 'class all of the options' => ['12', 'all', null];
     yield 'id without class' => ['12', null, null];
     yield 'invalid id' => ['Page:1 2', null, null];
@@ -879,9 +881,8 @@ final class FieldTypesTest extends TestCase
     yield 'not a target' => ['Product:12', null, null];
     yield 'target not for objects' => ['Secret:12', null, null];
     yield 'other class than the options' => ['News:12', 'Page', null];
-    yield 'short name of the options' => ['App\\Entity\\Page:12', 'Page', 'App\\Entity\\Page:12'];
-    yield 'full name of the options' => ['Page:12', 'App\\Entity\\Page', 'Page:12'];
-    yield 'other namespace than the options' => ['Other\\Page:12', 'App\\Entity\\Page', null];
+    yield 'the class of the options is not in the key' => ['Page:12', 'Page', null];
+    yield 'nor the one of 3.x' => ['Page::12', 'App\\Entity\\Page', null];
   }
 
   /**
@@ -916,7 +917,7 @@ final class FieldTypesTest extends TestCase
   public function testTheObjects(): void
   {
     $value = self::value();
-    $value->setDataValue(ObjectsType::DATA_OBJECTS, ['Page:1', 'Page::1', 'News:2', 'Product:3', 'Secret:4', 'invalid key', ['nested']]);
+    $value->setDataValue(ObjectsType::DATA_OBJECTS, ['Page:1', 'Page:1', 'Page::4', 'News:2', 'Product:3', 'Secret:4', 'invalid key', ['nested']]);
 
     $references = $this->resolve('objects', $value);
     self::assertIsArray($references);
@@ -926,10 +927,34 @@ final class FieldTypesTest extends TestCase
     $references = $this->resolve('objects', $value, ['entityClass' => 'News']);
     self::assertIsArray($references);
     self::assertSame(['News:1', 'News:2'], array_map('strval', $references));
-    $value->setDataValue(ObjectsType::DATA_OBJECTS, ['Page:1', 'News:2']);
+    $value->setDataValue(ObjectsType::DATA_OBJECTS, ['News:1', '2']);
     $references = $this->resolve('objects', $value, ['entityClass' => 'News']);
     self::assertIsArray($references);
-    self::assertSame(['News:2'], array_map('strval', $references), 'Another class than the one of the field.');
+    self::assertSame(['News:2'], array_map('strval', $references), 'The class of the field is not in the key.');
+  }
+
+  /**
+   * testAnObjectKeyThatTheAdminDoesNotFindIsInTheLogs
+   *
+   * @return void
+   */
+  public function testAnObjectKeyThatTheAdminDoesNotFindIsInTheLogs(): void
+  {
+    $logger = new ArrayLogger();
+    $targets = TargetList::targets([new Target('App\\Entity\\Page', 'page')]); // @phpstan-ignore argument.type (a class that is not loaded)
+    $field = new EditorComponentType();
+    $field->setKeyname('recipe')->setType('object');
+    $value = self::value();
+
+    self::assertNull(new ObjectType($targets, $logger)->resolve($value->setDataValue(ObjectType::DATA_OBJECT, 'Page:12'), new FieldContext($field, ['entityClass' => 'Page'])));
+    self::assertSame([], new ObjectsType($targets, $logger)->resolve($value->setDataValue(ObjectsType::DATA_OBJECTS, ['Page::13', 'Page:14x!']), new FieldContext($field, ['entityClass' => null])));
+    self::assertSame([
+      'Content block: the object "Page:12" of the field recipe is ignored, "<id>" of a target with object: true is expected.',
+      'Content block: the object "Page::13" of the field recipe is ignored, "<Class>:<id>" of a target with object: true is expected.',
+      'Content block: the object "Page:14x!" of the field recipe is ignored, "<Class>:<id>" of a target with object: true is expected.',
+    ], $logger->messages('warning'));
+    self::assertNotNull(new ObjectType($targets, $logger)->resolve($value->setDataValue(ObjectType::DATA_OBJECT, '12'), new FieldContext($field, ['entityClass' => 'Page'])));
+    self::assertCount(3, $logger->messages('warning'));
   }
 
   /**

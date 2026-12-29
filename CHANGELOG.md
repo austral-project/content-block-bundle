@@ -132,6 +132,8 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 
 ### Changed
 
+- **BREAKING** One format for the keys stored in the values, the one that the admin writes: the id alone for an object of a field with the option `entityClass`, `<short class name>:<id>` for a field of every class, `<Class>:<id>` for an internal link. The keys of 3.x (`Class::id`, the class in the key of a field that has one, the options `all` and `Name::Class` of `entityClass`) are ignored, with a warning in the logs: they were read on the site but not found by the choices of the admin, so that the first save of the block removed the object. austral/upgrade-bundle converts them. `ObjectType`, `ObjectsType` and `LinkFactory` get the logger (optional).
+- Navigation of the admin: the position of the module content blocks is 60 (600 before), after the navigations, with the pages
 - `ContentBlockCacheAdmin`: after the clear, back to the page of the button (`AdminUrlGenerator::back()`: the list of the components, the dashboard); without referer, to the list of the components as before
 - **BREAKING** The URLs of `austral_content_block_image_url()` (`ImageUrlGenerator::url()`) are signed once the size is replaced in the pattern: entity-file-bundle renders a new thumbnail only for a signed address. A URL built by hand from `Image::$urlPattern` is not valid. See [UPGRADE-4.0](UPGRADE-4.0.md#thumbnails).
 - Admin: the keyname of a component is unique: a keyname typed that is the keyname of another component is refused by the form (`EditorComponentAdmin`, error `content_block.editor_component.errors.keyname_used` on the field keyname), at the creation and at the modification; its own keyname is accepted, an empty keyname is still made from the name and a copy still gets a free keyname. The MCP tools of the models get the same error from the form. No constraint in the database.
@@ -220,6 +222,7 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 
 ### Removed
 
+- **BREAKING** `ObjectRef::sameClass()`: `ObjectRef::fromKey()` no longer compares the class of the key with the one of the field.
 - Picto of a link (field type "button"): the input `linkPicto` is no longer in the admin form of the link; `Bridge\GraphicItems\GraphicItemLinkFieldFormBuilder` (its selector of graphic-items-bundle) removed. The column `link_picto` stays
 - **BREAKING** The administration of 3.1: `Admin\EditorComponentAdmin`, `Admin\GuidelineAdmin`, `Admin\LibraryAdmin`, `Admin\NavigationAdmin`, `Form\Austral\LibraryForm`, `Form\Type\*`, `Field\ContentBlockField`, `Listener\FormListener`, `Listener\DashboardListener`, `Listener\ModuleListener`, the templates `Resources/views/Admin/`, `Resources/config/austral_admin.yaml` and `austral_form.yaml`. Replaced by `src/Bridge/Admin/`.
 - **BREAKING** The rendering of 3.1: `EventSubscriber\ContentBlockSubscriber`, `EventSubscriber\GuidelineSubscriber`, `Services\ContentBlockContainer`, `Model\Guideline\GuidelineExtend`, and the arrays `componentsTemplate`: replaced by the renderer and the Twig functions of the bundle.

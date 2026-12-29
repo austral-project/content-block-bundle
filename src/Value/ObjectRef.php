@@ -48,47 +48,26 @@ final readonly class ObjectRef implements \JsonSerializable, \Stringable
 
   /**
    * fromKey
-   * A reference from a key "<class>::<id>" or "<class>:<id>" (3.x formats), or from an id with the class of the
-   * field. Null when the key is not valid, or when the field has a class and the key gives another one.
+   * A reference from the key stored in a value, as the admin writes it: the id alone when the field has a class (option
+   * entityClass), "<class>:<id>" otherwise. Null for any other key.
    *
    * @param string      $key
-   * @param string|null $class class of the field (option entityClass), used when the key has none
+   * @param string|null $class class of the field (option entityClass), null for a field of every target
    *
    * @return self|null
    */
   public static function fromKey(string $key, ?string $class = null): ?self
   {
-    $key = trim($key);
-    if (1 === preg_match('/^([^:]+)::?(.+)$/', $key, $parts))
+    if (null === $class)
     {
-      if (null !== $class && !self::sameClass($class, $parts[1]))
-      {
-        return null;
-      }
-      [, $class, $key] = $parts;
+      [$class, $key] = explode(':', $key, 2) + ['', ''];
     }
-    if (null === $class || 1 !== preg_match(self::CLASS_PATTERN, $class) || 1 !== preg_match(self::ID_PATTERN, $key))
+    if (1 !== preg_match(self::CLASS_PATTERN, $class) || 1 !== preg_match(self::ID_PATTERN, $key))
     {
       return null;
     }
 
     return new self($class, $key);
-  }
-
-  /**
-   * sameClass
-   * Whether two class names are the same class: equal, or one is the short name of the other.
-   *
-   * @param string $class
-   * @param string $other
-   *
-   * @return bool
-   */
-  public static function sameClass(string $class, string $other): bool
-  {
-    $short = static fn (string $name): string => false === ($position = strrpos($name, '\\')) ? $name : substr($name, $position + 1);
-
-    return $class === $other || (!str_contains($class, '\\') || !str_contains($other, '\\')) && $short($class) === $short($other);
   }
 
   /**

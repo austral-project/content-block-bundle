@@ -18,6 +18,7 @@ use Austral\ContentBlockBundle\Field\Type\PhoneType;
 use Austral\ContentBlockBundle\Media\ImageUrlGenerator;
 use Austral\ContentBlockBundle\Target\ContentBlockTargets;
 use Austral\ContentBlockBundle\Value\Link;
+use Psr\Log\LoggerInterface;
 
 /**
  * Austral Link Factory.
@@ -47,14 +48,16 @@ class LinkFactory
   /**
    * LinkFactory constructor
    *
-   * @param ImageUrlGenerator   $imageUrlGenerator URLs of the files of entity-file-bundle
-   * @param LinkSigner          $linkSigner        signed placeholders of the internal links
-   * @param ContentBlockTargets $targets           entities that can be the target of an internal link
+   * @param ImageUrlGenerator    $imageUrlGenerator URLs of the files of entity-file-bundle
+   * @param LinkSigner           $linkSigner        signed placeholders of the internal links
+   * @param ContentBlockTargets  $targets           entities that can be the target of an internal link
+   * @param LoggerInterface|null $logger
    */
   public function __construct(
     private readonly ImageUrlGenerator $imageUrlGenerator,
     private readonly LinkSigner $linkSigner,
     private readonly ContentBlockTargets $targets,
+    private readonly ?LoggerInterface $logger = null,
   ) {
   }
 
@@ -104,9 +107,8 @@ class LinkFactory
 
   /**
    * targetKey
-   * The key of an internal link stored unsigned ("<classname>:<id>", "<classname>::<id>" of 3.x, a namespace
-   * accepted) as the key of a placeholder: "<short classname of the target>:<id>". Null when the key is not valid or
-   * its class is not a target with link: true.
+   * The key of an internal link stored unsigned ("<classname>:<id>", a namespace accepted) as the key of a placeholder: "<short classname of the target>:<id>". Null when the key is not valid or
+   * its class is not a target with link: true; a key that is not valid is in the logs.
    *
    * @param string|null $entityKey
    *
@@ -114,9 +116,13 @@ class LinkFactory
    */
   public function targetKey(?string $entityKey): ?string
   {
-    $entityKey = self::entityKey($entityKey);
-    if (null === $entityKey || 1 !== preg_match(Link::ENTITY_KEY_PATTERN, $entityKey, $parts))
+    if (1 !== preg_match(Link::ENTITY_KEY_PATTERN, self::entityKey($entityKey) ?? '', $parts))
     {
+      if ('' !== trim((string) $entityKey))
+      {
+        $this->logger?->warning('Content block: the internal link "{key}" is ignored, "<Class>:<id>" is expected.', ['key' => $entityKey]);
+      }
+
       return null;
     }
     $target = $this->targets->forLink($parts[1]);
@@ -164,7 +170,7 @@ class LinkFactory
 
   /**
    * entityKey
-   * The key of an internal link "<classname>:<id>" ("<classname>::<id>" of 3.x accepted), null when it is not valid.
+   * The key of an internal link "<classname>:<id>", null when it is not valid.
    *
    * @param string|null $entityKey
    *
@@ -172,7 +178,7 @@ class LinkFactory
    */
   public static function entityKey(?string $entityKey): ?string
   {
-    $entityKey = preg_replace('/^([^:]+)::+/', '$1:', trim((string) $entityKey)) ?? '';
+    $entityKey = trim((string) $entityKey);
 
     return 1 === preg_match(Link::ENTITY_KEY_PATTERN, $entityKey) ? $entityKey : null;
   }

@@ -124,9 +124,11 @@ Then:
 | `ComponentValue.component_id` (first level only) | set on every value, children included |
 | `ComponentValues` (a row of a list or a group) | `ComponentValue.parent_id` (the value of the list or group) and `row_index` (the order of the rows) |
 | `ComponentValue.options` | `data`, keys `reelname` → `imageReelname`, `alt` → `imageAlt` |
+| `ComponentValue.options.objectId` (field `object`) | `data.objectId`: the id, or `Class:id` (short class name) when the field accepts every class; `App\Entity\Class::id` in 3.1 |
+| `EditorComponentType.parameters.entityClass` `Name::Class`, `all` | `options.entityClass` `Class`, removed for `all` |
 | `ComponentValue.link_type` `interne`, `externe` | `internal`, `external` |
 | `ComponentValue.link_entity_key` `Class::id` | `Class:id` |
-| `#INTERNAL_LINK_Class::id#` in the texts (wysiwyg) | `#INTERNAL_LINK_Class:id#`, unsigned (signed at render) |
+| `#INTERNAL_LINK_Class_id#`, `#INTERNAL_LINK_Class::id#` in the texts (wysiwyg) | `#INTERNAL_LINK_Class:id#`, unsigned (signed at render) |
 | Video stored as an `<iframe>` | the `src` of the iframe; a YouTube or Vimeo player becomes the URL of the video page |
 | `EditorComponent.template_path` | `templates` (`{"<channel>": "<path>"}`) |
 | `EditorComponent.themes`, `options`, `sizes`, `layouts` (serialized PHP objects) | style axes `theme`, `option`, `size`, `layout` (values and one default value), or `variants` for the layouts shown as tabs |
@@ -293,6 +295,8 @@ grep -rlE 'getImageFilenameRewrite|getFileFilenameRewrite|getOptionsByKey|setOpt
 `getLinkType()` returns the stored value. In 3.1 it returned `internal` for `interne`, `external` for `externe` and `null` for any other value. The upgrade converts the stored values; a value written by the application must be `internal`, `external`, `file`, `phone` or `email`.
 
 The keys of the internal links are `<Class>:<id>` (`UrlParameter::<id>` in some 3.1 versions, converted by the upgrade).
+
+> **Warning:** content-block-bundle 4 reads the keys of 4.0 only. A key of 3.1 left in the database (`Class::id`, or a class in the key of an object whose field has the option `entityClass`) is ignored on the site, with a warning in the logs. Search for the code of the application that writes these keys (installers, imports, fixtures).
 
 #### `EditorComponent`
 
@@ -601,7 +605,7 @@ The entities chosen in the fields `object` / `objects` and the targets of the in
 
 ### Internal links
 
-The internal links are stored unsigned: `link_entity_key` `<Class>:<id>` and `#INTERNAL_LINK_<Class>:<id>#` in the wysiwyg texts (the upgrade normalises `Class::id`). At render they are signed with `kernel.secret` and resolved by the `LinkResolverInterface` of the application. A placeholder written by hand in a text, or returned by a data provider, is no longer resolved.
+The internal links are stored unsigned: `link_entity_key` `<Class>:<id>` and `#INTERNAL_LINK_<Class>:<id>#` in the wysiwyg texts (the upgrade normalises `Class_id` and `Class::id`). At render they are signed with `kernel.secret` and resolved by the `LinkResolverInterface` of the application. A placeholder written by hand in a text, or returned by a data provider, is no longer resolved.
 
 > **Warning:** the internal links of 3.1 are mostly `UrlParameter:<id>` (seo-bundle). seo-bundle 4 is not migrated yet: until it resolves these keys, these links have no URL (`#` in a wysiwyg text).
 

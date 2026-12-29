@@ -53,10 +53,10 @@ final class ValueReaderTest extends McpTestCase
     $this->value($block, 'anything', null)->setDataValue(ObjectType::DATA_OBJECT, "Article:{$other->getId()}");
     $this->value($block, 'page', null)->setDataValue(ObjectType::DATA_OBJECT, "WebPage:{$page->getId()}");
     $this->value($block, 'articles', null)->setDataValue(ObjectsType::DATA_OBJECTS, [$other->getId(), $article->getId()]);
-    $this->value($block, 'link', 'Read')->setLinkType('internal')->setLinkEntityKey(WebPage::class."::{$page->getId()}");
+    $this->value($block, 'link', 'Read')->setLinkType('internal')->setLinkEntityKey(WebPage::class.":{$page->getId()}");
     $download = $this->value($block, 'download', 'Get it')->setLinkType('file')->setFile('guide.pdf');
     $doc = $this->value($block, 'doc', null)->setFile('cv.pdf');
-    $this->value($block, 'body', '<p><a href="#INTERNAL_LINK_'.WebPage::class.'::'.$page->getId().'#">Home</a> <a href="#INTERNAL_LINK_App\Entity\Unknown::12#">Old</a></p>');
+    $this->value($block, 'body', '<p><a href="#INTERNAL_LINK_'.WebPage::class.':'.$page->getId().'#">Home</a> <a href="#INTERNAL_LINK_App\Entity\Unknown:12#">Old</a></p>');
     $this->save();
     static::getContainer()->set(Generator::class, new FakeGenerator());
     $this->mcpLogin('root');

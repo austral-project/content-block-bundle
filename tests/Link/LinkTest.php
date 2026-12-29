@@ -158,7 +158,8 @@ final class LinkTest extends TestCase
     self::assertNull(LinkFactory::anchor('2-section'), 'An id starts with a letter.');
     self::assertNull(LinkFactory::anchor('a" onclick="x'));
     self::assertNull(LinkFactory::anchor(['form']));
-    self::assertSame('Page:12', LinkFactory::entityKey(' Page::12 '));
+    self::assertSame('Page:12', LinkFactory::entityKey(' Page:12 '));
+    self::assertNull(LinkFactory::entityKey('Page::12'), 'The key of 3.x is converted by the upgrade.');
     self::assertSame('App\\Entity\\Page:abc-1', LinkFactory::entityKey('App\\Entity\\Page:abc-1'));
     self::assertNull(LinkFactory::entityKey('Page:1 2'));
     self::assertNull(LinkFactory::entityKey('Page'));
@@ -169,7 +170,8 @@ final class LinkTest extends TestCase
    */
   public static function values(): iterable
   {
-    yield 'internal' => [['type' => 'internal', 'entityKey' => 'Page::12'], '{Page:12}', '{Page:12}'];
+    yield 'internal' => [['type' => 'internal', 'entityKey' => 'Page:12'], '{Page:12}', '{Page:12}'];
+    yield 'internal with the key of 3.x' => [['type' => 'internal', 'entityKey' => 'Page::12'], null, null];
     yield 'internal with an anchor' => [['type' => 'internal', 'entityKey' => 'Page:12', 'anchor' => 'form'], '{Page:12}', '{Page:12}#form'];
     yield 'internal: not a target of the links' => [['type' => 'internal', 'entityKey' => 'News:1'], null, null];
     yield 'internal: not a target' => [['type' => 'internal', 'entityKey' => 'Product:1'], null, null];
@@ -285,8 +287,8 @@ final class LinkTest extends TestCase
 
   /**
    * testTheShortKeys
-   * A placeholder has the short class name of its target: a key stored with the class name or "::" (3.x) is
-   * normalised; LinkSigner signs only short keys.
+   * A placeholder has the short class name of its target: a key stored with the class name is
+   * normalised, a key with "::" (3.x) is refused; LinkSigner signs only short keys.
    *
    * @return void
    */
@@ -296,20 +298,20 @@ final class LinkTest extends TestCase
 
     self::assertNull($this->signer->placeholder(Page::class.':12'), 'A namespaced key is never signed.');
     self::assertSame('Page:12', $this->factory->targetKey(Page::class.':12'));
-    self::assertSame('Page:12', $this->factory->targetKey('Page::12'));
+    self::assertNull($this->factory->targetKey('Page::12'));
     self::assertSame('Page:12', $this->factory->targetKey(' page:12 '), 'By its slugger.');
     self::assertNull($this->factory->targetKey('News:1'), 'Not a target of the links.');
     self::assertNull($this->factory->targetKey('Product:1'));
     self::assertNull($this->factory->targetKey('Page'));
     self::assertNull($this->factory->targetKey(null));
     self::assertSame($placeholder, $this->factory->placeholder(Page::class.':12'));
-    self::assertSame($placeholder, $this->factory->placeholder('Page::12'));
-    self::assertSame('Page:12', LinkFactory::entityKey('Page::12'));
-    self::assertSame(Page::class.':12', LinkFactory::entityKey(Page::class.'::12'));
+    self::assertNull($this->factory->placeholder('Page::12'));
+    self::assertSame(Page::class.':12', LinkFactory::entityKey(Page::class.':12'));
+    self::assertNull(LinkFactory::entityKey(Page::class.'::12'));
     self::assertNull(LinkFactory::entityKey('Page:1 2'));
 
     $value = new ComponentValue();
-    $value->setLinkType('internal')->setLinkEntityKey(Page::class.'::12');
+    $value->setLinkType('internal')->setLinkEntityKey(Page::class.':12');
     $link = $this->factory->fromValue($value, 'Contact');
     self::assertNotNull($link);
     self::assertSame('Page:12', $link->entityKey);

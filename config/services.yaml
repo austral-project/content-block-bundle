@@ -80,10 +80,12 @@ services:
   Austral\ContentBlockBundle\Field\Type\ObjectType:
     arguments:
       $targets: '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+      $logger:  '@?logger'
     tags: [ austral_content_block.field_type ]
   Austral\ContentBlockBundle\Field\Type\ObjectsType:
     arguments:
       $targets: '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+      $logger:  '@?logger'
     tags: [ austral_content_block.field_type ]
   Austral\ContentBlockBundle\Field\Type\ButtonType:
     arguments:
@@ -130,6 +132,7 @@ services:
       $imageUrlGenerator: '@Austral\ContentBlockBundle\Media\ImageUrlGenerator'
       $linkSigner:        '@Austral\ContentBlockBundle\Link\LinkSigner'
       $targets:           '@Austral\ContentBlockBundle\Target\ContentBlockTargets'
+      $logger:            '@?logger'
 
   ##### Selector of the internal links of the admin (field "button"): the groups of the providers, the highest priority
   ##### first (website-bundle, the application); content-block gives the targets with link: true (priority 0)

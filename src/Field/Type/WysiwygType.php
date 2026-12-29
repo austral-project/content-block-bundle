@@ -25,7 +25,7 @@ use Austral\ContentBlockBundle\Value\RichText;
  *
  * An HTML text (content of the value) given as a RichText: the template prints it through the filter
  * austral_content_block_wysiwyg, which cleans it (never |raw). The internal links of the stored text are unsigned
- * ("#INTERNAL_LINK_<classname>:<id>#", written by the admin or migrated from 3.x): they are signed here, when the tree
+ * ("#INTERNAL_LINK_<classname>:<id>#", written by the admin): they are signed here, when the tree
  * is built, only for the targets with link: true ("#" otherwise); the entity is checked (enabledProperty) when the
  * placeholder is resolved at render.
  *

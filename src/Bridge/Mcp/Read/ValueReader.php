@@ -257,7 +257,7 @@ final class ValueReader
   {
     return (string) preg_replace_callback(Link::STORED_PLACEHOLDER_PATTERN, function (array $match): string {
       $key = $this->linkFactory->targetKey($match[1]);
-      if (null === $key && 1 === preg_match('/^(.+?)::?([A-Za-z0-9_-]{1,64})$/', $match[1], $parts))
+      if (null === $key && 1 === preg_match('/^([^:]+):([A-Za-z0-9_-]{1,64})$/', $match[1], $parts))
       {
         $key = substr((string) strrchr('\\'.$parts[1], '\\'), 1).':'.$parts[2];
       }

@@ -435,7 +435,7 @@ class Page extends Entity implements …
 
 - A translated entity carries the attribute on its **master**; its current translation is used at render.
 - `enabledProperty` is read with `get<Property>()`, `is<Property>()` or `<property>()` on the entity, then on its current or referent translation. When no such method exists on the class nor on its translation class, a `LogicException` is thrown when the targets are read.
-- A field `object` with the option `entityClass` ignores a key of another class.
+- The key of an object chosen (data `objectId`, each of `objectIds`) is the one that the admin writes: the id alone when the field has the option `entityClass`, `<short class name>:<id>` otherwise. Any other key (`Page:12` in a field of the class `Page`, `Page::12` of 3.x) is ignored, with a warning in the logs: write the same keys in your installers and your fixtures.
 
 In the admin, the entities offered by the fields `object` / `objects` and by the selector of the internal links are
 those that the current user may choose: every service tagged `austral_content_block.target_scope`

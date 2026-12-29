@@ -274,22 +274,23 @@ final class ContentBlockTargetsTest extends TestCase
   }
 
   /**
-   * testTheSameClass
-   * The class of a key and the class of a field: equal, or one is the short name of the other.
+   * testTheKeyOfAReference
+   * The id alone when the field has a class, "<class>:<id>" otherwise: one format by case.
    *
    * @return void
    */
-  public function testTheSameClass(): void
+  public function testTheKeyOfAReference(): void
   {
-    self::assertTrue(ObjectRef::sameClass('App\Entity\Page', 'App\Entity\Page'));
-    self::assertTrue(ObjectRef::sameClass('App\Entity\Page', 'Page'));
-    self::assertTrue(ObjectRef::sameClass('Page', 'App\Entity\Page'));
-    self::assertTrue(ObjectRef::sameClass('Page', 'Page'));
-    self::assertFalse(ObjectRef::sameClass('App\Entity\Page', 'App\Other\Page'), 'Two classes of the same short name.');
-    self::assertFalse(ObjectRef::sameClass('Page', 'News'));
-    self::assertEquals(new ObjectRef('Page', '1'), ObjectRef::fromKey('Page:1', 'App\Entity\Page'));
-    self::assertNull(ObjectRef::fromKey('News:1', 'App\Entity\Page'));
+    self::assertEquals(new ObjectRef('Page', '1'), ObjectRef::fromKey('Page:1'));
     self::assertEquals(new ObjectRef('App\Entity\Page', '1'), ObjectRef::fromKey('1', 'App\Entity\Page'));
+    foreach (['1', 'Page::1', 'Page:', ':1', ''] as $key)
+    {
+      self::assertNull(ObjectRef::fromKey($key), $key);
+    }
+    foreach (['Page:1', 'Page::1', 'News:1', ''] as $key)
+    {
+      self::assertNull(ObjectRef::fromKey($key, 'Page'), $key);
+    }
   }
 
   /**

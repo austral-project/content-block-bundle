@@ -18,15 +18,17 @@ use Austral\ContentBlockBundle\Field\AbstractFieldType;
 use Austral\ContentBlockBundle\Field\FieldContext;
 use Austral\ContentBlockBundle\Target\ContentBlockTargets;
 use Austral\ContentBlockBundle\Value\ObjectRef;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
  * Austral Object Field Type.
  *
- * An entity chosen in the admin (data "objectId" of the value, "<class>::<id>" or the id with the option
- * "entityClass" of the field, as in 3.x), given as an ObjectRef: the entity is loaded by the template
+ * An entity chosen in the admin (data "objectId" of the value: the id with the option "entityClass" of the field,
+ * "<short class name>:<id>" without it), given as an ObjectRef: the entity is loaded by the template
  * (austral_content_block_object) or by a data provider, never when the tree is built. The class must be a target with
- * object: true (attribute ContentBlockTarget); a key of another class than the option entityClass is null.
+ * object: true (attribute ContentBlockTarget). Another key gives null and a warning in the logs: the admin does not find
+ * it in its choices, the next save of the block would remove it.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -40,10 +42,13 @@ final class ObjectType extends AbstractFieldType
   /**
    * ObjectType constructor
    *
-   * @param ContentBlockTargets $targets entities that can be chosen (object: true)
+   * @param ContentBlockTargets  $targets entities that can be chosen (object: true)
+   * @param LoggerInterface|null $logger
    */
-  public function __construct(private readonly ContentBlockTargets $targets)
-  {
+  public function __construct(
+    private readonly ContentBlockTargets $targets,
+    private readonly ?LoggerInterface $logger = null,
+  ) {
   }
 
   /**
@@ -68,14 +73,42 @@ final class ObjectType extends AbstractFieldType
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): ?ObjectRef
   {
     $key = $this->stringData($value, self::DATA_OBJECT);
-    $reference = null !== $key ? ObjectRef::fromKey($key, self::entityClass($context)) : null;
 
-    return null !== $reference && null !== $this->targets->forObject($reference->class) ? $reference : null;
+    return null !== $key ? self::reference($key, $context, $this->targets, $this->logger) : null;
+  }
+
+  /**
+   * reference
+   * The reference of a key stored in a value (ObjectRef::fromKey()), null when the admin would not have written it.
+   *
+   * @param string               $key
+   * @param FieldContext         $context
+   * @param ContentBlockTargets  $targets
+   * @param LoggerInterface|null $logger
+   *
+   * @return ObjectRef|null
+   */
+  public static function reference(string $key, FieldContext $context, ContentBlockTargets $targets, ?LoggerInterface $logger = null): ?ObjectRef
+  {
+    $class = self::entityClass($context);
+    $reference = ObjectRef::fromKey($key, $class);
+    $target = null !== $reference ? $targets->forObject($reference->class) : null;
+    if (null !== $reference && null !== $target && (null !== $class || $reference->class === $target->getShortName()))
+    {
+      return $reference;
+    }
+    $logger?->warning('Content block: the object "{key}" of the field {keyname} is ignored, "{expected}" of a target with object: true is expected.', [
+      'key' => $key,
+      'keyname' => $context->field->getKeyname(),
+      'expected' => null !== $class ? '<id>' : '<Class>:<id>',
+    ]);
+
+    return null;
   }
 
   /**
    * entityClass
-   * The class of the option "entityClass" ("all": the class is in each key; "<name>::<class>" of 3.x: the class).
+   * The class of the option "entityClass", null for a field of every target.
    *
    * @param FieldContext $context
    *
@@ -84,11 +117,7 @@ final class ObjectType extends AbstractFieldType
   public static function entityClass(FieldContext $context): ?string
   {
     $class = $context->option('entityClass');
-    if (!\is_string($class) || '' === $class || 'all' === $class)
-    {
-      return null;
-    }
 
-    return str_contains($class, '::') ? substr($class, strrpos($class, '::') + 2) : $class;
+    return \is_string($class) && '' !== $class ? $class : null;
   }
 }

@@ -18,14 +18,15 @@ use Austral\ContentBlockBundle\Field\AbstractFieldType;
 use Austral\ContentBlockBundle\Field\FieldContext;
 use Austral\ContentBlockBundle\Target\ContentBlockTargets;
 use Austral\ContentBlockBundle\Value\ObjectRef;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
  * Austral Objects Field Type.
  *
  * Entities chosen and ordered in the admin (data "objectIds" of the value, a list of keys as for ObjectType), given as
- * a list of ObjectRef, each one once. Options: entityClass, max (admin). Same rules as ObjectType: the class is a target with
- * object: true, a key of another class than entityClass is ignored.
+ * a list of ObjectRef, each one once. Options: entityClass, max (admin). The keys follow the rule of ObjectType, the others
+ * are ignored.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -39,10 +40,13 @@ final class ObjectsType extends AbstractFieldType
   /**
    * ObjectsType constructor
    *
-   * @param ContentBlockTargets $targets entities that can be chosen (object: true)
+   * @param ContentBlockTargets  $targets entities that can be chosen (object: true)
+   * @param LoggerInterface|null $logger
    */
-  public function __construct(private readonly ContentBlockTargets $targets)
-  {
+  public function __construct(
+    private readonly ContentBlockTargets $targets,
+    private readonly ?LoggerInterface $logger = null,
+  ) {
   }
 
   /**
@@ -70,11 +74,10 @@ final class ObjectsType extends AbstractFieldType
   protected function resolveValue(ComponentValueInterface $value, FieldContext $context): array
   {
     $keys = $value->getDataValue(self::DATA_OBJECTS);
-    $class = ObjectType::entityClass($context);
     $references = [];
     foreach (\is_array($keys) ? $keys : [] as $key)
     {
-      if (\is_scalar($key) && null !== ($reference = ObjectRef::fromKey((string) $key, $class)) && null !== $this->targets->forObject($reference->class))
+      if (\is_scalar($key) && null !== ($reference = ObjectType::reference((string) $key, $context, $this->targets, $this->logger)))
       {
         $references[(string) $reference] = $reference;
       }

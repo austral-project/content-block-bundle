@@ -81,8 +81,9 @@ final readonly class Link implements \JsonSerializable
   public const string PLACEHOLDER_PATTERN = '/#INTERNAL_LINK_([A-Za-z][A-Za-z0-9_]*:[A-Za-z0-9_-]{1,64})_([a-f0-9]{32})#/';
 
   /**
-   * Pattern of an unsigned placeholder stored in a wysiwyg text ("#INTERNAL_LINK_<classname>:<id>#", "::" of 3.x
-   * accepted): the key, signed when the tree is built (WysiwygType).
+   * Pattern of an unsigned placeholder stored in a wysiwyg text ("#INTERNAL_LINK_<classname>:<id>#"): the key,
+   * signed when the tree is built (WysiwygType). A key with "::" is found too, not to stay in the page: it is not valid
+   * (LinkFactory::targetKey()) and becomes "#".
    */
   public const string STORED_PLACEHOLDER_PATTERN = '/#INTERNAL_LINK_([A-Za-z][A-Za-z0-9_]*(?:\\\\[A-Za-z][A-Za-z0-9_]*)*::?[A-Za-z0-9_-]{1,64})#/';
 
