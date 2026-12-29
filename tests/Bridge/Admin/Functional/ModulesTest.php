@@ -46,6 +46,8 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
+use Twig\Environment;
+use Twig\Markup;
 
 /**
  * The modules of the content blocks: preview of a block, clear of the cache, deletion of what is used, form of an
@@ -380,6 +382,26 @@ final class ModulesTest extends AdminTestCase
   }
 
   /**
+   * testTheBlockOfThePreviewIsInTheContainersOfAPageOfTheSite
+   *
+   * @return void
+   */
+  public function testTheBlockOfThePreviewIsInTheContainersOfAPageOfTheSite(): void
+  {
+    $twig = static::getContainer()->get('twig');
+    self::assertInstanceOf(Environment::class, $twig);
+    $html = self::html(new Response($twig->render(ContentBlockPreviewAdmin::TEMPLATE, [
+      'content' => new Markup('<section class="hero">Hello</section>', 'UTF-8'),
+      'block' => null,
+      'area' => 'master',
+      'stylesheets' => '',
+      'javascripts' => '',
+    ])));
+
+    self::assertNotNull($html->querySelector('body > main > .content-block-area.content-block-area--master > section.hero'));
+  }
+
+  /**
    * testThePageOfThePreviewHasTheAssetsOfTheSite
    * The styles of the entries of the build of the site (austral_content_block.preview), their scripts only with the
    * option "scripts", and the policy that allows them.
@@ -400,7 +422,10 @@ final class ModulesTest extends AdminTestCase
     self::assertStringContainsString("script-src 'self'", ContentBlockPreviewAdmin::CONTENT_SECURITY_POLICY_SCRIPTS);
     self::assertStringNotContainsString('script-src', ContentBlockPreviewAdmin::CONTENT_SECURITY_POLICY);
 
-    self::assertStringNotContainsString('<link', (string) $this->preview([], true)->getContent(), 'No entry: the page alone.');
+    $links = static fn (Response $response): array => array_map(static fn (\Dom\Element $link): string => (string) $link->getAttribute('href'), iterator_to_array(self::html($response)->querySelectorAll('link[rel="stylesheet"]')));
+    self::assertSame(['/build/site/site.css', '/bundles/australcontentblock/preview/preview.css'], $links($html), 'The styles of the page of the preview after the ones of the site.');
+    self::assertFileExists(\dirname(__DIR__, 4).'/public/preview/preview.css');
+    self::assertSame(['/bundles/australcontentblock/preview/preview.css'], $links($this->preview([], true)), 'No entry: the styles of the page alone.');
   }
 
   /**

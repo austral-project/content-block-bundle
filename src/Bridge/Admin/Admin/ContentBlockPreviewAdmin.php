@@ -48,7 +48,9 @@ use Twig\Markup;
  *   (austral_content_block.preview.build, the build of the administration by default): their
  *   styles, and their scripts with austral_content_block.preview.scripts (the frame of the editor is then isolated from
  *   the administration: sandbox "allow-scripts", without "allow-same-origin"), and its own Content-Security-Policy
- *   (styles, scripts, images and fonts of the site only).
+ *   (styles, scripts, images and fonts of the site only);
+ * - the page has the containers of the page of a site (<main>, the area of the block) and never scrolls sideways
+ *   (public/preview/preview.css), whatever the markup and the styles of the site.
  *
  * The preview shows the saved block: a change of the form is visible after the save.
  *
@@ -133,6 +135,7 @@ final class ContentBlockPreviewAdmin extends Admin
     $response = new Response($this->twig->render(self::TEMPLATE, [
       'content' => new Markup($html, 'UTF-8'),
       'block' => $block,
+      'area' => $component->getArea(),
       'stylesheets' => new Markup(implode("\n", array_map($this->build->styles(...), $this->previewEntries)), 'UTF-8'),
       'javascripts' => new Markup($this->previewScripts ? implode("\n", array_map($this->build->scripts(...), $this->previewEntries)) : '', 'UTF-8'),
     ]));

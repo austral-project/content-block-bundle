@@ -302,6 +302,8 @@
     display: contents;
     visibility: visible;
     opacity: 1;
+    // A closed toast does not receive the clicks
+    pointer-events: auto;
   }
 }
 @media #{config.$media-desktop-max} {
@@ -645,8 +647,9 @@
 }
 
 // Preview of a block (a dialog of the page, its frame and its close button)
-// The preview of a block: its widths, and the iframe in the content of the Austral:Modal "full" (a width larger than
-// the modal scrolls)
+// The preview of a block: its widths, and the iframe in the content of the Austral:Modal "full". The iframe keeps the
+// width of its screen; larger than the modal, it is reduced (--content-block-preview-scale, content-block-editor.js) and
+// only its page scrolls
 .content-block-preview {
   display: flex;
   flex-direction: column;
@@ -665,14 +668,20 @@
 }
 
 .content-block-preview-viewport {
+  position: relative;
   flex: 1;
-  overflow: auto;
-  text-align: center;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .content-block-preview-frame {
-  height: 100%;
-  min-height: 70vh;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  max-width: none;
+  height: calc(100% / var(--content-block-preview-scale, 1));
+  transform: translateX(-50%) scale(var(--content-block-preview-scale, 1));
+  transform-origin: top center;
   border: 0;
   outline: 1px solid var(--color-2-10);
 

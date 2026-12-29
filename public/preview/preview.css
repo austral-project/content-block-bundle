@@ -1,0 +1,16 @@
+/*!
+ * This file is part of the Austral ContentBlock Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+/*
+ * Page of the preview of a block (templates/admin/preview/preview.html.twig), loaded after the styles of the site: a
+ * decoration larger than the page does not make it scroll sideways, whatever the container that hides it on the site.
+ */
+html:root {
+  overflow-x: hidden;
+}

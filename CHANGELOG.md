@@ -134,6 +134,8 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 - **BREAKING** The URLs of `austral_content_block_image_url()` (`ImageUrlGenerator::url()`) are signed once the size is replaced in the pattern: entity-file-bundle renders a new thumbnail only for a signed address. A URL built by hand from `Image::$urlPattern` is not valid. See [UPGRADE-4.0](UPGRADE-4.0.md#thumbnails).
 - Admin: the keyname of a component is unique: a keyname typed that is the keyname of another component is refused by the form (`EditorComponentAdmin`, error `content_block.editor_component.errors.keyname_used` on the field keyname), at the creation and at the modification; its own keyname is accepted, an empty keyname is still made from the name and a copy still gets a free keyname. The MCP tools of the models get the same error from the form. No constraint in the database.
 - Admin: the name of a field of a component has 255 characters at most (`EditorComponentAdmin::FIELD_NAME_MAX_LENGTH`, error `errors.length.max`), the length of its column. `EditorComponentAdmin::formatChoices()` is public and static; the pattern of the keyname of a field is `EditorComponentAdmin::FIELD_KEYNAME_PATTERN`.
+- Preview of a block: the page has the containers of a page of the site (`<main>`, the wrapper of the area; variable `area` of the template) and never scrolls sideways (`public/preview/preview.css`, loaded after the styles of the site; run `assets:install`).
+- Editor, preview of a block: its frame keeps the width of the screen chosen (375, 768 or 1280 px) and is reduced to the width of the modal when it is larger; only the page of the preview scrolls (the frame scrolled in the modal too, in both directions).
 - Editor, mobile (below lg): the toolbar of a block is always shown, with its handle and a button "⋮" that opens the other actions (move up and down, duplicate, enable, settings, preview, delete) with their labels in a menu (component toast of design-bundle, `.content-block-block-toolbar-menu`), closed by an action; on the desktop the menu is the rest of the toolbar
 - **BREAKING** Channels of format `json`: every date of the values (`date`, `time`, `datetime`) and of the data of the providers is a string in ISO 8601 (`DATE_ATOM`), as the dates of a `period`; it was the object `{date, timezone_type, timezone}` of PHP. The `RichText` of the data are cleaned as those of the values.
 - **BREAKING** The order of `austral_content_block.breakpoints` is the one of the project when it writes `lg`; otherwise `xs`, `sm` and `md` come before the default `lg` (it was always the first one).
@@ -194,6 +196,7 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 
 ### Fixed
 
+- Editor: the actions of a block (toolbar) can be clicked again on desktop; their menu, a closed toast on desktop, did not receive the clicks
 - Admin: the filter of the containers had no label (translation `fields.isContainer.entitled`, en, fr).
 - On the domain of a language, the libraries and navigations of its site were not found; nor, on the main site, the ones attached to `master` before the creation of the first domain.
 - The class of a breakpoint larger than another one was missing when a smaller breakpoint was added (`md` read after `lg`).

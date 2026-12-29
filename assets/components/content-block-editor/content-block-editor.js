@@ -98,6 +98,7 @@ export default class ContentBlockEditor extends abstractComponent {
           this.previewSize(previewModal, button.getAttribute("data-content-block-preview-size"));
         }
       }, previewModal);
+      this.observePreview(previewModal);
     }
     // An aside closed by its button, Escape or a click outside (Aside of design-bundle): no place chosen any more
     this.addExternalListener("component::close.finish", (event) => {
@@ -115,6 +116,7 @@ export default class ContentBlockEditor extends abstractComponent {
    * The aside "add" was moved to the end of the page: removed with the editor (reload of the content).
    */
   destroy() {
+    this.previewObserver?.disconnect();
     this.addPanel?.remove();
     super.destroy();
   }
@@ -621,6 +623,26 @@ export default class ContentBlockEditor extends abstractComponent {
     modal.querySelectorAll("[data-content-block-preview-size]").forEach((button) => {
       button.setAttribute("aria-pressed", button.getAttribute("data-content-block-preview-size") === size ? "true" : "false");
     });
+  }
+
+  /**
+   * The scale of the frame of the preview: it keeps the width of its screen (its media queries) and is reduced to the
+   * width of the modal, never enlarged. Written again when the modal opens or the size of the frame or window changes.
+   */
+  observePreview(modal) {
+    const frame = modal.querySelector("[data-content-block-preview-frame]");
+    const viewport = frame?.parentElement;
+    if (!viewport) {
+      return;
+    }
+    this.previewObserver = new ResizeObserver(() => {
+      // Closed modal (display none): no size
+      if (viewport.clientWidth && frame.offsetWidth) {
+        viewport.style.setProperty("--content-block-preview-scale", String(Math.min(1, viewport.clientWidth / frame.offsetWidth)));
+      }
+    });
+    this.previewObserver.observe(viewport);
+    this.previewObserver.observe(frame);
   }
 
   /* ---------- Links (field "button") ---------- */
