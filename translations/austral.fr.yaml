@@ -183,6 +183,7 @@ content_block:
     blocks_of:                                  'Blocs de %name%'
     library_help:                               'La bibliothèque « %name% » se modifie dans son propre module.'
     preview:
+      title:                                    "Aperçu du bloc"
       sizes:                                    "Largeur de l'aperçu"
       mobile:                                   "Mobile (375 px)"
       tablet:                                   "Tablette (768 px)"

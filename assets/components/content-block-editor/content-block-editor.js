@@ -605,7 +605,9 @@ export default class ContentBlockEditor extends abstractComponent {
       return;
     }
     const name = block.getAttribute("data-name") || "";
-    modal.setAttribute("aria-label", name);
+    if (name) {
+      modal.setAttribute("aria-label", name);
+    }
     frame.title = name;
     frame.src = url;
     DomEventManager.dispatch("modal::" + modal.id + "::open");

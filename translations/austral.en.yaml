@@ -183,6 +183,7 @@ content_block:
     blocks_of:                                  'Blocks of %name%'
     library_help:                               'The library "%name%" is edited in its own module.'
     preview:
+      title:                                    "Preview of the block"
       sizes:                                    "Width of the preview"
       mobile:                                   "Mobile (375 px)"
       tablet:                                   "Tablet (768 px)"

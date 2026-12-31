@@ -200,6 +200,7 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 
 ### Fixed
 
+- Editor: the modal of the preview always has a name (`content_block.editor.preview.title`, en/fr) (WCAG 4.1.2, RGAA 7.1)
 - Editor: the actions of a block (toolbar) can be clicked again on desktop; their menu, a closed toast on desktop, did not receive the clicks
 - Admin: the filter of the containers had no label (translation `fields.isContainer.entitled`, en, fr).
 - On the domain of a language, the libraries and navigations of its site were not found; nor, on the main site, the ones attached to `master` before the creation of the first domain.

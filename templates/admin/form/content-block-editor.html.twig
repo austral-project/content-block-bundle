@@ -109,7 +109,7 @@
             {%- endfor -%}
           </div>
         {%- endset -%}
-        <twig:Austral:Modal modalId="{{ id ~ '_preview' }}" theme="full" hasLoader="{{ false }}" classValue="content-block-preview-modal" data-content-block-preview-modal="">
+        <twig:Austral:Modal modalId="{{ id ~ '_preview' }}" theme="full" hasLoader="{{ false }}" classValue="content-block-preview-modal" aria-label="{{ 'content_block.editor.preview.title'|trans({}, 'austral') }}" data-content-block-preview-modal="">
           <twig:block name="content">
             <div class="content-block-preview">
               {{- preview_sizes -}}
