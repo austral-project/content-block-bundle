@@ -298,7 +298,7 @@ abstract class AdminTestCase extends KernelTestCase
   protected static function flashes(Response $response): string
   {
     $texts = [];
-    foreach (self::html($response)->querySelectorAll('[class*="flash"], [role="alert"], [data-flash], .toast, .message') as $flash)
+    foreach (self::html($response)->querySelectorAll('[data-notification] .notification-text, [class*="flash"], [role="alert"], [data-flash], .toast, .message') as $flash)
     {
       $texts[] = trim((string) $flash->textContent);
     }
