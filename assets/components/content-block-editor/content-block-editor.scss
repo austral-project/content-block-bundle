@@ -257,13 +257,16 @@
 
 .content-block-block-name {
   @include flex.flex(none);
+  // Mobile (below lg): a long name goes to the next line
+  @media #{config.$media-desktop-max} {
+    @include flex.flex(0 1 auto);
+    min-width: 0;
+  }
 }
 
 .content-block-block-summary {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 // Toolbar (in the actions of the card): on hover and keyboard focus, always on a touch screen
@@ -508,9 +511,8 @@
 }
 .content-block-link-summary {
   p {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -643,6 +645,9 @@
   td {
     padding: var(--margin-xs);
     text-align: left;
+  }
+  tbody th {
+    font-weight: inherit;
   }
 }
 

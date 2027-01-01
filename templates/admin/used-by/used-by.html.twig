@@ -11,7 +11,7 @@
     <twig:Austral:Text value="{{ ('content_block.used_by.none'|trans({}, 'austral'))|e }}"/>
   {%- else -%}
     <twig:Austral:Text value="{{ ('content_block.used_by.delete_refused'|trans({}, 'austral'))|e }}"/>
-    <table class="content-block-used-by-table">
+    <table class="content-block-used-by-table" aria-label="{{ 'content_block.used_by.title'|trans({}, 'austral') }}">
       <thead>
         <tr>
           <th scope="col">{{ 'content_block.used_by.owner'|trans({}, 'austral') }}</th>
@@ -22,7 +22,7 @@
       <tbody>
         {%- for usage in usages -%}
           <tr>
-            <td>{% if usage.url %}<a href="{{ usage.url }}">{{ usage.name }}</a>{% else %}{{ usage.name }}{% endif %}</td>
+            <th scope="row">{% if usage.url %}<a href="{{ usage.url }}">{{ usage.name }}</a>{% else %}{{ usage.name }}{% endif %}</th>
             <td>{{ usage.area }}</td>
             <td>{{ usage.count }}</td>
           </tr>

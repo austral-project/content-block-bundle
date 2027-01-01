@@ -200,6 +200,9 @@ Rewrite of the bundle for Austral 4.0, in steps. This version: entities, databas
 
 ### Fixed
 
+- Editor: the summaries of the blocks and of the links go to the next line, they are no longer cut (RGAA 10.12); no `autocomplete` on the radios.
+- Editor, screen readers (audit with NVDA): the places and the blocks are named groups (a list had buttons between its blocks, RGAA 7.1); the handle of a block says its keys; the position of a block moved is read; the button of a link has the text of its field in its name. The table "Used by" has a name and row headers (RGAA 5.4, 5.7).
+- Editor: the summary of the link of a button no longer goes out of its field; on a small screen, it is on several lines instead of widening the page, and so is the name of a block (RGAA 10.11, 10.12)
 - Editor: the modal of the preview always has a name (`content_block.editor.preview.title`, en/fr) (WCAG 4.1.2, RGAA 7.1)
 - Editor: the actions of a block (toolbar) can be clicked again on desktop; their menu, a closed toast on desktop, did not receive the clicks
 - Admin: the filter of the containers had no label (translation `fields.isContainer.entitled`, en, fr).

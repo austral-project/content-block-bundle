@@ -410,7 +410,6 @@ class EditorComponentAdmin extends Admin
         // The attributes of the radios (the switcher of design-bundle renders them): the first one carries data-toggle
         'form_options' => ['choice_attr' => static fn (mixed $value, string|int $label): array => [
           'class' => 'field_'.str_replace(['.', ' '], '_', strtolower((string) $label)),
-          'autocomplete' => 'off',
           'data-toggle' => $acceptsToggle,
         ]],
       ]))
@@ -748,7 +747,6 @@ class EditorComponentAdmin extends Admin
         'helper' => 'content_block.editor_component.helpers.accepts_blocks',
         'form_options' => ['choice_attr' => static fn (mixed $value, string|int $label): array => [
           'class' => 'field_'.str_replace(['.', ' '], '_', strtolower((string) $label)),
-          'autocomplete' => 'off',
           'data-toggle' => $blocksToggle,
         ]],
         'getter' => static fn (EditorComponentInterface $component): bool => false !== ($component->getAccepts()['blocks'] ?? true),

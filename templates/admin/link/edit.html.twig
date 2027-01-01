@@ -9,6 +9,9 @@
  # Button of the modal of a link (slot after the text of a field "button", LinkFieldFormBuilder): opens the modal of
  # the value. modal: the id of the node of the modal; form: the input of the text, its parent the value.
  #}
-<twig:Austral:Button htmlTag="button" type="button" size="sm" theme="link" hideEntitled="{{ true }}" class="content-block-link-edit" entitled="{{ 'content_block.editor.link.edit'|trans({}, 'austral') }}" disabled="{{ form.vars.disabled }}" data-modal-open="{{ form.parent.vars.id ~ '-' ~ modal }}">
+{%- set link_text = form.vars.value is not iterable ? (form.vars.value ?? '')|trim : '' -%}
+{%- set link_empty = 'content_block.editor.link.edit'|trans({}, 'austral') -%}
+{%- set link_label = link_text != '' ? 'content_block.editor.link.edit_of'|trans({'%name%': link_text}, 'austral') : link_empty -%}
+<twig:Austral:Button htmlTag="button" type="button" size="sm" theme="link" hideEntitled="{{ true }}" class="content-block-link-edit" entitled="{{ link_label }}" aria-label="{{ link_label }}" title="{{ link_label }}" data-content-block-link-name="{{ 'content_block.editor.link.edit_of'|trans({}, 'austral') }}" data-content-block-link-empty="{{ link_empty }}" disabled="{{ form.vars.disabled }}" data-modal-open="{{ form.parent.vars.id ~ '-' ~ modal }}">
   <twig:block name="picto"><twig:Austral:Picto name="austral-picto/link"/></twig:block>
 </twig:Austral:Button>

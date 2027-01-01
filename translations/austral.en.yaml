@@ -191,7 +191,7 @@ content_block:
     preview_empty:                              'This block has nothing to show on this channel.'
     confirm_delete:                             'Delete the block "%name%" and the blocks inside it? It is deleted when the page is saved.'
     actions:
-      drag:                                     'Move the block %name% (drag and drop)'
+      drag:                                     'Move the block %name% (up and down arrows)'
       edit_library:                             Edit the library
       edit_library_title:                       'Edit the library "%name%" (new window)'
       move_up:                                  Move up
@@ -207,7 +207,7 @@ content_block:
       expand_all:                               Expand all
     announce:
       added:                                    '%name% added.'
-      moved:                                    '%name% moved.'
+      moved:                                    '%name% moved: position %position% of %total%.'
       removed:                                  '%name% deleted.'
       duplicated:                               '%name% duplicated.'
       enabled:                                  '%name% enabled.'
@@ -255,6 +255,7 @@ content_block:
     link:
       title:                                    Link
       edit:                                     Edit the link
+      edit_of:                                  'Edit the link: %name%'
       none:                                     Nothing chosen
       choose:                                   Choose
       remove:                                   Delete the link
@@ -438,6 +439,7 @@ content_block:
   navigation:
     fieldset:                                   Links of the navigation
   used_by:
+    title:                                      Contents that use it
     none:                                       'Not used.'
     delete_refused:                             'It cannot be deleted while it is used.'
     owner:                                      Content

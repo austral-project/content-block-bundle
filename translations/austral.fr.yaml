@@ -191,7 +191,7 @@ content_block:
     preview_empty:                              "Ce bloc n'a rien à afficher sur ce canal."
     confirm_delete:                             "Supprimer le bloc « %name% » et les blocs qu'il contient ? Il est supprimé à l'enregistrement de la page."
     actions:
-      drag:                                     'Déplacer le bloc %name% (glisser-déposer)'
+      drag:                                     'Déplacer le bloc %name% (flèches haut et bas)'
       edit_library:                             Modifier la bibliothèque
       edit_library_title:                       'Modifier la bibliothèque « %name% » (nouvelle fenêtre)'
       move_up:                                  Monter
@@ -207,7 +207,7 @@ content_block:
       expand_all:                               Tout déplier
     announce:
       added:                                    '%name% ajouté.'
-      moved:                                    '%name% déplacé.'
+      moved:                                    '%name% déplacé : position %position% sur %total%.'
       removed:                                  '%name% supprimé.'
       duplicated:                               '%name% dupliqué.'
       enabled:                                  '%name% activé.'
@@ -255,6 +255,7 @@ content_block:
     link:
       title:                                    Lien
       edit:                                     Modifier le lien
+      edit_of:                                  'Modifier le lien : %name%'
       none:                                     Aucun élément choisi
       choose:                                   Choisir
       remove:                                   Supprimer le lien
@@ -438,6 +439,7 @@ content_block:
   navigation:
     fieldset:                                   Liens de la navigation
   used_by:
+    title:                                      Contenus qui l'utilisent
     none:                                       'Non utilisé.'
     delete_refused:                             "Il ne peut pas être supprimé tant qu'il est utilisé."
     owner:                                      Contenu

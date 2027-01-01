@@ -83,7 +83,7 @@
         {%- if not form.vars.valid -%}
           <div class="content-block-editor-errors" role="alert">{{- form_errors(form) -}}</div>
         {%- endif -%}
-        <div class="content-block-zone content-block-zone-root" data-content-block-zone="" data-sortable="" data-sortable-group="content-block" data-sortable-draggable="[data-content-block-block]" data-sortable-handle="[data-content-block-handle]" data-sortable-multi-drag="false" data-parent="" data-slot="" data-parent-component="" role="list" aria-label="{{ 'content_block.editor.root'|trans({}, 'austral') }}">
+        <div class="content-block-zone content-block-zone-root" data-content-block-zone="" data-sortable="" data-sortable-group="content-block" data-sortable-draggable="[data-content-block-block]" data-sortable-handle="[data-content-block-handle]" data-sortable-multi-drag="false" data-parent="" data-slot="" data-parent-component="" role="group" aria-label="{{ 'content_block.editor.root'|trans({}, 'austral') }}">
           {%- for key in form.vars.content_block_tree['']['']|default([]) -%}
             {{- editor.block(form.blocks[key], form.blocks, form.vars.content_block_tree, state) -}}
           {%- endfor -%}
@@ -264,7 +264,7 @@
   {%- set name = block.name() -%}
   {%- set summary = editor.summary(view, component)|trim -%}
   <div class="content-block-block{{ block.isContainer() ? ' is-container' }}{{ block.isLayout() ? ' is-layout' }}{{ block.library is not null ? ' is-library' }}{{ not enabled ? ' is-disabled' }}{{ not view.vars.valid ? ' has-error' }}{{ block.fixed ? ' is-fixed' }}"
-    role="listitem" data-content-block-block="{{ key }}" data-type="{{ block.candidateKey() }}"
+    role="group" aria-label="{{ name }}" data-content-block-block="{{ key }}" data-type="{{ block.candidateKey() }}"
     data-component="{{ component ? component.id : '' }}" data-container-keyname="{{ block.isContainer() ? component.keyname : '' }}"
     data-layout="{{ block.isLayout() ? '1' : '0' }}" data-name="{{ name }}"{{ block.isContainer() ? ' data-content-block-collapse-all-scope=""' }}{{ block.fixed ? ' data-content-block-fixed=""' }}>
     {#- The settings of the block: the fieldset "settings" of its layout (position right), in its panel; rendered first:
@@ -344,7 +344,7 @@
        # them; it has no button "add a block" -#}
       {%- if block.isContainer() and (block.acceptsBlocks() or tree[key]['']|default([]) is not empty) -%}
         <div class="content-block-zone-tools">{{- editor.collapse_all('.content-block-block-card') -}}</div>
-        <div class="content-block-zone" data-content-block-zone="" data-sortable="" data-sortable-group="content-block" data-sortable-draggable="[data-content-block-block]" data-sortable-handle="[data-content-block-handle]" data-sortable-multi-drag="false" data-parent="{{ key }}" data-slot="" data-parent-component="{{ component.id }}" role="list" aria-label="{{ 'content_block.editor.blocks_of'|trans({'%name%': name}, 'austral') }}">
+        <div class="content-block-zone" data-content-block-zone="" data-sortable="" data-sortable-group="content-block" data-sortable-draggable="[data-content-block-block]" data-sortable-handle="[data-content-block-handle]" data-sortable-multi-drag="false" data-parent="{{ key }}" data-slot="" data-parent-component="{{ component.id }}" role="group" aria-label="{{ 'content_block.editor.blocks_of'|trans({'%name%': name}, 'austral') }}">
           {%- for child in tree[key]['']|default([]) -%}
             {{- editor.block(blocks[child], blocks, tree, state) -}}
           {%- endfor -%}
@@ -378,7 +378,7 @@
   {%- set slot = field.keyname -%}
   {%- set label = austral_content_block_name(field) ?: slot -%}
   <section class="content-block-slot" aria-label="{{ label }}">
-    <div class="content-block-zone" data-content-block-zone="" data-sortable="" data-sortable-group="content-block" data-sortable-draggable="[data-content-block-block]" data-sortable-handle="[data-content-block-handle]" data-sortable-multi-drag="false" data-parent="{{ zone.key }}" data-slot="{{ slot }}" data-parent-component="{{ zone.component.id }}" role="list" aria-label="{{ label }}">
+    <div class="content-block-zone" data-content-block-zone="" data-sortable="" data-sortable-group="content-block" data-sortable-draggable="[data-content-block-block]" data-sortable-handle="[data-content-block-handle]" data-sortable-multi-drag="false" data-parent="{{ zone.key }}" data-slot="{{ slot }}" data-parent-component="{{ zone.component.id }}" role="group" aria-label="{{ label }}">
       {%- for child in zone.tree[zone.key][slot]|default([]) -%}
         {{- editor.block(zone.blocks[child], zone.blocks, zone.tree, zone.state) -}}
       {%- endfor -%}

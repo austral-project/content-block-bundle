@@ -77,7 +77,10 @@ export default class ContentBlockEditor extends abstractComponent {
     // Button "Internal link" of the editor of a wysiwyg field (design-bundle): the selector of the internal links
     DomEventManager.addListener("wysiwyg::link-selector", (event) => this.openLinkSelector(event.target, event.target), this.element);
     DomEventManager.addListener("change", (event) => this.onChange(event), this.element);
-    DomEventManager.addListener("input", (event) => this.onSearch(event), this.element);
+    DomEventManager.addListener("input", (event) => {
+      this.onSearch(event);
+      ContentBlockEditor.nameLink(event.target);
+    }, this.element);
     DomEventManager.addListener("component::sortable.move", (event) => this.onSortableMove(event), this.element);
     DomEventManager.addListener("component::sortable.end", (event) => this.onSortableEnd(event), this.element);
     DomEventManager.addListener("component::collection.change", (event) => this.onCollectionChange(event), this.element);
@@ -1060,8 +1063,27 @@ export default class ContentBlockEditor extends abstractComponent {
     DomEventManager.dispatch("components::load", {timeout: 0});
   }
 
+  /**
+   * The button of the link of a text input has this text in its name: "Edit the link: Site map".
+   */
+  static nameLink(input) {
+    const button = input.closest?.(".field-row")?.querySelector("[data-content-block-link-name]");
+    if (!button) {
+      return;
+    }
+    const text = input.value.trim();
+    const name = text === "" ? button.getAttribute("data-content-block-link-empty") : button.getAttribute("data-content-block-link-name").replace("%name%", text);
+    button.setAttribute("aria-label", name);
+    button.title = name;
+  }
+
   announce(name, block) {
-    this.say((this.labels[name] || "").replace("%name%", block ? (block.getAttribute("data-name") || "") : ""));
+    const zone = block?.parentElement?.closest("[data-content-block-zone]");
+    const blocks = zone ? ContentBlockEditor.blocksOf(zone) : [];
+    this.say((this.labels[name] || "")
+      .replace("%name%", block ? (block.getAttribute("data-name") || "") : "")
+      .replace("%position%", String(blocks.indexOf(block) + 1))
+      .replace("%total%", String(blocks.length)));
   }
 
   say(text) {
